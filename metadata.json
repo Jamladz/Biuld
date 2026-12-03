@@ -1,0 +1,6 @@
+{
+  "name": "Build",
+  "description": "Build Digital Wallet — Telegram Mini App",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

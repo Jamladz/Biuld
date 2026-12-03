@@ -1,0 +1,42 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --bg-obsidian: #06080d;
+    --bg-surface: #0d111a;
+    --bg-elevated: #121824;
+    --accent-azure: #0ea5e9;
+    --accent-telegram: #2aabee;
+    --border-hairline: rgba(255, 255, 255, 0.07);
+  }
+
+  html {
+    font-family: 'Plus Jakarta Sans', 'Outfit', sans-serif;
+    background-color: #06080d;
+    color: #f8fafc;
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+.font-display {
+  font-family: 'Outfit', 'Plus Jakarta Sans', sans-serif;
+}
+
+.font-mono-num {
+  font-family: 'JetBrains Mono', monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}

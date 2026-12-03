@@ -1,0 +1,46 @@
+export type WalletTab = 'walt' | 'trade' | 'earn' | 'rewards' | 'analytics';
+
+export type WalletAction = 'swap' | 'withdraw' | 'deposit' | 'transfer';
+
+export interface TelegramUserInfo {
+  id: number;
+  firstName: string;
+  lastName?: string;
+  username?: string;
+  initials: string;
+  gradientClass: string;
+  isTelegramEnv: boolean;
+}
+
+export interface CryptoAsset {
+  id: string;
+  symbol: string;
+  nameAr: string;
+  nameEn: string;
+  balance: number;
+  priceUsd: number;
+  change24h: number;
+  network: string;
+  address: string;
+  iconUrl?: string;
+}
+
+export interface SliderFrame {
+  id: string;
+  indexLabel: string;
+  title: string;
+  subtitle: string;
+  accentHue: 'azure' | 'steel' | 'midnight';
+  imageUrl?: string;
+  variant?: 'telegram-blue' | 'grass-green' | 'light-blue' | 'green-blue-blend' | 'light-purple' | 'default';
+  hasStars?: boolean;
+}
+
+export interface WalletTransaction {
+  id: string;
+  type: WalletAction;
+  assetSymbol: string;
+  amount: number;
+  targetLabel: string;
+  timestamp: string;
+}

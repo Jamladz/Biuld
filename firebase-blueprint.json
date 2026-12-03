@@ -1,0 +1,81 @@
+{
+  "entities": {
+    "Wallet": {
+      "title": "Wallet",
+      "description": "User digital wallet storing Gram network token balances and Telegram profile metadata.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the wallet owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "telegramId": {
+          "type": "string",
+          "description": "Telegram numeric user ID string.",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "telegramUsername": {
+          "type": "string",
+          "description": "Telegram username handle.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "usdtBalance": {
+          "type": "number",
+          "description": "Tether USD balance on Gram network."
+        },
+        "buildBalance": {
+          "type": "number",
+          "description": "Build token balance on Gram network."
+        },
+        "gramBalance": {
+          "type": "number",
+          "description": "GRAM token balance on Gram network."
+        },
+        "dogsBalance": {
+          "type": "number",
+          "description": "Dogs token balance on Gram network."
+        },
+        "notBalance": {
+          "type": "number",
+          "description": "Notcoin token balance on Gram network."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of wallet creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last balance or profile update."
+        }
+      },
+      "required": [
+        "ownerId",
+        "telegramId",
+        "telegramUsername",
+        "usdtBalance",
+        "buildBalance",
+        "gramBalance",
+        "dogsBalance",
+        "notBalance",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/wallets/{walletId}": {
+      "schema": {
+        "$ref": "#/entities/Wallet"
+      },
+      "description": "Per-user wallet document keyed by the authenticated user's UID."
+    }
+  }
+}

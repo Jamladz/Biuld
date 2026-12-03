@@ -1,0 +1,123 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 1 & Phase 4.1: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Phase 3: Hardened Global Primitives
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidBalance(val) {
+      return (val is int || val is float) && val >= 0 && val <= 1000000000000;
+    }
+
+    // Pillar 2: Validation Blueprint for Wallet entity (synchronized with firebase-blueprint.json)
+    function isValidWallet(data) {
+      return data.keys().hasAll([
+        'ownerId',
+        'telegramId',
+        'telegramUsername',
+        'usdtBalance',
+        'buildBalance',
+        'gramBalance',
+        'dogsBalance',
+        'notBalance',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId',
+        'telegramId',
+        'telegramUsername',
+        'usdtBalance',
+        'buildBalance',
+        'gramBalance',
+        'dogsBalance',
+        'notBalance',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.ownerId is string &&
+      data.ownerId.size() >= 1 &&
+      data.ownerId.size() <= 128 &&
+      data.ownerId.matches('^[a-zA-Z0-9_\\-]+$') &&
+      data.ownerId == request.auth.uid &&
+      data.telegramId is string &&
+      data.telegramId.size() >= 1 &&
+      data.telegramId.size() <= 64 &&
+      data.telegramId.matches('^[a-zA-Z0-9_\\-]+$') &&
+      data.telegramUsername is string &&
+      data.telegramUsername.size() >= 1 &&
+      data.telegramUsername.size() <= 64 &&
+      isValidBalance(data.usdtBalance) &&
+      isValidBalance(data.buildBalance) &&
+      isValidBalance(data.gramBalance) &&
+      isValidBalance(data.dogsBalance) &&
+      isValidBalance(data.notBalance) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    // Action helpers for Wallet updates
+    function isBalanceUpdateAction() {
+      return incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'usdtBalance',
+          'buildBalance',
+          'gramBalance',
+          'dogsBalance',
+          'notBalance',
+          'updatedAt'
+        ]);
+    }
+
+    function isProfileSyncAction() {
+      return incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'telegramId',
+          'telegramUsername',
+          'updatedAt'
+        ]);
+    }
+
+    match /wallets/{walletId} {
+      allow get: if isSignedIn() && isValidId(walletId) && walletId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isSignedIn() &&
+        isValidId(walletId) &&
+        walletId == request.auth.uid &&
+        isValidWallet(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn() &&
+        isValidWallet(incoming()) &&
+        isValidId(walletId) &&
+        walletId == request.auth.uid &&
+        (isBalanceUpdateAction() || isProfileSyncAction());
+
+      allow delete: if false;
+    }
+  }
+}
