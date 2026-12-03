@@ -5,7 +5,8 @@ export type WalletTab =
   | 'earn'
   | 'rewards'
   | 'analytics'
-  | 'winter_season';
+  | 'winter_season'
+  | 'usd_apy';
 
 export type WalletAction = 'swap' | 'withdraw' | 'deposit' | 'transfer';
 

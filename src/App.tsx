@@ -11,6 +11,7 @@ import { TradeView, EarnView, RewardsView } from './components/SecondaryTabs';
 import { PortfolioAnalyticsView } from './components/PortfolioAnalyticsView';
 import { MarketView } from './components/MarketView';
 import { WinterSeasonView } from './components/WinterSeasonView';
+import { UsdApyView } from './components/UsdApyView';
 import { CryptoAsset, SliderFrame, TelegramUserInfo, WalletTab } from './types/wallet';
 import { initTelegramMiniApp } from './utils/telegram';
 import { useLiveMarket } from './hooks/useLiveMarket';
@@ -354,7 +355,8 @@ export default function App() {
     syncUpdatedAssets(next);
   };
 
-  const isFullPageStandalone = activeTab === 'winter_season';
+  const isFullPageStandalone =
+    activeTab === 'winter_season' || activeTab === 'usd_apy';
 
   return (
     <div
@@ -373,8 +375,10 @@ export default function App() {
         />
       )}
 
-      {isFullPageStandalone ? (
+      {activeTab === 'winter_season' ? (
         <WinterSeasonView onBack={() => setActiveTab('walt')} />
+      ) : activeTab === 'usd_apy' ? (
+        <UsdApyView onBack={() => setActiveTab('walt')} />
       ) : (
         <main className="relative z-0 max-w-5xl mx-auto px-4 pt-3">
           {activeTab === 'walt' && (
@@ -391,6 +395,7 @@ export default function App() {
                   frames={INITIAL_SLIDER_FRAMES}
                   onClickFirstSlide={() => setSheet({ kind: 'play_store' })}
                   onClickSecondSlide={() => setActiveTab('winter_season')}
+                  onClickFourthSlide={() => setActiveTab('usd_apy')}
                 />
               </div>
 

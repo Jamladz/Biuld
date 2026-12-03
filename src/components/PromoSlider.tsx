@@ -6,12 +6,14 @@ interface PromoSliderProps {
   frames: SliderFrame[];
   onClickFirstSlide?: () => void;
   onClickSecondSlide?: () => void;
+  onClickFourthSlide?: () => void;
 }
 
 export const PromoSlider: React.FC<PromoSliderProps> = ({
   frames,
   onClickFirstSlide,
   onClickSecondSlide,
+  onClickFourthSlide,
 }) => {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -46,8 +48,9 @@ export const PromoSlider: React.FC<PromoSliderProps> = ({
           {frames.map((frame, index) => {
             const isFirstSlide = index === 0;
             const isSecondSlide = index === 1;
+            const isFourthSlide = index === 3;
             const hasHref = Boolean(frame.href);
-            const isButtonSlide = isFirstSlide || isSecondSlide;
+            const isButtonSlide = isFirstSlide || isSecondSlide || isFourthSlide;
             const isInteractive = isButtonSlide || hasHref;
             const hasValidImage = Boolean(frame.imageUrl) && !brokenImages[frame.id];
             const isFeatured =
@@ -64,6 +67,10 @@ export const PromoSlider: React.FC<PromoSliderProps> = ({
               }
               if (isSecondSlide) {
                 onClickSecondSlide?.();
+                return;
+              }
+              if (isFourthSlide) {
+                onClickFourthSlide?.();
                 return;
               }
               if (frame.href) {
