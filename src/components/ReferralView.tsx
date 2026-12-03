@@ -63,9 +63,12 @@ export const ReferralView: React.FC<ReferralViewProps> = ({
     }
   };
 
-  const handleShareInsideTelegram = () => {
+  const handleShareInsideTelegram = (
+    e: React.MouseEvent<HTMLAnchorElement>
+  ) => {
     const tgWebApp = window.Telegram?.WebApp;
     if (typeof tgWebApp?.openTelegramLink === 'function') {
+      e.preventDefault();
       tgWebApp.openTelegramLink(shareUrl);
     }
   };

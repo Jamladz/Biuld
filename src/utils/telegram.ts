@@ -137,13 +137,16 @@ export function buildTelegramReferralLink(telegramId: number | string): string {
 
 /**
  * Generates the native Telegram share URL (`https://t.me/share/url?...`)
+ * with a non-collapsible blank line separating the referral link from the text
+ * so Telegram cleanly parses the link and displays its image preview card.
  */
 export function buildTelegramShareLink(referralLink: string): string {
-  const shareText =
+  const shareBody =
     'Join BUILD Wallet on Gram (TON) Network and claim 20 BUILD instant welcome bonus!';
+  const spacedText = ` \n\u200B\n${shareBody}`;
   return `https://t.me/share/url?url=${encodeURIComponent(
-    referralLink
-  )}&text=${encodeURIComponent(shareText)}`;
+    referralLink.trim()
+  )}&text=${encodeURIComponent(spacedText)}`;
 }
 
 /**
