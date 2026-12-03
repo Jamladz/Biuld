@@ -4,9 +4,13 @@ import { SliderFrame } from '../types/wallet';
 
 interface PromoSliderProps {
   frames: SliderFrame[];
+  onClickFirstSlide?: () => void;
 }
 
-export const PromoSlider: React.FC<PromoSliderProps> = ({ frames }) => {
+export const PromoSlider: React.FC<PromoSliderProps> = ({
+  frames,
+  onClickFirstSlide,
+}) => {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [activeIndex, setActiveIndex] = useState(0);
   const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
@@ -37,7 +41,8 @@ export const PromoSlider: React.FC<PromoSliderProps> = ({ frames }) => {
           onScroll={handleScroll}
           className="flex w-full overflow-x-auto snap-x snap-mandatory no-scrollbar pt-8"
         >
-          {frames.map((frame) => {
+          {frames.map((frame, index) => {
+            const isFirstSlide = index === 0;
             const hasValidImage = Boolean(frame.imageUrl) && !brokenImages[frame.id];
             const isFeatured =
               frame.variant === 'telegram-blue' ||
@@ -61,7 +66,24 @@ export const PromoSlider: React.FC<PromoSliderProps> = ({ frames }) => {
               return (
                 <div
                   key={frame.id}
-                  className="snap-center shrink-0 w-full h-24 sm:h-28 rounded-2xl relative overflow-visible text-left px-5 pr-36 sm:pr-44 flex items-center justify-between select-none"
+                  role={isFirstSlide ? 'button' : undefined}
+                  tabIndex={isFirstSlide ? 0 : undefined}
+                  onClick={isFirstSlide ? onClickFirstSlide : undefined}
+                  onKeyDown={
+                    isFirstSlide
+                      ? (e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            onClickFirstSlide?.();
+                          }
+                        }
+                      : undefined
+                  }
+                  className={`snap-center shrink-0 w-full h-24 sm:h-28 rounded-2xl relative overflow-visible text-left px-5 pr-36 sm:pr-44 flex items-center justify-between select-none ${
+                    isFirstSlide
+                      ? 'cursor-pointer transition-transform active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5E9]'
+                      : ''
+                  }`}
                 >
                   {/* Clipped rounded background layer (strictly behind text) */}
                   <div

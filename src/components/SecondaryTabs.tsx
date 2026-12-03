@@ -76,7 +76,7 @@ export const TradeView: React.FC<SecondaryTabProps> = ({ assets, onQuickSwap }) 
                 <CryptoIcon symbol={asset.symbol} iconUrl={asset.iconUrl} className="w-10 h-10" />
                 <div>
                   <p className="text-sm font-semibold text-white">
-                    {asset.symbol} / USDT
+                    {asset.symbol} / {asset.symbol === 'GRAM' ? 'USDT' : 'GRAM'}
                   </p>
                   <p className="text-xs text-slate-400">{asset.nameEn}</p>
                 </div>
@@ -117,9 +117,9 @@ export const TradeView: React.FC<SecondaryTabProps> = ({ assets, onQuickSwap }) 
   );
 };
 
-export const EarnView: React.FC = () => {
-  const [stakedIds, setStakedIds] = useState<string[]>([]);
-
+export const EarnView: React.FC<{ onComingSoon?: (label: string) => void }> = ({
+  onComingSoon,
+}) => {
   const pools = [
     {
       id: 'usdt-flex',
@@ -147,12 +147,6 @@ export const EarnView: React.FC = () => {
     },
   ];
 
-  const toggleStake = (id: string) => {
-    setStakedIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    );
-  };
-
   return (
     <section className="space-y-4">
       <div className="rounded-3xl bg-gradient-to-b from-[#0E1522] to-[#090D14] border border-white/[0.08] p-5 flex items-center justify-between gap-4">
@@ -169,7 +163,6 @@ export const EarnView: React.FC = () => {
 
       <div className="space-y-2.5">
         {pools.map((pool) => {
-          const active = stakedIds.includes(pool.id);
           return (
             <div
               key={pool.id}
@@ -191,14 +184,10 @@ export const EarnView: React.FC = () => {
 
                 <button
                   type="button"
-                  onClick={() => toggleStake(pool.id)}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-medium transition-colors whitespace-nowrap ${
-                    active
-                      ? 'bg-emerald-500/15 border border-emerald-500/40 text-emerald-400'
-                      : 'bg-[#0EA5E9] text-white hover:brightness-110'
-                  }`}
+                  onClick={() => onComingSoon?.(`Stake ${pool.symbol}`)}
+                  className="px-3.5 py-2 rounded-xl text-xs font-medium transition-colors whitespace-nowrap bg-[#0EA5E9] text-white hover:brightness-110 active:scale-95"
                 >
-                  {active ? 'Active' : 'Stake'}
+                  Stake
                 </button>
               </div>
             </div>
@@ -209,9 +198,9 @@ export const EarnView: React.FC = () => {
   );
 };
 
-export const RewardsView: React.FC = () => {
-  const [claimed, setClaimed] = useState<string[]>([]);
-
+export const RewardsView: React.FC<{ onComingSoon?: (label: string) => void }> = ({
+  onComingSoon,
+}) => {
   const quests = [
     { id: 'welcome', title: 'Activate Build Wallet', reward: '5.00 USDT', desc: 'Joined via Telegram Mini App' },
     { id: 'first-swap', title: 'Complete First Swap', reward: '2.50 USDT', desc: 'Execute an instant swap between two tokens' },
@@ -234,7 +223,6 @@ export const RewardsView: React.FC = () => {
 
       <div className="space-y-2.5">
         {quests.map((quest) => {
-          const isClaimed = claimed.includes(quest.id);
           return (
             <div
               key={quest.id}
@@ -250,22 +238,10 @@ export const RewardsView: React.FC = () => {
 
               <button
                 type="button"
-                disabled={isClaimed}
-                onClick={() => setClaimed((prev) => [...prev, quest.id])}
-                className={`px-3.5 py-2 rounded-xl text-xs font-medium flex items-center gap-1.5 shrink-0 transition-colors ${
-                  isClaimed
-                    ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
-                    : 'bg-[#0EA5E9] text-white hover:brightness-110'
-                }`}
+                onClick={() => onComingSoon?.(quest.title)}
+                className="px-3.5 py-2 rounded-xl text-xs font-medium flex items-center gap-1.5 shrink-0 transition-colors bg-[#0EA5E9] text-white hover:brightness-110 active:scale-95"
               >
-                {isClaimed ? (
-                  <>
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>Claimed</span>
-                  </>
-                ) : (
-                  <span>Claim</span>
-                )}
+                <span>Claim</span>
               </button>
             </div>
           );

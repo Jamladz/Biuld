@@ -374,7 +374,10 @@ export default function App() {
                 onAction={(action) => setSheet({ kind: 'action', action })}
               />
 
-              <PromoSlider frames={INITIAL_SLIDER_FRAMES} />
+              <PromoSlider
+                frames={INITIAL_SLIDER_FRAMES}
+                onClickFirstSlide={() => setSheet({ kind: 'play_store' })}
+              />
             </div>
 
             <div className="lg:col-span-5">
@@ -416,9 +419,17 @@ export default function App() {
           />
         )}
 
-        {activeTab === 'earn' && <EarnView />}
+        {activeTab === 'earn' && (
+          <EarnView
+            onComingSoon={(label) => setSheet({ kind: 'coming_soon', label })}
+          />
+        )}
 
-        {activeTab === 'rewards' && <RewardsView />}
+        {activeTab === 'rewards' && (
+          <RewardsView
+            onComingSoon={(label) => setSheet({ kind: 'coming_soon', label })}
+          />
+        )}
 
         {activeTab === 'analytics' && (
           <PortfolioAnalyticsView

@@ -195,18 +195,11 @@ export const MarketView: React.FC<MarketViewProps> = ({
     );
   }
 
-  const providerLabel =
-    provider === 'hybrid'
-      ? 'DEX Screener + GeckoTerminal'
-      : provider === 'geckoterminal'
-      ? 'GeckoTerminal API'
-      : 'DEX Screener API';
-
   return (
     <section aria-label="Cryptocurrency Market" className="space-y-4">
       {/* Header Banner: Page title "Market" + Live Market Status */}
-      <div className="rounded-3xl bg-gradient-to-b from-[#0E1522] to-[#090D14] border border-white/[0.08] p-4 sm:p-5 space-y-3.5 shadow-[0_14px_34px_rgba(0,0,0,0.45)]">
-        <div className="flex items-start justify-between gap-3">
+      <div className="rounded-3xl bg-gradient-to-b from-[#0E1522] to-[#090D14] border border-white/[0.08] p-4 sm:p-5 space-y-3 shadow-[0_14px_34px_rgba(0,0,0,0.45)]">
+        <div className="flex items-center justify-between gap-3">
           <div>
             <div className="flex items-center gap-2.5">
               <h1 className="text-xl font-bold tracking-tight text-white">
@@ -242,41 +235,8 @@ export const MarketView: React.FC<MarketViewProps> = ({
               )}
             </div>
             <p className="text-xs text-slate-400 mt-1">
-              Verified TON Jetton contracts · Auto-updates every 15s
+              Verified TON Blockchain Assets
             </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={onRefresh}
-            disabled={isRefreshing}
-            aria-label="Refresh live prices"
-            className="h-9 px-3 rounded-xl bg-[#121926] border border-white/[0.08] hover:border-[#0EA5E9]/45 text-xs font-medium text-slate-200 flex items-center gap-1.5 transition-all active:scale-95 disabled:opacity-60"
-          >
-            <RefreshCw
-              className={`w-3.5 h-3.5 text-[#38BDF8] ${
-                isRefreshing ? 'animate-spin' : ''
-              }`}
-            />
-            <span className="font-mono-num text-[11px] text-slate-300">
-              {isRefreshing ? 'Updating' : `${secondsUntilNextPoll}s`}
-            </span>
-          </button>
-        </div>
-
-        {/* Status metadata bar */}
-        <div className="pt-2.5 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
-          <div className="flex items-center gap-1.5">
-            <ShieldCheck className="w-3.5 h-3.5 text-[#2AABEE] shrink-0" />
-            <span>Feed:</span>
-            <span className="text-slate-200 font-medium">{providerLabel}</span>
-          </div>
-
-          <div className="font-mono-num flex items-center gap-1.5">
-            <span>Last update:</span>
-            <span className="text-slate-200 font-medium">
-              {formatTimeOnly(lastUpdatedAt)}
-            </span>
           </div>
         </div>
 
@@ -549,8 +509,7 @@ const TokenMarketDetailView: React.FC<TokenMarketDetailViewProps> = ({
                 </span>
               </div>
               <p className="text-xs text-slate-400 mt-0.5">
-                TON Blockchain (Jetton Master) ·Updated{' '}
-                {formatTimeOnly(lastUpdatedAt)}
+                TON Blockchain
               </p>
             </div>
           </div>
@@ -746,9 +705,6 @@ const TokenMarketDetailView: React.FC<TokenMarketDetailViewProps> = ({
               Verified TON Contract Information
             </h3>
           </div>
-          <span className="text-[11px] font-medium text-[#38BDF8] bg-[#0EA5E9]/12 border border-[#0EA5E9]/25 px-2.5 py-0.5 rounded-lg">
-            Source: {token.provider === 'geckoterminal' ? 'GeckoTerminal' : 'DEX Screener'}
-          </span>
         </div>
 
         {tokenMeta?.description && (
@@ -989,9 +945,6 @@ const RealOhlcvChart: React.FC<RealOhlcvChartProps> = ({
 
         <div className="flex items-center justify-between text-[11px] font-mono-num text-slate-400 px-1 pt-1 border-t border-white/[0.05]">
           <span>Low: {formatVerifiedUsdPrice(minLow)}</span>
-          <span>
-            {candles.length} candles · GeckoTerminal TON Pool OHLCV
-          </span>
           <span>High: {formatVerifiedUsdPrice(maxHigh)}</span>
         </div>
       </div>
