@@ -1,5 +1,5 @@
 import React from 'react';
-import { Wallet, CandlestickChart, TrendingUp, Gift } from 'lucide-react';
+import { Wallet, BarChart3, CandlestickChart, TrendingUp, Gift } from 'lucide-react';
 import { WalletTab } from '../types/wallet';
 
 interface BottomNavProps {
@@ -13,6 +13,7 @@ const NAV_ITEMS: {
   icon: React.FC<{ className?: string }>;
 }[] = [
   { id: 'walt', label: 'Walt', icon: Wallet },
+  { id: 'market', label: 'Market', icon: BarChart3 },
   { id: 'trade', label: 'Trade', icon: CandlestickChart },
   { id: 'earn', label: 'Earn', icon: TrendingUp },
   { id: 'rewards', label: 'Rewards', icon: Gift },
@@ -24,7 +25,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onSelectTab }) 
       aria-label="Bottom Navigation"
       className="fixed bottom-3 left-3 right-3 z-40 pointer-events-none pb-safe"
     >
-      <div className="pointer-events-auto max-w-lg mx-auto rounded-3xl bg-[#0B1018]/92 backdrop-blur-2xl border border-white/[0.1] shadow-[0_12px_36px_rgba(0,0,0,0.65)] p-1.5 grid grid-cols-4 items-center gap-1">
+      <div className="pointer-events-auto max-w-lg mx-auto rounded-3xl bg-[#0B1018]/92 backdrop-blur-2xl border border-white/[0.1] shadow-[0_12px_36px_rgba(0,0,0,0.65)] p-1.5 grid grid-cols-5 items-center gap-1">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const isActive = activeTab === item.id;

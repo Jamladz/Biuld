@@ -1,4 +1,4 @@
-export type WalletTab = 'walt' | 'trade' | 'earn' | 'rewards' | 'analytics';
+export type WalletTab = 'walt' | 'market' | 'trade' | 'earn' | 'rewards' | 'analytics';
 
 export type WalletAction = 'swap' | 'withdraw' | 'deposit' | 'transfer';
 
@@ -22,6 +22,8 @@ export interface CryptoAsset {
   change24h: number;
   network: string;
   address: string;
+  contractAddress?: string;
+  isPriceAvailable?: boolean;
   iconUrl?: string;
 }
 

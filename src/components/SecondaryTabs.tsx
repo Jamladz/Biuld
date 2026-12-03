@@ -55,11 +55,18 @@ export const TradeView: React.FC<SecondaryTabProps> = ({ assets, onQuickSwap }) 
 
       <div className="space-y-2.5">
         {visibleAssets.map((asset) => {
+          const hasLivePrice =
+            asset.isPriceAvailable !== false &&
+            Number.isFinite(asset.priceUsd) &&
+            asset.priceUsd > 0;
           const isPositive = asset.change24h >= 0;
-          const priceStr =
-            asset.priceUsd < 0.01
-              ? asset.priceUsd.toLocaleString('en-US', { minimumFractionDigits: 4, maximumFractionDigits: 5 })
-              : asset.priceUsd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+          const priceStr = !hasLivePrice
+            ? 'Price unavailable'
+            : asset.priceUsd < 0.0001
+            ? `$${asset.priceUsd.toLocaleString('en-US', { minimumFractionDigits: 6, maximumFractionDigits: 7 })}`
+            : asset.priceUsd < 0.01
+            ? `$${asset.priceUsd.toLocaleString('en-US', { minimumFractionDigits: 4, maximumFractionDigits: 6 })}`
+            : `$${asset.priceUsd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 })}`;
           return (
             <div
               key={asset.id}
@@ -78,16 +85,20 @@ export const TradeView: React.FC<SecondaryTabProps> = ({ assets, onQuickSwap }) 
               <div className="flex items-center gap-3">
                 <div className="text-right">
                   <p className="font-mono-num text-sm font-semibold text-white">
-                    ${priceStr}
+                    {priceStr}
                   </p>
-                  <p
-                    className={`font-mono-num text-xs ${
-                      isPositive ? 'text-emerald-400' : 'text-rose-400'
-                    }`}
-                  >
-                    {isPositive ? '+' : ''}
-                    {asset.change24h.toFixed(2)}%
-                  </p>
+                  {hasLivePrice ? (
+                    <p
+                      className={`font-mono-num text-xs ${
+                        isPositive ? 'text-emerald-400' : 'text-rose-400'
+                      }`}
+                    >
+                      {isPositive ? '+' : ''}
+                      {asset.change24h.toFixed(2)}%
+                    </p>
+                  ) : (
+                    <p className="font-mono-num text-xs text-slate-500">N/A</p>
+                  )}
                 </div>
 
                 <button

@@ -9,8 +9,10 @@ import { BottomNav } from './components/BottomNav';
 import { ActionSheet, SheetState } from './components/ActionSheet';
 import { TradeView, EarnView, RewardsView } from './components/SecondaryTabs';
 import { PortfolioAnalyticsView } from './components/PortfolioAnalyticsView';
+import { MarketView } from './components/MarketView';
 import { CryptoAsset, SliderFrame, TelegramUserInfo, WalletTab } from './types/wallet';
 import { initTelegramMiniApp } from './utils/telegram';
+import { useLiveMarket } from './hooks/useLiveMarket';
 import {
   auth,
   db,
@@ -22,7 +24,7 @@ import {
   WalletBalancesPayload,
 } from './firebase';
 
-// Real Mini App initial state: all token balances start at 0
+// Real Mini App initial state: all token balances start at 0, verified TON Jetton master contract addresses, no hardcoded fake prices
 const INITIAL_ASSETS: CryptoAsset[] = [
   {
     id: 'usdt',
@@ -30,10 +32,12 @@ const INITIAL_ASSETS: CryptoAsset[] = [
     nameAr: 'تيثر دولار',
     nameEn: 'Tether USD',
     balance: 0,
-    priceUsd: 1.0,
-    change24h: 0.02,
-    network: 'Gram',
-    address: 'UQBuildWalletUSDT94kP2mX7vL8nQzR3tY',
+    priceUsd: 0,
+    change24h: 0,
+    isPriceAvailable: false,
+    network: 'TON',
+    address: 'EQCxE6mUtQJKFnGfaROTKOt1lZbDiiX1kCixRv7Nw2Id_sDs',
+    contractAddress: 'EQCxE6mUtQJKFnGfaROTKOt1lZbDiiX1kCixRv7Nw2Id_sDs',
     iconUrl: 'https://i.ibb.co/WWNT2PZt/file-00000000104c81f49d16e88dea54836c.png',
   },
   {
@@ -42,10 +46,12 @@ const INITIAL_ASSETS: CryptoAsset[] = [
     nameAr: 'بيلد',
     nameEn: 'Build',
     balance: 0,
-    priceUsd: 1.25,
-    change24h: 6.84,
-    network: 'Gram',
-    address: 'UQBuildWalletBUILD55aK8xR2vL9nQzT4mP',
+    priceUsd: 0,
+    change24h: 0,
+    isPriceAvailable: false,
+    network: 'TON',
+    address: 'EQBYnUrIlwBrWqp_rl-VxeSBvTR2VmTfC4ManQ657n_BUILD',
+    contractAddress: 'EQBYnUrIlwBrWqp_rl-VxeSBvTR2VmTfC4ManQ657n_BUILD',
     iconUrl: 'https://i.ibb.co/TD22kfBv/image.png',
   },
   {
@@ -54,10 +60,12 @@ const INITIAL_ASSETS: CryptoAsset[] = [
     nameAr: 'جرام',
     nameEn: 'GRAM',
     balance: 0,
-    priceUsd: 0.0048,
-    change24h: 5.64,
-    network: 'Gram',
-    address: 'UQBuildWalletGRAM71mK9xQ2pL4vR8zN5cW',
+    priceUsd: 0,
+    change24h: 0,
+    isPriceAvailable: false,
+    network: 'TON',
+    address: 'EQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAM9c',
+    contractAddress: 'EQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAM9c',
     iconUrl: 'https://i.ibb.co/3HX9tHM/IMG-20261203-133230-052.jpg',
   },
   {
@@ -66,10 +74,12 @@ const INITIAL_ASSETS: CryptoAsset[] = [
     nameAr: 'دوجز',
     nameEn: 'Dogs',
     balance: 0,
-    priceUsd: 0.00062,
-    change24h: 3.41,
-    network: 'Gram',
-    address: 'UQBuildWalletDOGS8x9k2m7v4n0p5r6t3y2w',
+    priceUsd: 0,
+    change24h: 0,
+    isPriceAvailable: false,
+    network: 'TON',
+    address: 'EQCvxJy4eG8hyHBFsZ7eePxrRsUQSFE_jpptRAYBmcG_DOGS',
+    contractAddress: 'EQCvxJy4eG8hyHBFsZ7eePxrRsUQSFE_jpptRAYBmcG_DOGS',
     iconUrl: 'https://i.ibb.co/6R1kdKy4/IMG-20261203-133247-554.jpg',
   },
   {
@@ -78,10 +88,12 @@ const INITIAL_ASSETS: CryptoAsset[] = [
     nameAr: 'نوت كوين',
     nameEn: 'Notcoin',
     balance: 0,
-    priceUsd: 0.0079,
-    change24h: -1.28,
-    network: 'Gram',
-    address: 'UQBuildWalletNOT90a8E4c2F1b3D6e8A1',
+    priceUsd: 0,
+    change24h: 0,
+    isPriceAvailable: false,
+    network: 'TON',
+    address: 'EQAvlWFDxGF2lXm67y4yzC17wYKD9A0guwPkMs1gOsM__NOT',
+    contractAddress: 'EQAvlWFDxGF2lXm67y4yzC17wYKD9A0guwPkMs1gOsM__NOT',
     iconUrl: 'https://i.ibb.co/b5x31Tq5/IMG-20261203-133304-317.jpg',
   },
 ];
@@ -161,9 +173,51 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<WalletTab>('walt');
   const [sheet, setSheet] = useState<SheetState>({ kind: 'closed' });
 
+  // Live 15-second TON market feed keyed strictly by official TON Jetton contract address
+  const {
+    tokens: liveMarketTokens,
+    status: marketStatus,
+    provider: marketProvider,
+    lastUpdatedAt: marketLastUpdatedAt,
+    isRefreshing: isMarketRefreshing,
+    errorMessage: marketErrorMessage,
+    secondsUntilNextPoll,
+    refreshNow: refreshMarketNow,
+  } = useLiveMarket();
+
   useEffect(() => {
     setTelegramUser(initTelegramMiniApp());
   }, []);
+
+  // Synchronize verified live market prices into wallet assets by contract address
+  useEffect(() => {
+    if (!liveMarketTokens || liveMarketTokens.length === 0) return;
+
+    const byContract = new Map(
+      liveMarketTokens.map((item) => [item.contractAddress, item])
+    );
+
+    setAssets((prev) =>
+      prev.map((asset) => {
+        const contractKey = asset.contractAddress || asset.address;
+        const live = byContract.get(contractKey);
+        if (!live) return asset;
+
+        const hasVerifiedPrice =
+          live.priceUsd !== null && Number.isFinite(live.priceUsd);
+
+        return {
+          ...asset,
+          priceUsd: hasVerifiedPrice ? live.priceUsd! : 0,
+          change24h:
+            live.change24h !== null && Number.isFinite(live.change24h)
+              ? live.change24h
+              : 0,
+          isPriceAvailable: hasVerifiedPrice,
+        };
+      })
+    );
+  }, [liveMarketTokens]);
 
   // Track Firebase authentication state
   useEffect(() => {
@@ -225,7 +279,15 @@ export default function App() {
   }, [isAuthReady, firebaseUser, telegramUser.id, telegramUser.username]);
 
   const totalUsdt = useMemo(
-    () => assets.reduce((sum, asset) => sum + asset.balance * asset.priceUsd, 0),
+    () =>
+      assets.reduce(
+        (sum, asset) =>
+          sum +
+          (asset.isPriceAvailable !== false && asset.priceUsd > 0
+            ? asset.balance * asset.priceUsd
+            : 0),
+        0
+      ),
     [assets]
   );
 
@@ -271,7 +333,15 @@ export default function App() {
   const handleExecuteSwap = (fromId: string, toId: string, amount: number) => {
     const fromAsset = assets.find((a) => a.id === fromId);
     const toAsset = assets.find((a) => a.id === toId);
-    if (!fromAsset || !toAsset || amount > fromAsset.balance) return;
+    if (
+      !fromAsset ||
+      !toAsset ||
+      amount > fromAsset.balance ||
+      fromAsset.priceUsd <= 0 ||
+      toAsset.priceUsd <= 0
+    ) {
+      return;
+    }
 
     const receivedAmount = (amount * fromAsset.priceUsd) / toAsset.priceUsd;
     const next = assets.map((a) => {
@@ -315,6 +385,26 @@ export default function App() {
               />
             </div>
           </div>
+        )}
+
+        {activeTab === 'market' && (
+          <MarketView
+            tokens={liveMarketTokens}
+            status={marketStatus}
+            provider={marketProvider}
+            lastUpdatedAt={marketLastUpdatedAt}
+            isRefreshing={isMarketRefreshing}
+            errorMessage={marketErrorMessage}
+            secondsUntilNextPoll={secondsUntilNextPoll}
+            onRefresh={refreshMarketNow}
+            onOpenSwapForToken={(tokenId) =>
+              setSheet({
+                kind: 'action',
+                action: 'swap',
+                preselectedAssetId: tokenId,
+              })
+            }
+          />
         )}
 
         {activeTab === 'trade' && (

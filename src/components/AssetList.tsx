@@ -9,10 +9,16 @@ interface AssetListProps {
 }
 
 function formatTokenPrice(price: number): string {
+  if (price < 0.0001) {
+    return price.toLocaleString('en-US', {
+      minimumFractionDigits: 6,
+      maximumFractionDigits: 7,
+    });
+  }
   if (price < 0.01) {
     return price.toLocaleString('en-US', {
       minimumFractionDigits: 4,
-      maximumFractionDigits: 5,
+      maximumFractionDigits: 6,
     });
   }
   if (price < 1) {
@@ -23,7 +29,7 @@ function formatTokenPrice(price: number): string {
   }
   return price.toLocaleString('en-US', {
     minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
+    maximumFractionDigits: 4,
   });
 }
 
@@ -44,7 +50,11 @@ export const AssetList: React.FC<AssetListProps> = ({
 
       <div className="space-y-2.5">
         {assets.map((asset) => {
-          const usdValue = asset.balance * asset.priceUsd;
+          const hasLivePrice =
+            asset.isPriceAvailable !== false &&
+            Number.isFinite(asset.priceUsd) &&
+            asset.priceUsd > 0;
+          const usdValue = hasLivePrice ? asset.balance * asset.priceUsd : 0;
           const isPositive = asset.change24h >= 0;
 
           return (
@@ -69,12 +79,18 @@ export const AssetList: React.FC<AssetListProps> = ({
                   </div>
 
                   <div className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-500 font-mono-num">
-                    <span>${formatTokenPrice(asset.priceUsd)}</span>
-                    <span aria-hidden="true">·</span>
-                    <span className={isPositive ? 'text-emerald-400' : 'text-rose-400'}>
-                      {isPositive ? '+' : ''}
-                      {asset.change24h.toFixed(2)}%
-                    </span>
+                    {hasLivePrice ? (
+                      <>
+                        <span>${formatTokenPrice(asset.priceUsd)}</span>
+                        <span aria-hidden="true">·</span>
+                        <span className={isPositive ? 'text-emerald-400' : 'text-rose-400'}>
+                          {isPositive ? '+' : ''}
+                          {asset.change24h.toFixed(2)}%
+                        </span>
+                      </>
+                    ) : (
+                      <span className="text-slate-500">Price unavailable</span>
+                    )}
                   </div>
                 </div>
               </div>
