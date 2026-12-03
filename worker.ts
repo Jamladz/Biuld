@@ -1,4 +1,5 @@
 import { handleMarketWorkerRequest } from './src/server/marketService';
+import { handleReferralWorkerRequest } from './src/server/referralService';
 
 export interface CloudflareWorkerEnv {
   ASSETS?: {
@@ -12,9 +13,14 @@ export default {
     env: CloudflareWorkerEnv
   ): Promise<Response> {
     try {
-      const apiResponse = await handleMarketWorkerRequest(request);
-      if (apiResponse) {
-        return apiResponse;
+      const marketResponse = await handleMarketWorkerRequest(request);
+      if (marketResponse) {
+        return marketResponse;
+      }
+
+      const referralResponse = await handleReferralWorkerRequest(request);
+      if (referralResponse) {
+        return referralResponse;
       }
 
       if (env.ASSETS) {

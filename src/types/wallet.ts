@@ -6,7 +6,8 @@ export type WalletTab =
   | 'rewards'
   | 'analytics'
   | 'winter_season'
-  | 'usd_apy';
+  | 'usd_apy'
+  | 'referrals';
 
 export type WalletAction = 'swap' | 'withdraw' | 'deposit' | 'transfer';
 
@@ -42,7 +43,13 @@ export interface SliderFrame {
   subtitle: string;
   accentHue: 'azure' | 'steel' | 'midnight';
   imageUrl?: string;
-  variant?: 'telegram-blue' | 'grass-green' | 'light-blue' | 'green-blue-blend' | 'light-purple' | 'default';
+  variant?:
+    | 'telegram-blue'
+    | 'grass-green'
+    | 'light-blue'
+    | 'green-blue-blend'
+    | 'light-purple'
+    | 'default';
   hasStars?: boolean;
   href?: string;
 }
@@ -54,4 +61,16 @@ export interface WalletTransaction {
   amount: number;
   targetLabel: string;
   timestamp: string;
+}
+
+export interface ReferralRecord {
+  id: string;
+  referrerTelegramId: string;
+  referredTelegramId: string;
+  referredFirstName: string;
+  referredLastName?: string;
+  referredUsername: string;
+  referredInitials: string;
+  rewardBuild: number;
+  createdAt: string;
 }

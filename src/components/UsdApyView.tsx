@@ -64,7 +64,7 @@ export const UsdApyView: React.FC<UsdApyViewProps> = ({ onBack }) => {
   return (
     <section
       aria-label="Earn Up to 9% APY on USD"
-      className="min-h-screen w-full flex flex-col bg-gradient-to-b from-[#16A34A] via-[#15803D] to-[#06080D]"
+      className="min-h-screen w-full flex flex-col bg-gradient-to-b from-[#16A34A] via-[#15803D] to-[#131722]"
     >
       {/* Top Half: Green Hero Section with Center Logo & Harmonious Twinkling Stars */}
       <div className="relative min-h-[46vh] px-5 pt-5 pb-12 flex flex-col justify-between overflow-hidden">
@@ -141,8 +141,8 @@ export const UsdApyView: React.FC<UsdApyViewProps> = ({ onBack }) => {
         </div>
       </div>
 
-      {/* Bottom Half: Rounded Edges & App Color (#06080D) with Frameless Icons/Texts & Start Earning Button */}
-      <div className="relative z-20 flex-1 -mt-6 rounded-t-[34px] bg-[#06080D] border-t border-white/[0.08] px-6 pt-8 pb-8 shadow-[0_-16px_40px_rgba(0,0,0,0.65)] flex flex-col justify-between">
+      {/* Bottom Half: Rounded Edges & App Color (#131722) with Frameless Icons/Texts & Start Earning Button */}
+      <div className="relative z-20 flex-1 -mt-6 rounded-t-[34px] bg-[#131722] border-t border-white/[0.08] px-6 pt-8 pb-8 shadow-[0_-16px_40px_rgba(0,0,0,0.65)] flex flex-col justify-between">
         <div className="max-w-md w-full mx-auto space-y-5 my-auto">
           {APY_BENEFITS.map((item) => (
             <div

@@ -112,7 +112,7 @@ export const PortfolioAnalyticsView: React.FC<PortfolioAnalyticsViewProps> = ({
           type="button"
           onClick={onBack}
           aria-label="Back to Wallet"
-          className="mt-0.5 w-10 h-10 rounded-xl bg-[#0D111A] border border-white/[0.08] hover:border-[#0EA5E9]/50 flex items-center justify-center text-slate-300 hover:text-white transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5E9]"
+          className="mt-0.5 w-10 h-10 rounded-xl bg-[#1C2230] border border-white/[0.08] hover:border-[#0EA5E9]/50 flex items-center justify-center text-slate-300 hover:text-white transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5E9]"
         >
           <ArrowLeft className="w-4 h-4" />
         </button>
@@ -281,7 +281,7 @@ export const PortfolioAnalyticsView: React.FC<PortfolioAnalyticsViewProps> = ({
             return (
               <div
                 key={asset.id}
-                className="rounded-2xl bg-[#0D111A] border border-white/[0.07] px-4 py-3 space-y-2"
+                className="rounded-2xl bg-[#1C2230] border border-white/[0.07] px-4 py-3 space-y-2"
               >
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">

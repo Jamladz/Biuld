@@ -28,7 +28,7 @@ export const TradeView: React.FC<SecondaryTabProps> = ({ assets, onQuickSwap }) 
         </div>
       </div>
 
-      <div className="flex items-center gap-1.5 p-1 rounded-xl bg-[#0D111A] border border-white/[0.07] w-fit">
+      <div className="flex items-center gap-1.5 p-1 rounded-xl bg-[#1C2230] border border-white/[0.07] w-fit">
         <button
           type="button"
           onClick={() => setFilter('all')}
@@ -70,7 +70,7 @@ export const TradeView: React.FC<SecondaryTabProps> = ({ assets, onQuickSwap }) 
           return (
             <div
               key={asset.id}
-              className="rounded-2xl bg-[#0D111A] border border-white/[0.07] p-4 flex items-center justify-between gap-3"
+              className="rounded-2xl bg-[#1C2230] border border-white/[0.07] p-4 flex items-center justify-between gap-3"
             >
               <div className="flex items-center gap-3 min-w-0">
                 <CryptoIcon symbol={asset.symbol} iconUrl={asset.iconUrl} className="w-10 h-10" />
@@ -166,7 +166,7 @@ export const EarnView: React.FC<{ onComingSoon?: (label: string) => void }> = ({
           return (
             <div
               key={pool.id}
-              className="rounded-2xl bg-[#0D111A] border border-white/[0.07] p-4 flex items-center justify-between gap-3"
+              className="rounded-2xl bg-[#1C2230] border border-white/[0.07] p-4 flex items-center justify-between gap-3"
             >
               <div className="flex items-center gap-3">
                 <CryptoIcon symbol={pool.symbol} iconUrl={pool.iconUrl} className="w-10 h-10" />
@@ -226,7 +226,7 @@ export const RewardsView: React.FC<{ onComingSoon?: (label: string) => void }> =
           return (
             <div
               key={quest.id}
-              className="rounded-2xl bg-[#0D111A] border border-white/[0.07] p-4 flex items-center justify-between gap-3"
+              className="rounded-2xl bg-[#1C2230] border border-white/[0.07] p-4 flex items-center justify-between gap-3"
             >
               <div className="space-y-1 min-w-0">
                 <p className="text-sm font-semibold text-white">{quest.title}</p>

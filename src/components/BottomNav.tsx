@@ -25,7 +25,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onSelectTab }) 
       aria-label="Bottom Navigation"
       className="fixed bottom-3 left-3 right-3 z-40 pointer-events-none pb-safe"
     >
-      <div className="pointer-events-auto max-w-lg mx-auto rounded-3xl bg-[#0B1018]/92 backdrop-blur-2xl border border-white/[0.1] shadow-[0_12px_36px_rgba(0,0,0,0.65)] p-1.5 grid grid-cols-5 items-center gap-1">
+      <div className="pointer-events-auto max-w-lg mx-auto rounded-3xl bg-[#181D2A]/95 backdrop-blur-2xl border border-white/[0.1] shadow-[0_12px_36px_rgba(0,0,0,0.55)] p-1.5 grid grid-cols-5 items-center gap-1">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const isActive = activeTab === item.id;

@@ -62,7 +62,7 @@ export const AssetList: React.FC<AssetListProps> = ({
               key={asset.id}
               type="button"
               onClick={() => onSelectAsset(asset)}
-              className="w-full rounded-2xl bg-[#0D111A] border border-white/[0.07] hover:border-[#0EA5E9]/45 hover:bg-[#111723] px-4 py-3.5 flex items-center justify-between gap-3 transition-all active:scale-[0.99] text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5E9]"
+              className="w-full rounded-2xl bg-[#1C2230] border border-white/[0.08] hover:border-[#0EA5E9]/45 hover:bg-[#232A3B] px-4 py-3.5 flex items-center justify-between gap-3 transition-all active:scale-[0.99] text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5E9]"
             >
               {/* Left side: Currency Logo + Currency Name */}
               <div className="flex items-center gap-3.5 min-w-0">

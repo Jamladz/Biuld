@@ -263,7 +263,7 @@ export const MarketView: React.FC<MarketViewProps> = ({
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder="Search GRAM, DOGS, NOT, BUILD, USDT or contract address..."
           aria-label="Search supported TON cryptocurrencies"
-          className="w-full h-11 pl-10 pr-9 rounded-2xl bg-[#0D111A] border border-white/[0.08] focus:border-[#0EA5E9] focus:outline-none text-xs sm:text-sm text-white placeholder:text-slate-500 transition-colors"
+          className="w-full h-11 pl-10 pr-9 rounded-2xl bg-[#1C2230] border border-white/[0.08] focus:border-[#0EA5E9] focus:outline-none text-xs sm:text-sm text-white placeholder:text-slate-500 transition-colors"
         />
         {searchQuery && (
           <button
@@ -279,7 +279,7 @@ export const MarketView: React.FC<MarketViewProps> = ({
 
       {/* Five Cryptocurrency Cards */}
       {filteredTokens.length === 0 ? (
-        <div className="rounded-2xl bg-[#0D111A] border border-white/[0.07] p-8 text-center space-y-2">
+        <div className="rounded-2xl bg-[#1C2230] border border-white/[0.07] p-8 text-center space-y-2">
           <p className="text-sm font-medium text-slate-300">
             No matching TON asset found
           </p>
@@ -304,7 +304,7 @@ export const MarketView: React.FC<MarketViewProps> = ({
                 onClick={() =>
                   setSelectedContractAddress(token.contractAddress)
                 }
-                className="w-full rounded-2xl bg-[#0D111A] border border-white/[0.07] hover:border-[#0EA5E9]/45 hover:bg-[#111723] p-4 flex items-center justify-between gap-3 transition-all active:scale-[0.99] text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5E9]"
+                className="w-full rounded-2xl bg-[#1C2230] border border-white/[0.07] hover:border-[#0EA5E9]/45 hover:bg-[#111723] p-4 flex items-center justify-between gap-3 transition-all active:scale-[0.99] text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5E9]"
               >
                 {/* Left: Token Logo + Name + Symbol + Verified Contract + 24h Volume */}
                 <div className="flex items-center gap-3.5 min-w-0">
@@ -465,7 +465,7 @@ const TokenMarketDetailView: React.FC<TokenMarketDetailViewProps> = ({
         <button
           type="button"
           onClick={onBack}
-          className="h-10 px-3.5 rounded-2xl bg-[#0D111A] border border-white/[0.08] hover:border-[#0EA5E9]/45 text-xs font-medium text-slate-200 flex items-center gap-2 transition-all active:scale-95"
+          className="h-10 px-3.5 rounded-2xl bg-[#1C2230] border border-white/[0.08] hover:border-[#0EA5E9]/45 text-xs font-medium text-slate-200 flex items-center gap-2 transition-all active:scale-95"
         >
           <ArrowLeft className="w-4 h-4 text-[#38BDF8]" />
           <span>Back to Market</span>
@@ -482,7 +482,7 @@ const TokenMarketDetailView: React.FC<TokenMarketDetailViewProps> = ({
             type="button"
             onClick={onRefresh}
             disabled={isRefreshing}
-            className="h-10 w-10 rounded-2xl bg-[#0D111A] border border-white/[0.08] hover:border-[#0EA5E9]/45 flex items-center justify-center text-[#38BDF8] transition-all active:scale-95"
+            className="h-10 w-10 rounded-2xl bg-[#1C2230] border border-white/[0.08] hover:border-[#0EA5E9]/45 flex items-center justify-center text-[#38BDF8] transition-all active:scale-95"
             aria-label="Refresh token market data"
           >
             <RefreshCw
@@ -615,7 +615,7 @@ const TokenMarketDetailView: React.FC<TokenMarketDetailViewProps> = ({
       </div>
 
       {/* Real Historical Price Chart Card */}
-      <div className="rounded-3xl bg-[#0D111A] border border-white/[0.08] p-4 sm:p-5 space-y-4">
+      <div className="rounded-3xl bg-[#1C2230] border border-white/[0.08] p-4 sm:p-5 space-y-4">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Activity className="w-4 h-4 text-[#38BDF8]" />
@@ -653,7 +653,7 @@ const TokenMarketDetailView: React.FC<TokenMarketDetailViewProps> = ({
 
       {/* Key Market Metrics Grid: Liquidity, 24h Volume, Market Cap, FDV */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-        <div className="rounded-2xl bg-[#0D111A] border border-white/[0.07] p-3.5 space-y-1">
+        <div className="rounded-2xl bg-[#1C2230] border border-white/[0.07] p-3.5 space-y-1">
           <p className="text-xs text-slate-400">24h Trading Volume</p>
           <p className="font-mono-num text-base font-bold text-white">
             {formatCompactUsdMetric(token.volume24h)}
@@ -669,7 +669,7 @@ const TokenMarketDetailView: React.FC<TokenMarketDetailViewProps> = ({
           )}
         </div>
 
-        <div className="rounded-2xl bg-[#0D111A] border border-white/[0.07] p-3.5 space-y-1">
+        <div className="rounded-2xl bg-[#1C2230] border border-white/[0.07] p-3.5 space-y-1">
           <p className="text-xs text-slate-400">Liquidity (USD)</p>
           <p className="font-mono-num text-base font-bold text-white">
             {formatCompactUsdMetric(token.liquidityUsd)}
@@ -679,7 +679,7 @@ const TokenMarketDetailView: React.FC<TokenMarketDetailViewProps> = ({
           </p>
         </div>
 
-        <div className="rounded-2xl bg-[#0D111A] border border-white/[0.07] p-3.5 space-y-1">
+        <div className="rounded-2xl bg-[#1C2230] border border-white/[0.07] p-3.5 space-y-1">
           <p className="text-xs text-slate-400">Market Cap</p>
           <p className="font-mono-num text-base font-bold text-white">
             {formatCompactUsdMetric(token.marketCapUsd)}
@@ -687,7 +687,7 @@ const TokenMarketDetailView: React.FC<TokenMarketDetailViewProps> = ({
           <p className="text-[11px] text-slate-500">Verified Valuation</p>
         </div>
 
-        <div className="rounded-2xl bg-[#0D111A] border border-white/[0.07] p-3.5 space-y-1">
+        <div className="rounded-2xl bg-[#1C2230] border border-white/[0.07] p-3.5 space-y-1">
           <p className="text-xs text-slate-400">Fully Diluted (FDV)</p>
           <p className="font-mono-num text-base font-bold text-white">
             {formatCompactUsdMetric(token.fdvUsd)}
@@ -697,7 +697,7 @@ const TokenMarketDetailView: React.FC<TokenMarketDetailViewProps> = ({
       </div>
 
       {/* Verified Contract & On-Chain Metadata Card */}
-      <div className="rounded-3xl bg-[#0D111A] border border-white/[0.08] p-4 sm:p-5 space-y-3.5">
+      <div className="rounded-3xl bg-[#1C2230] border border-white/[0.08] p-4 sm:p-5 space-y-3.5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <ShieldCheck className="w-4 h-4 text-[#2AABEE]" />

@@ -1,6 +1,8 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useCallback } from 'react';
 import { onAuthStateChanged, User } from 'firebase/auth';
 import { doc, onSnapshot } from 'firebase/firestore';
+import { AnimatePresence, motion } from 'motion/react';
+import { Sparkles } from 'lucide-react';
 import { WalletHeader } from './components/WalletHeader';
 import { BalanceAndActions } from './components/BalanceAndActions';
 import { PromoSlider } from './components/PromoSlider';
@@ -12,8 +14,18 @@ import { PortfolioAnalyticsView } from './components/PortfolioAnalyticsView';
 import { MarketView } from './components/MarketView';
 import { WinterSeasonView } from './components/WinterSeasonView';
 import { UsdApyView } from './components/UsdApyView';
-import { CryptoAsset, SliderFrame, TelegramUserInfo, WalletTab } from './types/wallet';
-import { initTelegramMiniApp } from './utils/telegram';
+import { ReferralView } from './components/ReferralView';
+import {
+  CryptoAsset,
+  ReferralRecord,
+  SliderFrame,
+  TelegramUserInfo,
+  WalletTab,
+} from './types/wallet';
+import {
+  extractReferralStartParam,
+  initTelegramMiniApp,
+} from './utils/telegram';
 import { useLiveMarket } from './hooks/useLiveMarket';
 import {
   auth,
@@ -25,6 +37,9 @@ import {
   updateWalletBalancesInFirestore,
   WalletBalancesPayload,
 } from './firebase';
+
+const REFERRED_WELCOME_BONUS_BUILD = 20;
+const REFERRER_REWARD_BUILD = 10;
 
 // Real Mini App initial state: all token balances start at 0, verified TON Jetton master contract addresses, no hardcoded fake prices
 const INITIAL_ASSETS: CryptoAsset[] = [
@@ -165,16 +180,71 @@ function extractBalancesPayload(assetList: CryptoAsset[]): WalletBalancesPayload
   };
 }
 
+function readLocalReferrals(referrerId: string): ReferralRecord[] {
+  try {
+    const raw = localStorage.getItem(`build_referrals_list_${referrerId}`);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as ReferralRecord[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeLocalReferrals(referrerId: string, records: ReferralRecord[]) {
+  try {
+    localStorage.setItem(
+      `build_referrals_list_${referrerId}`,
+      JSON.stringify(records)
+    );
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function readLocalBuildBonus(telegramId: string | number): number {
+  try {
+    const raw = localStorage.getItem(`build_local_bonus_${telegramId}`);
+    const num = raw ? Number(raw) : 0;
+    return Number.isFinite(num) && num > 0 ? num : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function writeLocalBuildBonus(telegramId: string | number, amount: number) {
+  try {
+    localStorage.setItem(`build_local_bonus_${telegramId}`, String(amount));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 export default function App() {
   const [telegramUser, setTelegramUser] = useState<TelegramUserInfo>(() =>
     initTelegramMiniApp()
   );
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [isAuthReady, setIsAuthReady] = useState(false);
-  const [assets, setAssets] = useState<CryptoAsset[]>(INITIAL_ASSETS);
+  const [assets, setAssets] = useState<CryptoAsset[]>(() => {
+    const initialUser = initTelegramMiniApp();
+    const savedBuildBonus = readLocalBuildBonus(initialUser.id);
+    if (savedBuildBonus <= 0) return INITIAL_ASSETS;
+    return INITIAL_ASSETS.map((a) =>
+      a.id === 'build' ? { ...a, balance: savedBuildBonus } : a
+    );
+  });
   const [hideBalance, setHideBalance] = useState(false);
   const [activeTab, setActiveTab] = useState<WalletTab>('walt');
   const [sheet, setSheet] = useState<SheetState>({ kind: 'closed' });
+  const [referrals, setReferrals] = useState<ReferralRecord[]>(() =>
+    readLocalReferrals(String(initTelegramMiniApp().id))
+  );
+  const [welcomeBonusToast, setWelcomeBonusToast] = useState<{
+    visible: boolean;
+    amount: number;
+    referrerId: string;
+  } | null>(null);
 
   // Live 15-second TON market feed keyed strictly by official TON Jetton contract address
   const {
@@ -191,6 +261,184 @@ export default function App() {
   useEffect(() => {
     setTelegramUser(initTelegramMiniApp());
   }, []);
+
+  // Credit BUILD balance helper that persists both locally and to Firebase Firestore
+  const creditBuildTokens = useCallback(
+    (deltaBuild: number) => {
+      if (deltaBuild <= 0) return;
+      setAssets((prev) => {
+        const next = prev.map((asset) => {
+          if (asset.id !== 'build') return asset;
+          const updatedBalance = asset.balance + deltaBuild;
+          writeLocalBuildBonus(telegramUser.id, updatedBalance);
+          return { ...asset, balance: updatedBalance };
+        });
+
+        if (firebaseUser) {
+          void updateWalletBalancesInFirestore(
+            firebaseUser.uid,
+            extractBalancesPayload(next)
+          );
+        }
+        return next;
+      });
+    },
+    [firebaseUser, telegramUser.id]
+  );
+
+  // Detect referral entry (?startapp=tg_<referrerId> or Telegram initDataUnsafe.start_param)
+  // Grants +20 BUILD welcome bonus to the referred user & records referral for the referrer (+10 BUILD)
+  useEffect(() => {
+    const referrerId = extractReferralStartParam();
+    const myTelegramId = String(telegramUser.id);
+    if (!referrerId || referrerId === myTelegramId) return;
+
+    const claimStorageKey = `build_ref_welcome_claimed_${myTelegramId}`;
+    if (localStorage.getItem(claimStorageKey)) return;
+
+    localStorage.setItem(claimStorageKey, referrerId);
+
+    const fallbackRecord: ReferralRecord = {
+      id: `ref_${referrerId}_${myTelegramId}`,
+      referrerTelegramId: referrerId,
+      referredTelegramId: myTelegramId,
+      referredFirstName: telegramUser.firstName,
+      referredLastName: telegramUser.lastName || undefined,
+      referredUsername: telegramUser.username || `user_${myTelegramId}`,
+      referredInitials: telegramUser.initials,
+      rewardBuild: REFERRER_REWARD_BUILD,
+      createdAt: new Date().toISOString(),
+    };
+
+    // Save locally under referrer's list so local testing reflects immediately
+    const existingReferrerList = readLocalReferrals(referrerId);
+    if (
+      !existingReferrerList.some(
+        (r) => r.referredTelegramId === myTelegramId
+      )
+    ) {
+      writeLocalReferrals(referrerId, [fallbackRecord, ...existingReferrerList]);
+    }
+
+    // Credit +20 BUILD welcome bonus to this referred user
+    creditBuildTokens(REFERRED_WELCOME_BONUS_BUILD);
+
+    // Show delicious animated welcome bonus notification toast and auto-hide after 4.5s
+    setWelcomeBonusToast({
+      visible: true,
+      amount: REFERRED_WELCOME_BONUS_BUILD,
+      referrerId,
+    });
+
+    const timer = window.setTimeout(() => {
+      setWelcomeBonusToast(null);
+    }, 4600);
+
+    // Also notify the backend API (`/api/referrals/claim`)
+    void fetch('/api/referrals/claim', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        referrerTelegramId: referrerId,
+        referredTelegramId: myTelegramId,
+        referredFirstName: telegramUser.firstName,
+        referredLastName: telegramUser.lastName,
+        referredUsername: telegramUser.username,
+        referredInitials: telegramUser.initials,
+      }),
+    }).catch(() => {
+      // Offline / local fallback already applied
+    });
+
+    return () => window.clearTimeout(timer);
+  }, [
+    creditBuildTokens,
+    telegramUser.firstName,
+    telegramUser.id,
+    telegramUser.initials,
+    telegramUser.lastName,
+    telegramUser.username,
+  ]);
+
+  // Fetch & synchronize referred users for this user's Telegram ID and credit +10 BUILD per new referral
+  useEffect(() => {
+    const myTelegramId = String(telegramUser.id);
+    let isCancelled = false;
+
+    const syncReferrals = async () => {
+      const localList = readLocalReferrals(myTelegramId);
+      let serverList: ReferralRecord[] = [];
+
+      try {
+        const res = await fetch(
+          `/api/referrals?referrerId=${encodeURIComponent(myTelegramId)}`,
+          { cache: 'no-store' }
+        );
+        if (res.ok) {
+          const data = (await res.json()) as {
+            ok?: boolean;
+            referrals?: ReferralRecord[];
+          };
+          if (Array.isArray(data.referrals)) {
+            serverList = data.referrals;
+          }
+        }
+      } catch {
+        // Fallback to local records
+      }
+
+      if (isCancelled) return;
+
+      // Merge unique referrals by referredTelegramId
+      const mergedMap = new Map<string, ReferralRecord>();
+      for (const item of [...serverList, ...localList]) {
+        if (!mergedMap.has(item.referredTelegramId)) {
+          mergedMap.set(item.referredTelegramId, item);
+        }
+      }
+
+      const mergedList = Array.from(mergedMap.values());
+      writeLocalReferrals(myTelegramId, mergedList);
+      setReferrals(mergedList);
+
+      // Check if any referred users haven't been credited +10 BUILD to the referrer yet
+      const creditedKey = `build_credited_referrals_${myTelegramId}`;
+      let creditedIds: string[] = [];
+      try {
+        const raw = localStorage.getItem(creditedKey);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) creditedIds = parsed;
+        }
+      } catch {
+        creditedIds = [];
+      }
+
+      const uncredited = mergedList.filter(
+        (r) => !creditedIds.includes(r.referredTelegramId)
+      );
+
+      if (uncredited.length > 0) {
+        const nextCredited = [
+          ...creditedIds,
+          ...uncredited.map((r) => r.referredTelegramId),
+        ];
+        try {
+          localStorage.setItem(creditedKey, JSON.stringify(nextCredited));
+        } catch {
+          // Ignore storage error
+        }
+        creditBuildTokens(uncredited.length * REFERRER_REWARD_BUILD);
+      }
+    };
+
+    void syncReferrals();
+    const interval = window.setInterval(syncReferrals, 10000);
+    return () => {
+      isCancelled = true;
+      window.clearInterval(interval);
+    };
+  }, [creditBuildTokens, telegramUser.id]);
 
   // Synchronize verified live market prices into wallet assets by contract address
   useEffect(() => {
@@ -252,13 +500,18 @@ export default function App() {
         }
 
         const data = snapshot.data();
+        const localBonus = readLocalBuildBonus(telegramUser.id);
+
         setAssets((prev) =>
           prev.map((asset) => {
             if (asset.id === 'usdt' && typeof data.usdtBalance === 'number') {
               return { ...asset, balance: data.usdtBalance };
             }
             if (asset.id === 'build' && typeof data.buildBalance === 'number') {
-              return { ...asset, balance: data.buildBalance };
+              return {
+                ...asset,
+                balance: Math.max(data.buildBalance, localBonus),
+              };
             }
             if (asset.id === 'gram' && typeof data.gramBalance === 'number') {
               return { ...asset, balance: data.gramBalance };
@@ -296,6 +549,10 @@ export default function App() {
 
   const syncUpdatedAssets = (nextAssets: CryptoAsset[]) => {
     setAssets(nextAssets);
+    const buildAsset = nextAssets.find((a) => a.id === 'build');
+    if (buildAsset) {
+      writeLocalBuildBonus(telegramUser.id, buildAsset.balance);
+    }
     if (firebaseUser) {
       void updateWalletBalancesInFirestore(
         firebaseUser.uid,
@@ -356,19 +613,65 @@ export default function App() {
   };
 
   const isFullPageStandalone =
-    activeTab === 'winter_season' || activeTab === 'usd_apy';
+    activeTab === 'winter_season' ||
+    activeTab === 'usd_apy' ||
+    activeTab === 'referrals';
 
   return (
     <div
-      className={`min-h-screen bg-[#06080D] text-[#F8FAFC] ${
+      className={`min-h-screen bg-[#131722] text-[#F8FAFC] ${
         isFullPageStandalone ? '' : 'pb-28'
       }`}
     >
+      {/* Sleek Animated Welcome Bonus Toast (+20 BUILD) when entering via a Referral Link */}
+      <AnimatePresence>
+        {welcomeBonusToast?.visible && (
+          <motion.div
+            key="referral-welcome-toast"
+            initial={{ opacity: 0, y: -48, scale: 0.92 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -36, scale: 0.94 }}
+            transition={{ type: 'spring', stiffness: 380, damping: 28 }}
+            className="fixed top-4 inset-x-4 z-50 max-w-md mx-auto pointer-events-auto"
+          >
+            <div className="rounded-2xl bg-gradient-to-r from-[#0B1D3A]/95 via-[#0F2952]/95 to-[#0B1D3A]/95 backdrop-blur-xl border border-[#38BDF8]/40 px-4 py-3.5 shadow-[0_16px_40px_rgba(14,165,233,0.32)] flex items-center gap-3.5">
+              <div className="relative w-11 h-11 rounded-2xl bg-[#2AABEE]/20 border border-[#38BDF8]/40 flex items-center justify-center shrink-0">
+                <img
+                  src="https://i.ibb.co/TD22kfBv/image.png"
+                  alt="BUILD"
+                  referrerPolicy="no-referrer"
+                  className="w-7 h-7 rounded-full object-cover"
+                />
+                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-emerald-500 text-white flex items-center justify-center shadow">
+                  <Sparkles className="w-2.5 h-2.5" />
+                </span>
+              </div>
+
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                  <span className="font-display text-sm font-bold text-white">
+                    +{welcomeBonusToast.amount} BUILD Welcome Bonus!
+                  </span>
+                </div>
+                <p className="text-xs text-sky-200/90 leading-snug mt-0.5">
+                  You joined via a referral link and received{' '}
+                  <span className="font-mono-num font-semibold text-emerald-300">
+                    {welcomeBonusToast.amount} BUILD
+                  </span>{' '}
+                  in your wallet.
+                </p>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {!isFullPageStandalone && (
         <WalletHeader
           user={telegramUser}
           showWalletControls={activeTab === 'walt'}
           isAnalyticsActive={activeTab === 'analytics'}
+          onOpenSlotOne={() => setActiveTab('referrals')}
           onOpenAnalytics={() =>
             setActiveTab((prev) => (prev === 'analytics' ? 'walt' : 'analytics'))
           }
@@ -379,6 +682,12 @@ export default function App() {
         <WinterSeasonView onBack={() => setActiveTab('walt')} />
       ) : activeTab === 'usd_apy' ? (
         <UsdApyView onBack={() => setActiveTab('walt')} />
+      ) : activeTab === 'referrals' ? (
+        <ReferralView
+          user={telegramUser}
+          referrals={referrals}
+          onBack={() => setActiveTab('walt')}
+        />
       ) : (
         <main className="relative z-0 max-w-5xl mx-auto px-4 pt-3">
           {activeTab === 'walt' && (
@@ -478,3 +787,4 @@ export default function App() {
     </div>
   );
 }
+

@@ -10,6 +10,11 @@ import {
   getMarketSnapshot,
   getTokenMarketChart,
 } from './src/server/marketService';
+import {
+  ClaimReferralInput,
+  getReferralsForReferrer,
+  processReferralClaim,
+} from './src/server/referralService';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -20,6 +25,38 @@ async function startServer() {
 
   app.disable('x-powered-by');
   app.use(express.json());
+
+  // GET /api/referrals — Fetch referred Telegram users for a given referrer Telegram ID
+  app.get('/api/referrals', (req, res) => {
+    const referrerId =
+      typeof req.query.referrerId === 'string'
+        ? req.query.referrerId.trim()
+        : '';
+    const result = getReferralsForReferrer(referrerId);
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(result.ok ? 200 : 400).json(result);
+  });
+
+  // POST /api/referrals/claim — Process a referral claim (+20 BUILD welcome bonus for referred user, +10 BUILD for referrer)
+  app.post('/api/referrals/claim', (req, res) => {
+    const body = (req.body ?? {}) as Partial<ClaimReferralInput>;
+    const result = processReferralClaim({
+      referrerTelegramId: String(body.referrerTelegramId ?? ''),
+      referredTelegramId: String(body.referredTelegramId ?? ''),
+      referredFirstName: String(body.referredFirstName ?? 'Telegram User'),
+      referredLastName: body.referredLastName
+        ? String(body.referredLastName)
+        : undefined,
+      referredUsername: body.referredUsername
+        ? String(body.referredUsername)
+        : undefined,
+      referredInitials: body.referredInitials
+        ? String(body.referredInitials)
+        : undefined,
+    });
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(result.ok ? 200 : 400).json(result);
+  });
 
   // GET /api/market — Live TON cryptocurrency market data (cached 12s, DEX Screener -> GeckoTerminal fallback)
   app.get('/api/market', async (req, res) => {

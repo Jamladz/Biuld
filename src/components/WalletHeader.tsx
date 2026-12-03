@@ -28,7 +28,7 @@ export const WalletHeader: React.FC<WalletHeaderProps> = ({
   return (
     <>
       {/* Top Telegram Mini App Bar */}
-      <header className="sticky top-0 z-40 h-12 bg-[#06080D]/95 backdrop-blur-xl">
+      <header className="sticky top-0 z-40 h-12 bg-[#131722]/95 backdrop-blur-xl">
         <div className="max-w-5xl mx-auto h-full px-4 flex items-center justify-between gap-4">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-7 h-7 rounded-lg overflow-hidden bg-gradient-to-br from-[#2AABEE] to-[#0284C7] border border-white/10 flex items-center justify-center shrink-0">
@@ -84,7 +84,7 @@ export const WalletHeader: React.FC<WalletHeaderProps> = ({
             type="button"
             onClick={onOpenSlotOne}
             aria-label="Quick Action"
-            className="w-11 h-11 rounded-xl bg-[#0D111A] border border-white/[0.08] hover:border-[#0EA5E9]/50 hover:bg-[#121824] flex items-center justify-center text-slate-300 hover:text-[#38BDF8] transition-all active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5E9]"
+            className="w-11 h-11 rounded-xl bg-[#1C2230] border border-white/[0.09] hover:border-[#0EA5E9]/50 hover:bg-[#232A3B] flex items-center justify-center text-slate-300 hover:text-[#38BDF8] transition-all active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5E9]"
           >
             {!slotOneIconError ? (
               <img
@@ -107,7 +107,7 @@ export const WalletHeader: React.FC<WalletHeaderProps> = ({
             className={`w-11 h-11 rounded-xl border flex items-center justify-center transition-all active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5E9] ${
               isAnalyticsActive
                 ? 'bg-[#0EA5E9]/15 border-[#0EA5E9]/60 text-[#38BDF8]'
-                : 'bg-[#0D111A] border-white/[0.08] hover:border-[#0EA5E9]/50 hover:bg-[#121824] text-slate-300 hover:text-[#38BDF8]'
+                : 'bg-[#1C2230] border-white/[0.09] hover:border-[#0EA5E9]/50 hover:bg-[#232A3B] text-slate-300 hover:text-[#38BDF8]'
             }`}
           >
             {!analyticsIconError ? (

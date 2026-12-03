@@ -81,7 +81,7 @@ export const ActionSheet: React.FC<ActionSheetProps> = ({
             exit={{ y: '100%' }}
             transition={{ type: 'spring', damping: 28, stiffness: 300 }}
             onClick={(e) => e.stopPropagation()}
-            className="relative z-10 w-full max-w-lg h-[50vh] min-h-[340px] max-h-[450px] overflow-hidden bg-[#0B1018] border-t border-[#7DD3FC]/35 rounded-t-[32px] px-6 pt-3.5 pb-7 shadow-[0_-18px_48px_rgba(0,0,0,0.75)] flex flex-col justify-between"
+            className="relative z-10 w-full max-w-lg h-[50vh] min-h-[340px] max-h-[450px] overflow-hidden bg-[#171C28] border-t border-[#7DD3FC]/35 rounded-t-[32px] px-6 pt-3.5 pb-7 shadow-[0_-18px_48px_rgba(0,0,0,0.75)] flex flex-col justify-between"
           >
             {/* Harmonious Telegram Blue top-half gradient fading smoothly at the vertical center */}
             <div
@@ -119,7 +119,7 @@ export const ActionSheet: React.FC<ActionSheetProps> = ({
                 />
               </div>
 
-              <span className="px-3 py-1 rounded-full bg-[#0B1018]/65 backdrop-blur-md border border-[#38BDF8]/35 text-[11px] font-semibold uppercase tracking-wider text-[#7DD3FC] mb-2 shadow-sm">
+              <span className="px-3 py-1 rounded-full bg-[#171C28]/65 backdrop-blur-md border border-[#38BDF8]/35 text-[11px] font-semibold uppercase tracking-wider text-[#7DD3FC] mb-2 shadow-sm">
                 {featureTitle}
               </span>
 

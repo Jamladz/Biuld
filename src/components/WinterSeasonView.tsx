@@ -54,10 +54,10 @@ export const WinterSeasonView: React.FC<WinterSeasonViewProps> = ({
   return (
     <section
       aria-label="Winter Season Campaign"
-      className="min-h-screen w-full flex flex-col bg-[#06080D]"
+      className="min-h-screen w-full flex flex-col bg-[#131722]"
     >
       {/* Top Half: Green Hero Section fading smoothly into app background */}
-      <div className="relative min-h-[50vh] px-5 pt-5 pb-10 flex flex-col justify-between overflow-hidden bg-gradient-to-b from-[#16A34A] via-[#15803D]/85 via-60% to-[#06080D]">
+      <div className="relative min-h-[50vh] px-5 pt-5 pb-10 flex flex-col justify-between overflow-hidden bg-gradient-to-b from-[#16A34A] via-[#15803D]/85 via-60% to-[#131722]">
         {/* Soft radial highlight behind the emblem */}
         <div
           aria-hidden="true"
@@ -186,7 +186,7 @@ export const WinterSeasonView: React.FC<WinterSeasonViewProps> = ({
       </div>
 
       {/* Bottom Half: App-Colored Tasks Table Section (Ready for tasks to be added) */}
-      <div className="flex-1 bg-[#06080D] px-4 pt-2 pb-10">
+      <div className="flex-1 bg-[#131722] px-4 pt-2 pb-10">
         <div className="max-w-5xl mx-auto space-y-3.5">
           <div className="flex items-center justify-between px-1">
             <div className="flex items-center gap-2">
@@ -201,7 +201,7 @@ export const WinterSeasonView: React.FC<WinterSeasonViewProps> = ({
           </div>
 
           {/* Tasks Table Container */}
-          <div className="rounded-3xl bg-[#0D111A] border border-white/[0.08] overflow-hidden shadow-[0_14px_34px_rgba(0,0,0,0.45)]">
+          <div className="rounded-3xl bg-[#1C2230] border border-white/[0.08] overflow-hidden shadow-[0_14px_34px_rgba(0,0,0,0.45)]">
             {/* Table Header */}
             <div className="grid grid-cols-12 items-center px-4 py-3 bg-[#111723] border-b border-white/[0.06] text-[11px] font-semibold uppercase tracking-wider text-slate-400">
               <div className="col-span-6 sm:col-span-7">Task</div>

@@ -81,8 +81,8 @@ export const BalanceAndActions: React.FC<BalanceAndActionsProps> = ({
         <span>Last 24h</span>
       </div>
 
-      {/* 4 Action Buttons: Swap · Withdraw · Deposit · Transfer */}
-      <div className="mt-8 grid grid-cols-4 gap-2.5 sm:gap-3">
+      {/* 4 Rectangular Framed Action Buttons: Swap · Withdraw · Deposit · Transfer */}
+      <div className="mt-7 grid grid-cols-4 gap-2 sm:gap-3">
         {ACTION_BUTTONS.map((btn) => {
           const Icon = btn.icon;
           return (
@@ -90,18 +90,24 @@ export const BalanceAndActions: React.FC<BalanceAndActionsProps> = ({
               key={btn.id}
               type="button"
               onClick={() => onAction(btn.id)}
-              className="group flex flex-col items-center justify-center gap-2 py-2 rounded-2xl transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5E9]"
+              className={`group w-full h-[58px] sm:h-[64px] px-2 rounded-2xl border flex flex-col items-center justify-center gap-1.5 transition-all active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5E9] select-none ${
+                btn.primary
+                  ? 'bg-gradient-to-br from-[#2AABEE] to-[#0284C7] border-[#38BDF8]/40 text-white shadow-[0_8px_20px_rgba(14,165,233,0.26)] hover:brightness-110'
+                  : 'bg-[#1C2230] border-white/[0.09] hover:border-[#0EA5E9]/50 hover:bg-[#232A3B] text-slate-100 shadow-[0_4px_14px_rgba(0,0,0,0.22)]'
+              }`}
             >
-              <div
-                className={`w-13 h-13 sm:w-14 sm:h-14 rounded-2xl flex items-center justify-center transition-all ${
+              <Icon
+                className={`w-[18px] h-[18px] sm:w-5 sm:h-5 shrink-0 transition-transform group-hover:-translate-y-0.5 ${
+                  btn.primary ? 'text-white' : 'text-[#38BDF8]'
+                }`}
+              />
+              <span
+                className={`text-[11px] sm:text-xs font-semibold tracking-tight leading-none whitespace-nowrap ${
                   btn.primary
-                    ? 'bg-gradient-to-br from-[#2AABEE] to-[#0284C7] text-white shadow-[0_8px_20px_rgba(14,165,233,0.28)] group-hover:brightness-110'
-                    : 'bg-[#121926] border border-white/[0.08] text-[#38BDF8] group-hover:border-[#0EA5E9]/50 group-hover:bg-[#162032]'
+                    ? 'text-white'
+                    : 'text-slate-200 group-hover:text-white'
                 }`}
               >
-                <Icon className="w-5 h-5" />
-              </div>
-              <span className="text-xs font-medium text-slate-200 group-hover:text-white whitespace-nowrap">
                 {btn.label}
               </span>
             </button>

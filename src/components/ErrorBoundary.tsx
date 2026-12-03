@@ -24,8 +24,8 @@ export class ErrorBoundary extends React.Component<
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen bg-[#06080D] text-white flex items-center justify-center p-6">
-          <div className="max-w-md w-full rounded-3xl bg-[#0D111A] border border-white/10 p-6 space-y-4">
+        <div className="min-h-screen bg-[#131722] text-white flex items-center justify-center p-6">
+          <div className="max-w-md w-full rounded-3xl bg-[#1C2230] border border-white/10 p-6 space-y-4">
             <h1 className="text-lg font-bold text-white">Wallet Sync Notice</h1>
             <p className="text-xs text-slate-400 break-words leading-relaxed">
               {this.state.errorMessage}
