@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { BarChart3, ScanLine } from 'lucide-react';
+import { BarChart3, LogOut, ScanLine, Wallet } from 'lucide-react';
 import { TelegramUserInfo } from '../types/wallet';
 
 const APP_LOGO_URL = 'https://i.ibb.co/sJcj1cHH/IMG-20261201-215544-224.jpg';
@@ -10,6 +10,10 @@ interface WalletHeaderProps {
   user: TelegramUserInfo;
   showWalletControls?: boolean;
   isAnalyticsActive?: boolean;
+  isTonWalletConnected?: boolean;
+  tonShortAddress?: string;
+  onConnectTonWallet?: () => void;
+  onDisconnectTonWallet?: () => void;
   onOpenSlotOne?: () => void;
   onOpenAnalytics: () => void;
 }
@@ -18,6 +22,10 @@ export const WalletHeader: React.FC<WalletHeaderProps> = ({
   user,
   showWalletControls = true,
   isAnalyticsActive = false,
+  isTonWalletConnected = false,
+  tonShortAddress = '',
+  onConnectTonWallet,
+  onDisconnectTonWallet,
   onOpenSlotOne,
   onOpenAnalytics,
 }) => {
@@ -49,9 +57,29 @@ export const WalletHeader: React.FC<WalletHeaderProps> = ({
             </span>
           </div>
 
-          <span className="text-[11px] font-medium text-[#38BDF8] whitespace-nowrap shrink-0">
-            Gram Network
-          </span>
+          {isTonWalletConnected ? (
+            <button
+              type="button"
+              onClick={onDisconnectTonWallet}
+              title="Connected via TON Connect (Click to disconnect)"
+              className="h-8 px-3 rounded-xl bg-[#1C2230] hover:bg-[#232A3B] border border-[#38BDF8]/40 text-xs font-semibold text-white flex items-center gap-2 shrink-0 transition-all active:scale-95"
+            >
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+              <span className="font-mono-num text-[11px] text-[#38BDF8]">
+                {tonShortAddress}
+              </span>
+              <LogOut className="w-3.5 h-3.5 text-slate-400 hover:text-rose-400 transition-colors" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={onConnectTonWallet}
+              className="h-8 px-3.5 rounded-xl bg-gradient-to-r from-[#2AABEE] to-[#0284C7] hover:brightness-110 text-white text-xs font-semibold flex items-center gap-1.5 shrink-0 shadow-[0_4px_14px_rgba(42,171,238,0.3)] transition-all active:scale-95"
+            >
+              <Wallet className="w-3.5 h-3.5" />
+              <span>Connect Wallet</span>
+            </button>
+          )}
         </div>
       </header>
 
