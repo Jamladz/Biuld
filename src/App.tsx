@@ -10,6 +10,7 @@ import { ActionSheet, SheetState } from './components/ActionSheet';
 import { TradeView, EarnView, RewardsView } from './components/SecondaryTabs';
 import { PortfolioAnalyticsView } from './components/PortfolioAnalyticsView';
 import { MarketView } from './components/MarketView';
+import { WinterSeasonView } from './components/WinterSeasonView';
 import { CryptoAsset, SliderFrame, TelegramUserInfo, WalletTab } from './types/wallet';
 import { initTelegramMiniApp } from './utils/telegram';
 import { useLiveMarket } from './hooks/useLiveMarket';
@@ -112,7 +113,7 @@ const INITIAL_SLIDER_FRAMES: SliderFrame[] = [
   {
     id: 'slide-2',
     indexLabel: '02',
-    title: '$500 Awaits You in Winter Season',
+    title: '$50,000 Awaits You in Winter Season',
     subtitle: 'Join Winter Season',
     accentHue: 'steel',
     variant: 'grass-green',
@@ -148,6 +149,7 @@ const INITIAL_SLIDER_FRAMES: SliderFrame[] = [
     variant: 'light-purple',
     hasStars: true,
     imageUrl: 'https://i.ibb.co/LX3bB3yF/file-00000000449c81f48a1090fb312a97d1.png',
+    href: 'https://t.me/builders',
   },
 ];
 
@@ -352,95 +354,110 @@ export default function App() {
     syncUpdatedAssets(next);
   };
 
+  const isFullPageStandalone = activeTab === 'winter_season';
+
   return (
-    <div className="min-h-screen bg-[#06080D] text-[#F8FAFC] pb-28">
-      <WalletHeader
-        user={telegramUser}
-        showWalletControls={activeTab === 'walt'}
-        isAnalyticsActive={activeTab === 'analytics'}
-        onOpenAnalytics={() =>
-          setActiveTab((prev) => (prev === 'analytics' ? 'walt' : 'analytics'))
-        }
-      />
+    <div
+      className={`min-h-screen bg-[#06080D] text-[#F8FAFC] ${
+        isFullPageStandalone ? '' : 'pb-28'
+      }`}
+    >
+      {!isFullPageStandalone && (
+        <WalletHeader
+          user={telegramUser}
+          showWalletControls={activeTab === 'walt'}
+          isAnalyticsActive={activeTab === 'analytics'}
+          onOpenAnalytics={() =>
+            setActiveTab((prev) => (prev === 'analytics' ? 'walt' : 'analytics'))
+          }
+        />
+      )}
 
-      <main className="relative z-0 max-w-5xl mx-auto px-4 pt-3">
-        {activeTab === 'walt' && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start">
-            <div className="lg:col-span-7 space-y-1">
-              <BalanceAndActions
-                totalUsdt={totalUsdt}
-                hideBalance={hideBalance}
-                onToggleHide={() => setHideBalance((prev) => !prev)}
-                onAction={(action) => setSheet({ kind: 'action', action })}
-              />
+      {isFullPageStandalone ? (
+        <WinterSeasonView onBack={() => setActiveTab('walt')} />
+      ) : (
+        <main className="relative z-0 max-w-5xl mx-auto px-4 pt-3">
+          {activeTab === 'walt' && (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start">
+              <div className="lg:col-span-7 space-y-1">
+                <BalanceAndActions
+                  totalUsdt={totalUsdt}
+                  hideBalance={hideBalance}
+                  onToggleHide={() => setHideBalance((prev) => !prev)}
+                  onAction={(action) => setSheet({ kind: 'action', action })}
+                />
 
-              <PromoSlider
-                frames={INITIAL_SLIDER_FRAMES}
-                onClickFirstSlide={() => setSheet({ kind: 'play_store' })}
-              />
+                <PromoSlider
+                  frames={INITIAL_SLIDER_FRAMES}
+                  onClickFirstSlide={() => setSheet({ kind: 'play_store' })}
+                  onClickSecondSlide={() => setActiveTab('winter_season')}
+                />
+              </div>
+
+              <div className="lg:col-span-5">
+                <AssetList
+                  assets={assets}
+                  hideBalance={hideBalance}
+                  onSelectAsset={(asset) => setSheet({ kind: 'asset', asset })}
+                />
+              </div>
             </div>
+          )}
 
-            <div className="lg:col-span-5">
-              <AssetList
-                assets={assets}
-                hideBalance={hideBalance}
-                onSelectAsset={(asset) => setSheet({ kind: 'asset', asset })}
-              />
-            </div>
-          </div>
-        )}
+          {activeTab === 'market' && (
+            <MarketView
+              tokens={liveMarketTokens}
+              status={marketStatus}
+              provider={marketProvider}
+              lastUpdatedAt={marketLastUpdatedAt}
+              isRefreshing={isMarketRefreshing}
+              errorMessage={marketErrorMessage}
+              secondsUntilNextPoll={secondsUntilNextPoll}
+              onRefresh={refreshMarketNow}
+              onOpenSwapForToken={(tokenId) =>
+                setSheet({
+                  kind: 'action',
+                  action: 'swap',
+                  preselectedAssetId: tokenId,
+                })
+              }
+            />
+          )}
 
-        {activeTab === 'market' && (
-          <MarketView
-            tokens={liveMarketTokens}
-            status={marketStatus}
-            provider={marketProvider}
-            lastUpdatedAt={marketLastUpdatedAt}
-            isRefreshing={isMarketRefreshing}
-            errorMessage={marketErrorMessage}
-            secondsUntilNextPoll={secondsUntilNextPoll}
-            onRefresh={refreshMarketNow}
-            onOpenSwapForToken={(tokenId) =>
-              setSheet({
-                kind: 'action',
-                action: 'swap',
-                preselectedAssetId: tokenId,
-              })
-            }
-          />
-        )}
+          {activeTab === 'trade' && (
+            <TradeView
+              assets={assets}
+              onQuickSwap={(assetId) =>
+                setSheet({ kind: 'action', action: 'swap', preselectedAssetId: assetId })
+              }
+            />
+          )}
 
-        {activeTab === 'trade' && (
-          <TradeView
-            assets={assets}
-            onQuickSwap={(assetId) =>
-              setSheet({ kind: 'action', action: 'swap', preselectedAssetId: assetId })
-            }
-          />
-        )}
+          {activeTab === 'earn' && (
+            <EarnView
+              onComingSoon={(label) => setSheet({ kind: 'coming_soon', label })}
+            />
+          )}
 
-        {activeTab === 'earn' && (
-          <EarnView
-            onComingSoon={(label) => setSheet({ kind: 'coming_soon', label })}
-          />
-        )}
+          {activeTab === 'rewards' && (
+            <RewardsView
+              onComingSoon={(label) => setSheet({ kind: 'coming_soon', label })}
+            />
+          )}
 
-        {activeTab === 'rewards' && (
-          <RewardsView
-            onComingSoon={(label) => setSheet({ kind: 'coming_soon', label })}
-          />
-        )}
+          {activeTab === 'analytics' && (
+            <PortfolioAnalyticsView
+              assets={assets}
+              totalUsdt={totalUsdt}
+              onBack={() => setActiveTab('walt')}
+            />
+          )}
+        </main>
+      )}
 
-        {activeTab === 'analytics' && (
-          <PortfolioAnalyticsView
-            assets={assets}
-            totalUsdt={totalUsdt}
-            onBack={() => setActiveTab('walt')}
-          />
-        )}
-      </main>
-
-      <BottomNav activeTab={activeTab} onSelectTab={setActiveTab} />
+      {!isFullPageStandalone && (
+        <BottomNav activeTab={activeTab} onSelectTab={setActiveTab} />
+      )}
 
       <ActionSheet
         sheet={sheet}

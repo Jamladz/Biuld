@@ -1,4 +1,11 @@
-export type WalletTab = 'walt' | 'market' | 'trade' | 'earn' | 'rewards' | 'analytics';
+export type WalletTab =
+  | 'walt'
+  | 'market'
+  | 'trade'
+  | 'earn'
+  | 'rewards'
+  | 'analytics'
+  | 'winter_season';
 
 export type WalletAction = 'swap' | 'withdraw' | 'deposit' | 'transfer';
 
@@ -36,6 +43,7 @@ export interface SliderFrame {
   imageUrl?: string;
   variant?: 'telegram-blue' | 'grass-green' | 'light-blue' | 'green-blue-blend' | 'light-purple' | 'default';
   hasStars?: boolean;
+  href?: string;
 }
 
 export interface WalletTransaction {

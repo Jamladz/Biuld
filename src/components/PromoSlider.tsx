@@ -5,11 +5,13 @@ import { SliderFrame } from '../types/wallet';
 interface PromoSliderProps {
   frames: SliderFrame[];
   onClickFirstSlide?: () => void;
+  onClickSecondSlide?: () => void;
 }
 
 export const PromoSlider: React.FC<PromoSliderProps> = ({
   frames,
   onClickFirstSlide,
+  onClickSecondSlide,
 }) => {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -43,6 +45,10 @@ export const PromoSlider: React.FC<PromoSliderProps> = ({
         >
           {frames.map((frame, index) => {
             const isFirstSlide = index === 0;
+            const isSecondSlide = index === 1;
+            const hasHref = Boolean(frame.href);
+            const isButtonSlide = isFirstSlide || isSecondSlide;
+            const isInteractive = isButtonSlide || hasHref;
             const hasValidImage = Boolean(frame.imageUrl) && !brokenImages[frame.id];
             const isFeatured =
               frame.variant === 'telegram-blue' ||
@@ -50,6 +56,34 @@ export const PromoSlider: React.FC<PromoSliderProps> = ({
               frame.variant === 'light-blue' ||
               frame.variant === 'green-blue-blend' ||
               frame.variant === 'light-purple';
+
+            const handleFrameActivation = () => {
+              if (isFirstSlide) {
+                onClickFirstSlide?.();
+                return;
+              }
+              if (isSecondSlide) {
+                onClickSecondSlide?.();
+                return;
+              }
+              if (frame.href) {
+                const tgWebApp = (
+                  window as unknown as {
+                    Telegram?: {
+                      WebApp?: {
+                        openTelegramLink?: (url: string) => void;
+                      };
+                    };
+                  }
+                ).Telegram?.WebApp;
+                if (
+                  frame.href.startsWith('https://t.me/') &&
+                  typeof tgWebApp?.openTelegramLink === 'function'
+                ) {
+                  tgWebApp.openTelegramLink(frame.href);
+                }
+              }
+            };
 
             if (isFeatured) {
               const bgGradient =
@@ -63,24 +97,29 @@ export const PromoSlider: React.FC<PromoSliderProps> = ({
                   ? 'bg-gradient-to-r from-[#8B5CF6] via-[#A78BFA] to-[#C4B5FD]'
                   : 'bg-gradient-to-r from-[#2AABEE] via-[#1C96D9] to-[#007AB8]';
 
+              const Tag = hasHref ? 'a' : 'div';
+
               return (
-                <div
+                <Tag
                   key={frame.id}
-                  role={isFirstSlide ? 'button' : undefined}
-                  tabIndex={isFirstSlide ? 0 : undefined}
-                  onClick={isFirstSlide ? onClickFirstSlide : undefined}
+                  href={hasHref ? frame.href : undefined}
+                  target={hasHref ? '_blank' : undefined}
+                  rel={hasHref ? 'noopener noreferrer' : undefined}
+                  role={isButtonSlide ? 'button' : undefined}
+                  tabIndex={isInteractive ? 0 : undefined}
+                  onClick={isInteractive ? handleFrameActivation : undefined}
                   onKeyDown={
-                    isFirstSlide
+                    isButtonSlide
                       ? (e) => {
                           if (e.key === 'Enter' || e.key === ' ') {
                             e.preventDefault();
-                            onClickFirstSlide?.();
+                            handleFrameActivation();
                           }
                         }
                       : undefined
                   }
                   className={`snap-center shrink-0 w-full h-24 sm:h-28 rounded-2xl relative overflow-visible text-left px-5 pr-36 sm:pr-44 flex items-center justify-between select-none ${
-                    isFirstSlide
+                    isInteractive
                       ? 'cursor-pointer transition-transform active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5E9]'
                       : ''
                   }`}
@@ -123,8 +162,12 @@ export const PromoSlider: React.FC<PromoSliderProps> = ({
                     <p className="text-base sm:text-lg font-bold text-white leading-snug tracking-tight drop-shadow-[0_1px_2px_rgba(0,0,0,0.22)]">
                       {frame.title}
                     </p>
-                    <p className="mt-1 text-xs sm:text-sm font-medium text-white/95">
-                      {frame.subtitle}
+                    <p className="mt-1 inline-flex items-center gap-1 text-xs sm:text-sm font-semibold text-white/95">
+                      <span>{frame.subtitle}</span>
+                      <ChevronRight
+                        aria-hidden="true"
+                        className="w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-[2.6] text-white shrink-0 translate-y-[0.5px]"
+                      />
                     </p>
                   </div>
 
@@ -146,7 +189,7 @@ export const PromoSlider: React.FC<PromoSliderProps> = ({
                       </div>
                     )}
                   </div>
-                </div>
+                </Tag>
               );
             }
 
