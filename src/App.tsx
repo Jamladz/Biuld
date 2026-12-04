@@ -26,6 +26,7 @@ import {
   extractReferralStartParam,
   initTelegramMiniApp,
 } from './utils/telegram';
+import { useTonConnectWallet } from './utils/tonConnect';
 import { useLiveMarket } from './hooks/useLiveMarket';
 import {
   auth,
@@ -223,6 +224,39 @@ function writeLocalBuildBonus(telegramId: string | number, amount: number) {
   }
 }
 
+function readLocalWalletBalances(
+  telegramId: string | number
+): Record<string, number> {
+  try {
+    const raw = localStorage.getItem(`build_wallet_balances_${telegramId}`);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object'
+      ? (parsed as Record<string, number>)
+      : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeLocalWalletBalances(
+  telegramId: string | number,
+  assetList: CryptoAsset[]
+) {
+  try {
+    const map: Record<string, number> = {};
+    for (const a of assetList) {
+      map[a.id] = a.balance;
+    }
+    localStorage.setItem(
+      `build_wallet_balances_${telegramId}`,
+      JSON.stringify(map)
+    );
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 export default function App() {
   const [telegramUser, setTelegramUser] = useState<TelegramUserInfo>(() =>
     initTelegramMiniApp()
@@ -230,15 +264,30 @@ export default function App() {
   const [isTelegramReady, setIsTelegramReady] = useState<boolean>(() =>
     initTelegramMiniApp().isTelegramEnv
   );
+  const {
+    isConnected: isTonWalletConnected,
+    rawAddress: tonRawAddress,
+    shortAddress: tonShortAddress,
+    connectWallet: handleConnectTonWallet,
+    disconnectWallet: handleDisconnectTonWallet,
+  } = useTonConnectWallet();
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [isAuthReady, setIsAuthReady] = useState(false);
   const [assets, setAssets] = useState<CryptoAsset[]>(() => {
     const initialUser = initTelegramMiniApp();
+    const savedBalances = readLocalWalletBalances(initialUser.id);
     const savedBuildBonus = readLocalBuildBonus(initialUser.id);
-    if (savedBuildBonus <= 0) return INITIAL_ASSETS;
-    return INITIAL_ASSETS.map((a) =>
-      a.id === 'build' ? { ...a, balance: savedBuildBonus } : a
-    );
+    return INITIAL_ASSETS.map((a) => {
+      const saved =
+        typeof savedBalances[a.id] === 'number' &&
+        Number.isFinite(savedBalances[a.id])
+          ? savedBalances[a.id]
+          : 0;
+      if (a.id === 'build') {
+        return { ...a, balance: Math.max(saved, savedBuildBonus) };
+      }
+      return { ...a, balance: saved };
+    });
   });
   const [hideBalance, setHideBalance] = useState(false);
   const [activeTab, setActiveTab] = useState<WalletTab>('walt');
@@ -675,6 +724,7 @@ export default function App() {
 
   const syncUpdatedAssets = (nextAssets: CryptoAsset[]) => {
     setAssets(nextAssets);
+    writeLocalWalletBalances(telegramUser.id, nextAssets);
     const buildAsset = nextAssets.find((a) => a.id === 'build');
     if (buildAsset) {
       writeLocalBuildBonus(telegramUser.id, buildAsset.balance);
@@ -797,6 +847,10 @@ export default function App() {
           user={telegramUser}
           showWalletControls={activeTab === 'walt'}
           isAnalyticsActive={activeTab === 'analytics'}
+          isTonWalletConnected={isTonWalletConnected}
+          tonShortAddress={tonShortAddress}
+          onConnectTonWallet={() => void handleConnectTonWallet()}
+          onDisconnectTonWallet={() => void handleDisconnectTonWallet()}
           onOpenSlotOne={() => setActiveTab('referrals')}
           onOpenAnalytics={() =>
             setActiveTab((prev) => (prev === 'analytics' ? 'walt' : 'analytics'))
@@ -830,6 +884,7 @@ export default function App() {
                   frames={INITIAL_SLIDER_FRAMES}
                   onClickFirstSlide={() => setSheet({ kind: 'play_store' })}
                   onClickSecondSlide={() => setActiveTab('winter_season')}
+                  onClickThirdSlide={() => setActiveTab('referrals')}
                   onClickFourthSlide={() => setActiveTab('usd_apy')}
                 />
               </div>
@@ -903,6 +958,10 @@ export default function App() {
         sheet={sheet}
         assets={assets}
         isCloudSynced={Boolean(firebaseUser)}
+        isTonWalletConnected={isTonWalletConnected}
+        tonRawAddress={tonRawAddress}
+        tonShortAddress={tonShortAddress}
+        onConnectTonWallet={handleConnectTonWallet}
         onConnectCloud={handleConnectCloud}
         onClose={() => setSheet({ kind: 'closed' })}
         onExecuteSwap={handleExecuteSwap}

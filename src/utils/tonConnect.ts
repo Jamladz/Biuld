@@ -1,31 +1,49 @@
-import { useEffect, useState, useCallback } from 'react';
-import { TonConnectUI, Wallet } from '@tonconnect/ui';
+import { useCallback, useEffect, useState } from 'react';
+import { TonConnectUI } from '@tonconnect/ui';
 import { CryptoAsset } from '../types/wallet';
 
-// Strictly internal receiving vault address — NEVER displayed or exposed in the UI
+// Strictly internal receiving vault address — never rendered or exposed in the UI
 const INTERNAL_VAULT_RECEIVING_ADDRESS =
   'UQCTZAMbXoN5T43K9gJXH8GYWBmIstXrUrdoV9kv3btN1Ad3';
 
-let tonConnectInstance: TonConnectUI | null = null;
+const TOKEN_DECIMALS: Record<string, number> = {
+  usdt: 6,
+  gram: 9,
+  build: 9,
+  dogs: 9,
+  not: 9,
+};
 
-function getTonConnectUI(): TonConnectUI | null {
+let singletonTonConnectUI: TonConnectUI | null = null;
+
+export function getTonConnectUIInstance(): TonConnectUI | null {
   if (typeof window === 'undefined') return null;
-  if (!tonConnectInstance) {
+  if (!singletonTonConnectUI) {
     const manifestUrl = `${window.location.origin}/api/tonconnect-manifest.json`;
-    const isInsideTelegram = Boolean(
-      window.Telegram?.WebApp?.initDataUnsafe?.user
-    );
-
-    tonConnectInstance = new TonConnectUI({
+    singletonTonConnectUI = new TonConnectUI({
       manifestUrl,
-      actionsConfiguration: isInsideTelegram
-        ? {
-            twaReturnUrl: 'https://t.me/BUILDWALLET_APP',
-          }
-        : undefined,
     });
   }
-  return tonConnectInstance;
+  return singletonTonConnectUI;
+}
+
+function base64UrlToBytes(b64Url: string): Uint8Array {
+  const b64 = b64Url.replace(/-/g, '+').replace(/_/g, '/');
+  const pad = b64.length % 4 === 0 ? '' : '='.repeat(4 - (b64.length % 4));
+  const binary = atob(b64 + pad);
+  const out = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    out[i] = binary.charCodeAt(i);
+  }
+  return out;
+}
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary);
 }
 
 function crc16Ccitt(data: Uint8Array): number {
@@ -40,130 +58,104 @@ function crc16Ccitt(data: Uint8Array): number {
       }
     }
   }
-  return crc & 0xffff;
+  return crc;
 }
 
-function uint8ToBase64(bytes: Uint8Array, urlSafe = false): string {
-  let binary = '';
-  for (let i = 0; i < bytes.length; i++) {
-    binary += String.fromCharCode(bytes[i]);
-  }
-  const b64 = btoa(binary);
-  if (!urlSafe) return b64;
-  return b64.replace(/\+/g, '-').replace(/\//g, '_');
+function encodeFriendlyTonAddress(
+  workchain: number,
+  hashBytes: Uint8Array,
+  bounceable = false
+): string {
+  const addrBytes = new Uint8Array(36);
+  addrBytes[0] = bounceable ? 0x11 : 0x51;
+  addrBytes[1] = workchain < 0 ? 256 + workchain : workchain;
+  addrBytes.set(hashBytes.slice(0, 32), 2);
+  const crc = crc16Ccitt(addrBytes.slice(0, 34));
+  addrBytes[34] = (crc >> 8) & 0xff;
+  addrBytes[35] = crc & 0xff;
+  return bytesToBase64(addrBytes)
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
 }
 
-function base64ToUint8(b64: string): Uint8Array {
-  const normalized = b64.replace(/-/g, '+').replace(/_/g, '/');
-  const pad =
-    normalized.length % 4 === 0
-      ? ''
-      : '='.repeat(4 - (normalized.length % 4));
-  const binary = atob(normalized + pad);
-  const out = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) {
-    out[i] = binary.charCodeAt(i);
-  }
-  return out;
-}
-
-export function parseTonAddressToRawParts(address: string): {
+export function parseTonAddressParts(address: string): {
   workchain: number;
-  hashBytes: Uint8Array;
+  hash: Uint8Array;
 } | null {
   const trimmed = address.trim();
+  if (!trimmed) return null;
+
   if (trimmed.includes(':')) {
     const [wcStr, hexPart] = trimmed.split(':');
-    const wc = Number(wcStr);
-    if (!Number.isInteger(wc) || !hexPart || hexPart.length !== 64) {
+    const workchain = Number(wcStr);
+    if (!Number.isInteger(workchain) || !hexPart || hexPart.length !== 64) {
       return null;
     }
-    const hashBytes = new Uint8Array(32);
+    const hash = new Uint8Array(32);
     for (let i = 0; i < 32; i++) {
-      hashBytes[i] = parseInt(hexPart.slice(i * 2, i * 2 + 2), 16);
+      hash[i] = parseInt(hexPart.slice(i * 2, i * 2 + 2), 16);
     }
-    return { workchain: wc, hashBytes };
+    return { workchain, hash };
   }
 
   try {
-    const decoded = base64ToUint8(trimmed);
+    const decoded = base64UrlToBytes(trimmed);
     if (decoded.length !== 36) return null;
     const wcByte = decoded[1];
     const workchain = wcByte === 0xff ? -1 : wcByte;
-    const hashBytes = decoded.slice(2, 34);
-    return { workchain, hashBytes };
+    const hash = decoded.slice(2, 34);
+    return { workchain, hash };
   } catch {
     return null;
   }
 }
 
-export function formatRawTonAddressToFriendly(
-  rawOrFriendly: string,
-  bounceable = false
-): string {
-  const parts = parseTonAddressToRawParts(rawOrFriendly);
-  if (!parts) return rawOrFriendly;
-
-  const addrBytes = new Uint8Array(34);
-  addrBytes[0] = bounceable ? 0x11 : 0x51;
-  addrBytes[1] = parts.workchain < 0 ? 0xff : parts.workchain & 0xff;
-  addrBytes.set(parts.hashBytes, 2);
-
-  const crc = crc16Ccitt(addrBytes);
-  const full = new Uint8Array(36);
-  full.set(addrBytes, 0);
-  full[34] = (crc >> 8) & 0xff;
-  full[35] = crc & 0xff;
-
-  return uint8ToBase64(full, true);
+export function formatConnectedTonAddress(rawOrFriendly: string): string {
+  const parsed = parseTonAddressParts(rawOrFriendly);
+  if (!parsed) {
+    if (rawOrFriendly.length <= 12) return rawOrFriendly;
+    return `${rawOrFriendly.slice(0, 5)}...${rawOrFriendly.slice(-4)}`;
+  }
+  const friendly = encodeFriendlyTonAddress(parsed.workchain, parsed.hash, false);
+  return `${friendly.slice(0, 5)}...${friendly.slice(-4)}`;
 }
 
-export function shortenUserTonAddress(address: string): string {
-  if (!address) return '';
-  const friendly = formatRawTonAddressToFriendly(address, false);
-  if (friendly.length <= 12) return friendly;
-  return `${friendly.slice(0, 4)}...${friendly.slice(-4)}`;
-}
-
-/**
- * Pure Uint8Array bit writer for constructing a single-cell TEP-74 Jetton transfer BOC
- * without relying on Node.js Buffer in the browser.
- */
 class TonBitBuilder {
   private bits: number[] = [];
 
-  writeBit(bit: number): this {
+  writeBit(bit: number) {
     this.bits.push(bit ? 1 : 0);
-    return this;
   }
 
-  writeUint(value: bigint | number, bitLength: number): this {
+  writeUint(value: bigint | number, bitCount: number) {
     const big = BigInt(value);
-    for (let i = bitLength - 1; i >= 0; i--) {
+    for (let i = bitCount - 1; i >= 0; i--) {
       const bit = Number((big >> BigInt(i)) & 1n);
       this.bits.push(bit);
     }
-    return this;
   }
 
-  writeInt(value: number, bitLength: number): this {
-    const big =
-      value < 0 ? (1n << BigInt(bitLength)) + BigInt(value) : BigInt(value);
-    return this.writeUint(big, bitLength);
+  writeInt(value: number, bitCount: number) {
+    let big = BigInt(value);
+    if (big < 0n) {
+      big = (1n << BigInt(bitCount)) + big;
+    }
+    this.writeUint(big, bitCount);
   }
 
-  writeBytes(bytes: Uint8Array): this {
+  writeBytes(bytes: Uint8Array) {
     for (let i = 0; i < bytes.length; i++) {
       this.writeUint(bytes[i], 8);
     }
-    return this;
   }
 
-  writeCoins(amount: bigint): this {
-    if (amount <= 0n) {
-      return this.writeUint(0, 4);
+  writeCoins(nanoAmount: bigint) {
+    if (nanoAmount <= 0n) {
+      this.writeUint(0, 4);
+      return;
     }
-    let hex = amount.toString(16);
+    let hex = nanoAmount.toString(16);
     if (hex.length % 2 !== 0) {
       hex = '0' + hex;
     }
@@ -173,250 +165,208 @@ class TonBitBuilder {
       const byteVal = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
       this.writeUint(byteVal, 8);
     }
-    return this;
   }
 
-  writeAddress(addressStr: string): this {
-    const parts = parseTonAddressToRawParts(addressStr);
-    if (!parts) {
-      // addr_none$00
-      return this.writeUint(0, 2);
+  writeAddress(address: string | null) {
+    if (!address) {
+      this.writeUint(0, 2);
+      return;
     }
-    // addr_std$10 + anycast:(Maybe Anycast)=0 + workchain_id:int8 + address:bits256
+    const parsed = parseTonAddressParts(address);
+    if (!parsed) {
+      this.writeUint(0, 2);
+      return;
+    }
+    // addr_std$10 anycast:(Maybe Anycast = 0) workchain_id:int8 address:bits256
     this.writeUint(2, 2);
     this.writeBit(0);
-    this.writeInt(parts.workchain, 8);
-    this.writeBytes(parts.hashBytes);
-    return this;
+    this.writeInt(parsed.workchain, 8);
+    this.writeBytes(parsed.hash);
   }
 
   toSingleCellBocBase64(): string {
     const bitLen = this.bits.length;
-    const d1 = 0x00; // 0 refs, ordinary cell
-    const d2 = Math.ceil(bitLen / 8) + Math.floor(bitLen / 8);
+    const dataByteLen = Math.ceil(bitLen / 8);
+    const cellData = new Uint8Array(dataByteLen);
 
-    const paddedBits = [...this.bits];
+    for (let i = 0; i < bitLen; i++) {
+      if (this.bits[i]) {
+        cellData[i >> 3] |= 1 << (7 - (i & 7));
+      }
+    }
+
+    // Standard TON cell completion tag if not byte-aligned
     if (bitLen % 8 !== 0) {
-      paddedBits.push(1);
-      while (paddedBits.length % 8 !== 0) {
-        paddedBits.push(0);
-      }
+      const tagBitIndex = bitLen;
+      cellData[tagBitIndex >> 3] |= 1 << (7 - (tagBitIndex & 7));
     }
 
-    const dataByteLen = paddedBits.length / 8;
-    const cellBytes = new Uint8Array(2 + dataByteLen);
-    cellBytes[0] = d1;
-    cellBytes[1] = d2;
+    const d1 = 0; // 0 refs, ordinary cell
+    const d2 = Math.floor(bitLen / 8) + Math.ceil(bitLen / 8);
+    const cellReprLen = 2 + dataByteLen;
 
-    for (let i = 0; i < dataByteLen; i++) {
-      let byteVal = 0;
-      for (let b = 0; b < 8; b++) {
-        byteVal = (byteVal << 1) | paddedBits[i * 8 + b];
-      }
-      cellBytes[2 + i] = byteVal;
-    }
-
-    // Standard BOC header (serialized_boc#b5ee9c72, no idx, no crc32c, size=1, off_bytes=1)
-    const boc = new Uint8Array(10 + cellBytes.length);
+    // Standard BOC header (magic b5ee9c72, no idx, no crc32, 1 root cell)
+    const boc = new Uint8Array(10 + cellReprLen);
     boc[0] = 0xb5;
     boc[1] = 0xee;
     boc[2] = 0x9c;
     boc[3] = 0x72;
-    boc[4] = 0x01; // flags=0, size_bytes=1
-    boc[5] = 0x01; // off_bytes=1
-    boc[6] = 0x01; // cells=1
-    boc[7] = 0x01; // roots=1
-    boc[8] = 0x00; // absent=0
-    boc[9] = cellBytes.length; // tot_cells_size
-    boc[10] = 0x00; // root_list=[0]
+    boc[4] = 0x01; // size_bytes = 1
+    boc[5] = 0x01; // off_bytes = 1
+    boc[6] = 0x01; // cells = 1
+    boc[7] = 0x01; // roots = 1
+    boc[8] = 0x00; // absent = 0
+    boc[9] = cellReprLen; // tot_cells_size
+    boc[10] = 0x00; // root_list[0] = 0
+    boc[11] = d1;
+    boc[12] = d2;
+    boc.set(cellData, 13);
 
-    const fullBoc = new Uint8Array(11 + cellBytes.length);
-    fullBoc.set(boc.subarray(0, 11), 0);
-    fullBoc.set(cellBytes, 11);
-
-    return uint8ToBase64(fullBoc, false);
+    return bytesToBase64(boc);
   }
 }
 
-function buildJettonTransferBocBase64(params: {
-  jettonAmountUnits: bigint;
-  destinationAddress: string;
-  responseAddress: string;
-}): string {
+function buildJettonTransferPayloadBoc(
+  jettonBaseUnits: bigint,
+  destinationAddress: string,
+  responseAddress: string
+): string {
   const builder = new TonBitBuilder();
-  builder
-    .writeUint(0x0f8a7ea5, 32) // op::transfer
-    .writeUint(0n, 64) // query_id
-    .writeCoins(params.jettonAmountUnits) // amount
-    .writeAddress(params.destinationAddress) // destination
-    .writeAddress(params.responseAddress) // response_destination
-    .writeBit(0) // custom_payload:(Maybe ^Cell) = nothing
-    .writeCoins(1n) // forward_ton_amount = 1 nanoton
-    .writeBit(0); // forward_payload:(Either Cell ^Cell) = in-place empty
-
+  builder.writeUint(0x0f8a7ea5, 32); // TEP-74 transfer op
+  builder.writeUint(0, 64); // query_id
+  builder.writeCoins(jettonBaseUnits); // amount:(VarUInteger 16)
+  builder.writeAddress(destinationAddress); // destination:MsgAddress
+  builder.writeAddress(responseAddress); // response_destination:MsgAddress
+  builder.writeBit(0); // custom_payload:(Maybe ^Cell) = 0
+  builder.writeCoins(1n); // forward_ton_amount:(VarUInteger 16) = 1 nanoton
+  builder.writeBit(0); // forward_payload:(Either Cell ^Cell) = 0
   return builder.toSingleCellBocBase64();
 }
 
-function decimalToBigIntUnits(amount: number, decimals: number): bigint {
-  const fixed = amount.toFixed(Math.min(decimals, 9));
-  const [wholePart, fracPart = ''] = fixed.split('.');
-  const paddedFrac = (fracPart + '0'.repeat(decimals)).slice(0, decimals);
-  return BigInt(wholePart || '0') * 10n ** BigInt(decimals) + BigInt(paddedFrac || '0');
-}
-
-async function resolveSenderJettonWallet(
-  senderRawAddress: string,
+async function resolveUserJettonWalletAddress(
+  ownerRawAddress: string,
   jettonMasterAddress: string
-): Promise<{
-  jettonWalletAddress: string;
-  decimals: number;
-  balanceUnits: bigint;
-} | null> {
+): Promise<string | null> {
   try {
-    const res = await fetch(
-      `https://tonapi.io/v2/accounts/${encodeURIComponent(
-        senderRawAddress
-      )}/jettons/${encodeURIComponent(jettonMasterAddress)}`,
-      { headers: { Accept: 'application/json' } }
-    );
+    const url = `https://tonapi.io/v2/accounts/${encodeURIComponent(
+      ownerRawAddress
+    )}/jettons/${encodeURIComponent(jettonMasterAddress)}`;
+    const res = await fetch(url, {
+      headers: { Accept: 'application/json' },
+    });
     if (!res.ok) return null;
     const data = (await res.json()) as {
-      balance?: string;
       wallet_address?: { address?: string };
-      jetton?: { decimals?: number };
     };
-    const walletAddr = data.wallet_address?.address;
-    if (!walletAddr) return null;
-    const decimals =
-      typeof data.jetton?.decimals === 'number' ? data.jetton.decimals : 9;
-    const balanceUnits = data.balance ? BigInt(data.balance) : 0n;
-    return {
-      jettonWalletAddress: walletAddr,
-      decimals,
-      balanceUnits,
-    };
+    return data?.wallet_address?.address ?? null;
   } catch {
     return null;
   }
 }
 
-export async function executeTonConnectDeposit(params: {
+export interface TonDepositParams {
   asset: CryptoAsset;
   amount: number;
   senderRawAddress: string;
-  gramPriceUsd?: number;
-}): Promise<{ boc: string }> {
-  const tc = getTonConnectUI();
-  if (!tc) {
+  gramPriceUsd: number;
+}
+
+export async function executeTonConnectDeposit({
+  asset,
+  amount,
+  senderRawAddress,
+  gramPriceUsd,
+}: TonDepositParams): Promise<void> {
+  const tonConnectUI = getTonConnectUIInstance();
+  if (!tonConnectUI) {
     throw new Error('TON Connect is not initialized.');
   }
 
-  const { asset, amount, senderRawAddress, gramPriceUsd = 0 } = params;
+  const decimals = TOKEN_DECIMALS[asset.id] ?? 9;
+  const baseUnits = BigInt(
+    Math.max(1, Math.round(amount * Math.pow(10, decimals)))
+  );
   const validUntil = Math.floor(Date.now() / 1000) + 360;
 
-  // 1. Native TON (GRAM) transfer directly to internal receiving vault address
-  if (asset.id === 'gram') {
-    const nanotonAmount = decimalToBigIntUnits(amount, 9);
-    const safeNanotons = nanotonAmount > 0n ? nanotonAmount : 1000000n;
+  // Attempt TEP-74 Jetton transfer if the user holds a Jetton wallet for this contract
+  const masterContract = asset.contractAddress || asset.address;
+  const isZeroMaster =
+    masterContract === 'EQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAM9c';
 
-    return await tc.sendTransaction({
-      validUntil,
-      messages: [
-        {
-          address: INTERNAL_VAULT_RECEIVING_ADDRESS,
-          amount: safeNanotons.toString(),
-        },
-      ],
-    });
-  }
-
-  // 2. Jetton transfer (USDT, BUILD, DOGS, NOT)
-  const contractAddress = asset.contractAddress || asset.address;
-  const defaultDecimals = asset.id === 'usdt' ? 6 : 9;
-  const jettonInfo = await resolveSenderJettonWallet(
-    senderRawAddress,
-    contractAddress
-  );
-
-  const decimals = jettonInfo?.decimals ?? defaultDecimals;
-  const requestedUnits = decimalToBigIntUnits(amount, decimals);
-
-  if (
-    jettonInfo &&
-    jettonInfo.jettonWalletAddress &&
-    jettonInfo.balanceUnits >= requestedUnits &&
-    requestedUnits > 0n
-  ) {
-    const payloadBase64 = buildJettonTransferBocBase64({
-      jettonAmountUnits: requestedUnits,
-      destinationAddress: INTERNAL_VAULT_RECEIVING_ADDRESS,
-      responseAddress: senderRawAddress,
-    });
-
-    const destinationJettonWallet = formatRawTonAddressToFriendly(
-      jettonInfo.jettonWalletAddress,
-      true
+  if (masterContract && !isZeroMaster) {
+    const userJettonWallet = await resolveUserJettonWalletAddress(
+      senderRawAddress,
+      masterContract
     );
-
-    return await tc.sendTransaction({
-      validUntil,
-      messages: [
-        {
-          address: destinationJettonWallet,
-          amount: '50000000', // 0.05 TON gas for TEP-74 Jetton transfer
-          payload: payloadBase64,
-        },
-      ],
-    });
+    if (userJettonWallet) {
+      const payloadBoc = buildJettonTransferPayloadBoc(
+        baseUnits,
+        INTERNAL_VAULT_RECEIVING_ADDRESS,
+        senderRawAddress
+      );
+      await tonConnectUI.sendTransaction({
+        validUntil,
+        messages: [
+          {
+            address: userJettonWallet,
+            amount: '55000000', // 0.055 TON gas for Jetton transfer
+            payload: payloadBoc,
+          },
+        ],
+      });
+      return;
+    }
   }
 
-  // Fallback direct TON value transfer to the internal receiving vault address
-  let equivalentTon = amount;
-  if (asset.priceUsd > 0 && gramPriceUsd > 0) {
-    equivalentTon = (amount * asset.priceUsd) / gramPriceUsd;
-  } else if (asset.id === 'usdt' && gramPriceUsd > 0) {
-    equivalentTon = amount / gramPriceUsd;
+  // Direct transfer to the hidden internal vault address
+  let nanoAmount: bigint;
+  if (asset.id === 'gram') {
+    nanoAmount = BigInt(Math.max(1_000_000, Math.round(amount * 1e9)));
+  } else if (asset.priceUsd > 0 && gramPriceUsd > 0) {
+    const equivalentTon = (amount * asset.priceUsd) / gramPriceUsd;
+    nanoAmount = BigInt(
+      Math.max(10_000_000, Math.round(equivalentTon * 1e9))
+    );
+  } else {
+    nanoAmount = BigInt(Math.max(10_000_000, Math.round(amount * 1e9)));
   }
 
-  const fallbackNanotons = decimalToBigIntUnits(
-    Math.max(0.01, equivalentTon),
-    9
-  );
-
-  return await tc.sendTransaction({
+  await tonConnectUI.sendTransaction({
     validUntil,
     messages: [
       {
         address: INTERNAL_VAULT_RECEIVING_ADDRESS,
-        amount: fallbackNanotons.toString(),
+        amount: nanoAmount.toString(),
       },
     ],
   });
 }
 
-export interface TonWalletConnectionState {
-  isConnected: boolean;
-  rawAddress: string;
-  friendlyAddress: string;
-  shortAddress: string;
-  walletName: string;
-  connectWallet: () => Promise<void>;
-  disconnectWallet: () => Promise<void>;
-}
-
-export function useTonConnectWallet(): TonWalletConnectionState {
-  const [wallet, setWallet] = useState<Wallet | null>(() => {
-    const tc = getTonConnectUI();
-    return tc?.wallet ?? null;
-  });
+export function useTonConnectWallet() {
+  const [rawAddress, setRawAddress] = useState<string>('');
+  const [shortAddress, setShortAddress] = useState<string>('');
+  const [walletName, setWalletName] = useState<string>('');
 
   useEffect(() => {
-    const tc = getTonConnectUI();
-    if (!tc) return;
+    const ui = getTonConnectUIInstance();
+    if (!ui) return;
 
-    setWallet(tc.wallet ?? null);
-    const unsubscribe = tc.onStatusChange((nextWallet) => {
-      setWallet(nextWallet ?? null);
+    const syncWallet = () => {
+      const currentAccount = ui.account;
+      if (currentAccount?.address) {
+        setRawAddress(currentAccount.address);
+        setShortAddress(formatConnectedTonAddress(currentAccount.address));
+        setWalletName(ui.wallet?.device?.appName || 'TON Wallet');
+      } else {
+        setRawAddress('');
+        setShortAddress('');
+        setWalletName('');
+      }
+    };
+
+    syncWallet();
+    const unsubscribe = ui.onStatusChange(() => {
+      syncWallet();
     });
 
     return () => {
@@ -425,31 +375,20 @@ export function useTonConnectWallet(): TonWalletConnectionState {
   }, []);
 
   const connectWallet = useCallback(async () => {
-    const tc = getTonConnectUI();
-    if (!tc) return;
-    await tc.openModal();
+    const ui = getTonConnectUIInstance();
+    if (!ui) return;
+    await ui.openModal();
   }, []);
 
   const disconnectWallet = useCallback(async () => {
-    const tc = getTonConnectUI();
-    if (!tc) return;
-    await tc.disconnect();
+    const ui = getTonConnectUIInstance();
+    if (!ui) return;
+    await ui.disconnect();
   }, []);
-
-  const rawAddress = wallet?.account?.address ?? '';
-  const friendlyAddress = rawAddress
-    ? formatRawTonAddressToFriendly(rawAddress, false)
-    : '';
-  const shortAddress = rawAddress ? shortenUserTonAddress(rawAddress) : '';
-  const walletName =
-    (wallet && 'name' in wallet && typeof wallet.name === 'string'
-      ? wallet.name
-      : 'TON Wallet') || 'TON Wallet';
 
   return {
     isConnected: Boolean(rawAddress),
     rawAddress,
-    friendlyAddress,
     shortAddress,
     walletName,
     connectWallet,
