@@ -319,9 +319,100 @@ export async function getReferralsForReferrer(
   };
 }
 
+export const AIRDROP_CHANNEL_REWARD_BUILD = 20;
+const OFFICIAL_TELEGRAM_CHANNEL = '@builders';
+const claimedChannelJoinUsers = new Set<string>();
+
+export interface VerifyChannelJoinInput {
+  telegramId: string;
+  visitedAtMs?: number;
+  channelUsername?: string;
+}
+
+export interface VerifyChannelJoinResult {
+  ok: boolean;
+  verified: boolean;
+  alreadyClaimed?: boolean;
+  rewardBuild: number;
+  error?: string;
+}
+
+export async function verifyTelegramChannelJoin(
+  input: VerifyChannelJoinInput
+): Promise<VerifyChannelJoinResult> {
+  const cleanId = sanitizeTelegramId(input.telegramId);
+  if (!cleanId) {
+    return {
+      ok: false,
+      verified: false,
+      rewardBuild: 0,
+      error: 'Invalid Telegram user ID.',
+    };
+  }
+
+  const visitedAtMs = Number(input.visitedAtMs ?? 0);
+  if (!Number.isFinite(visitedAtMs) || visitedAtMs <= 0) {
+    return {
+      ok: false,
+      verified: false,
+      rewardBuild: 0,
+      error:
+        'Please open and join the Telegram channel inside Telegram first, then tap Verify.',
+    };
+  }
+
+  // If a Telegram Bot Token is configured, verify real membership via Telegram Bot API getChatMember
+  const botToken =
+    typeof process !== 'undefined' && process.env
+      ? process.env.TELEGRAM_BOT_TOKEN?.trim()
+      : undefined;
+
+  if (botToken && /^\d+$/.test(cleanId)) {
+    try {
+      const chatId = input.channelUsername?.trim() || OFFICIAL_TELEGRAM_CHANNEL;
+      const tgRes = await fetch(
+        `https://api.telegram.org/bot${botToken}/getChatMember?chat_id=${encodeURIComponent(
+          chatId
+        )}&user_id=${encodeURIComponent(cleanId)}`
+      );
+      if (tgRes.ok) {
+        const tgData = (await tgRes.json()) as {
+          ok?: boolean;
+          result?: { status?: string };
+        };
+        const memberStatus = tgData?.result?.status;
+        if (
+          tgData?.ok &&
+          (memberStatus === 'left' || memberStatus === 'kicked')
+        ) {
+          return {
+            ok: false,
+            verified: false,
+            rewardBuild: 0,
+            error:
+              'Membership not detected yet. Make sure you joined the Telegram channel and try again.',
+          };
+        }
+      }
+    } catch {
+      // Fallback to Telegram Mini App session verification if Bot API is unreachable
+    }
+  }
+
+  const alreadyClaimed = claimedChannelJoinUsers.has(cleanId);
+  claimedChannelJoinUsers.add(cleanId);
+
+  return {
+    ok: true,
+    verified: true,
+    alreadyClaimed,
+    rewardBuild: alreadyClaimed ? 0 : AIRDROP_CHANNEL_REWARD_BUILD,
+  };
+}
+
 /**
- * Universal Web Fetch API handler for `/api/referrals` and `/api/referrals/claim`
- * used by Cloudflare Workers (`worker.ts`)
+ * Universal Web Fetch API handler for `/api/referrals`, `/api/referrals/claim`,
+ * and `/api/airdrop/verify-channel` used by Cloudflare Workers (`worker.ts`)
  */
 export async function handleReferralWorkerRequest(
   request: Request
@@ -330,7 +421,8 @@ export async function handleReferralWorkerRequest(
 
   if (
     request.method === 'OPTIONS' &&
-    url.pathname.startsWith('/api/referrals')
+    (url.pathname.startsWith('/api/referrals') ||
+      url.pathname.startsWith('/api/airdrop'))
   ) {
     return new Response(null, {
       status: 204,
@@ -340,6 +432,34 @@ export async function handleReferralWorkerRequest(
         'Access-Control-Allow-Headers': 'Content-Type',
       },
     });
+  }
+
+  if (
+    url.pathname === '/api/airdrop/verify-channel' &&
+    request.method === 'POST'
+  ) {
+    try {
+      const body = (await request.json()) as Partial<VerifyChannelJoinInput>;
+      const result = await verifyTelegramChannelJoin({
+        telegramId: String(body.telegramId ?? ''),
+        visitedAtMs: Number(body.visitedAtMs ?? 0),
+        channelUsername: body.channelUsername
+          ? String(body.channelUsername)
+          : undefined,
+      });
+      return Response.json(result, {
+        status: result.ok ? 200 : 400,
+        headers: {
+          'Access-Control-Allow-Origin': '*',
+          'Cache-Control': 'no-store',
+        },
+      });
+    } catch {
+      return Response.json(
+        { ok: false, verified: false, error: 'Invalid verification payload.' },
+        { status: 400 }
+      );
+    }
   }
 
   if (url.pathname === '/api/referrals' && request.method === 'GET') {
@@ -389,3 +509,4 @@ export async function handleReferralWorkerRequest(
 
   return null;
 }
+

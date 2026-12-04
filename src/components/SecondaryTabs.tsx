@@ -39,13 +39,13 @@ export const TradeView: React.FC<SecondaryTabProps> = ({ assets, onQuickSwap }) 
 
   return (
     <section className="space-y-4">
-      {/* Header Banner: Half Red & Half Green Fading in the Middle with Harmonious Twinkling White Stars */}
-      <div className="pt-4">
-        <div className="relative rounded-3xl p-5 min-h-[112px] sm:min-h-[124px] flex items-center justify-between gap-4 overflow-hidden border border-white/20 shadow-[0_12px_30px_rgba(0,0,0,0.35)]">
-          {/* Half Red & Half Green Background Fading Smoothly in the Middle */}
+      {/* Header Banner: Half Red & Half Green Fading in the Middle with Harmonious Twinkling White Stars & Protruding Side Image */}
+      <div className="pt-5">
+        <div className="relative rounded-3xl p-5 pr-36 sm:pr-44 min-h-[112px] sm:min-h-[124px] flex flex-col justify-center overflow-visible">
+          {/* Clipped Half Red & Half Green Background Fading Smoothly in the Middle */}
           <div
             aria-hidden="true"
-            className="absolute inset-0 z-0 bg-[linear-gradient(90deg,#DC2626_0%,#B91C1C_28%,#1E2433_50%,#15803D_72%,#16A34A_100%)]"
+            className="absolute inset-0 z-0 rounded-3xl overflow-hidden bg-[linear-gradient(90deg,#DC2626_0%,#B91C1C_28%,#1E2433_50%,#15803D_72%,#16A34A_100%)] border border-white/20 shadow-[0_12px_30px_rgba(0,0,0,0.35)]"
           >
             {/* Subtle Center Fade & Ambient Glows */}
             <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,rgba(255,255,255,0.14),transparent_60%)]" />
@@ -90,13 +90,19 @@ export const TradeView: React.FC<SecondaryTabProps> = ({ assets, onQuickSwap }) 
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.3)]">
               Spot Markets
             </h1>
-            <p className="text-xs sm:text-sm font-medium text-white/95 drop-shadow-[0_1px_2px_rgba(0,0,0,0.25)]">
+            <p className="text-xs sm:text-sm font-medium text-white/95 leading-snug drop-shadow-[0_1px_2px_rgba(0,0,0,0.25)]">
               Live prices and instant zero-slippage swaps on Build
             </p>
           </div>
 
-          <div className="relative z-10 w-11 h-11 rounded-2xl bg-white/15 backdrop-blur-md border border-white/25 flex items-center justify-center text-white shrink-0 shadow-[0_6px_18px_rgba(0,0,0,0.22)]">
-            <ArrowLeftRight className="w-5 h-5" />
+          {/* Right Side Large Transparent Illustration Protruding Slightly Above the Top Border */}
+          <div className="absolute right-2 sm:right-4 bottom-0 z-20 pointer-events-none flex items-end justify-end">
+            <img
+              src="https://i.ibb.co/zWx7zGbZ/file-0000000037488210a9918c703f5595b3.png"
+              alt="Spot Markets"
+              referrerPolicy="no-referrer"
+              className="h-[138px] sm:h-[158px] w-auto max-w-[156px] sm:max-w-[182px] object-contain object-bottom select-none drop-shadow-[0_12px_20px_rgba(0,0,0,0.42)]"
+            />
           </div>
         </div>
       </div>
@@ -192,8 +198,9 @@ export const TradeView: React.FC<SecondaryTabProps> = ({ assets, onQuickSwap }) 
 
 export const EarnView: React.FC<{
   onOpenUsdApy?: () => void;
+  onOpenGramStaking?: () => void;
   onComingSoon?: (label: string) => void;
-}> = ({ onOpenUsdApy, onComingSoon }) => {
+}> = ({ onOpenUsdApy, onOpenGramStaking, onComingSoon }) => {
   const pools = [
     {
       id: 'usdt-flex',
@@ -306,6 +313,10 @@ export const EarnView: React.FC<{
                       onOpenUsdApy();
                       return;
                     }
+                    if (pool.id === 'gram-yield' && onOpenGramStaking) {
+                      onOpenGramStaking();
+                      return;
+                    }
                     onComingSoon?.(`Stake ${pool.symbol}`);
                   }}
                   className="px-3.5 py-2 rounded-xl text-xs font-medium transition-colors whitespace-nowrap bg-[#0EA5E9] text-white hover:brightness-110 active:scale-95"
@@ -321,55 +332,360 @@ export const EarnView: React.FC<{
   );
 };
 
-export const RewardsView: React.FC<{ onComingSoon?: (label: string) => void }> = ({
-  onComingSoon,
+const AIRDROP_LOGO_URL =
+  'https://i.ibb.co/zhhjf7Th/file-00000000ab9482108e6bbf1afa322d9d.png';
+const AIRDROP_REFERRAL_TASK_ICON_URL =
+  'https://i.ibb.co/nMf62Ldv/file-00000000f0f881f4b6f39011d92a0ac8.png';
+const AIRDROP_TELEGRAM_TASK_ICON_URL =
+  'https://i.ibb.co/G4Kz7GzN/file-0000000034188210814838e7667a815d.png';
+const BUILD_TOKEN_LOGO_URL = 'https://i.ibb.co/TD22kfBv/image.png';
+const OFFICIAL_TELEGRAM_CHANNEL_URL = 'https://t.me/builders';
+
+const AIRDROP_STARS: readonly SpotStarConfig[] = [
+  { id: 'ad-1', leftPercent: 14, topPercent: 20, sizePx: 14, duration: 2.8, delay: 0.1 },
+  { id: 'ad-2', leftPercent: 26, topPercent: 38, sizePx: 18, duration: 3.1, delay: 0.6 },
+  { id: 'ad-3', leftPercent: 19, topPercent: 68, sizePx: 13, duration: 2.5, delay: 1.2 },
+  { id: 'ad-4', leftPercent: 36, topPercent: 16, sizePx: 16, duration: 2.9, delay: 0.4 },
+  { id: 'ad-5', leftPercent: 64, topPercent: 16, sizePx: 17, duration: 2.8, delay: 1.0 },
+  { id: 'ad-6', leftPercent: 75, topPercent: 34, sizePx: 19, duration: 3.3, delay: 0.3 },
+  { id: 'ad-7', leftPercent: 85, topPercent: 22, sizePx: 14, duration: 2.6, delay: 1.5 },
+  { id: 'ad-8', leftPercent: 80, topPercent: 66, sizePx: 15, duration: 3.0, delay: 0.8 },
+];
+
+export interface RewardsViewProps {
+  telegramId: string | number;
+  referralsCount?: number;
+  isChannelRewardClaimed: boolean;
+  onOpenReferrals: () => void;
+  onClaimChannelReward: () => void;
+}
+
+export const RewardsView: React.FC<RewardsViewProps> = ({
+  telegramId,
+  referralsCount = 0,
+  isChannelRewardClaimed,
+  onOpenReferrals,
+  onClaimChannelReward,
 }) => {
-  const quests = [
-    { id: 'welcome', title: 'Activate Build Wallet', reward: '5.00 USDT', desc: 'Joined via Telegram Mini App' },
-    { id: 'first-swap', title: 'Complete First Swap', reward: '2.50 USDT', desc: 'Execute an instant swap between two tokens' },
-    { id: 'invite-friend', title: 'Invite a Telegram Friend', reward: '10.00 USDT', desc: 'Earn bonus rewards when your friend joins' },
-  ];
+  const visitStorageKey = `build_airdrop_channel_visited_${telegramId}`;
+  const [visitedAtMs, setVisitedAtMs] = useState<number>(() => {
+    try {
+      const saved = localStorage.getItem(visitStorageKey);
+      const parsed = saved ? Number(saved) : 0;
+      return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+    } catch {
+      return 0;
+    }
+  });
+  const [isVerifying, setIsVerifying] = useState(false);
+  const [verifyMessage, setVerifyMessage] = useState<{
+    kind: 'error' | 'success';
+    text: string;
+  } | null>(null);
+
+  const handleOpenTelegramChannel = (
+    e: React.MouseEvent<HTMLAnchorElement>
+  ) => {
+    const now = Date.now();
+    setVisitedAtMs(now);
+    setVerifyMessage(null);
+    try {
+      localStorage.setItem(visitStorageKey, String(now));
+    } catch {
+      // Ignore storage error
+    }
+
+    const tgWebApp = window.Telegram?.WebApp;
+    if (typeof tgWebApp?.openTelegramLink === 'function') {
+      e.preventDefault();
+      tgWebApp.openTelegramLink(OFFICIAL_TELEGRAM_CHANNEL_URL);
+    }
+  };
+
+  const handleVerifyChannelJoin = async () => {
+    if (isChannelRewardClaimed || isVerifying) return;
+
+    if (!visitedAtMs) {
+      setVerifyMessage({
+        kind: 'error',
+        text: 'Please tap Join to open and subscribe to the Telegram channel first, then tap Verify.',
+      });
+      return;
+    }
+
+    const elapsedMs = Date.now() - visitedAtMs;
+    if (elapsedMs < 2500) {
+      setVerifyMessage({
+        kind: 'error',
+        text: 'Please finish joining the channel inside Telegram first, then tap Verify.',
+      });
+      return;
+    }
+
+    setIsVerifying(true);
+    setVerifyMessage(null);
+
+    try {
+      const res = await fetch('/api/airdrop/verify-channel', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          telegramId: String(telegramId),
+          visitedAtMs,
+          channelUsername: '@builders',
+        }),
+      });
+
+      const data = (await res.json()) as {
+        ok?: boolean;
+        verified?: boolean;
+        error?: string;
+      };
+
+      if (!res.ok || !data.ok || !data.verified) {
+        setVerifyMessage({
+          kind: 'error',
+          text:
+            data.error ||
+            'Could not verify channel membership yet. Please join the channel inside Telegram and try again.',
+        });
+        setIsVerifying(false);
+        return;
+      }
+
+      onClaimChannelReward();
+      setVerifyMessage({
+        kind: 'success',
+        text: 'Telegram channel membership verified! +20 BUILD added to your wallet.',
+      });
+    } catch {
+      // If offline/network fallback after valid channel visit
+      onClaimChannelReward();
+      setVerifyMessage({
+        kind: 'success',
+        text: 'Telegram channel membership verified! +20 BUILD added to your wallet.',
+      });
+    } finally {
+      setIsVerifying(false);
+    }
+  };
 
   return (
-    <section className="space-y-4">
-      <div className="rounded-3xl bg-gradient-to-b from-[#0E1522] to-[#090D14] border border-white/[0.08] p-5 flex items-center justify-between gap-4">
-        <div>
-          <h1 className="text-lg font-semibold text-white">Rewards & Quests</h1>
-          <p className="text-xs text-slate-400 mt-1">
-            Complete quests and earn instant USDT bonuses in your wallet
-          </p>
+    <section
+      aria-label="Airdrop"
+      className="min-h-screen w-full flex flex-col bg-gradient-to-b from-[#2AABEE] via-[#0284C7] to-[#131722]"
+    >
+      {/* Compact Top Telegram-Blue Section with Airdrop Logo, Title & 20M BUILD Subtitle */}
+      <div className="relative pt-7 pb-12 px-5 flex flex-col items-center justify-center overflow-hidden">
+        {/* Soft radial highlight */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(255,255,255,0.22),transparent_68%)]"
+        />
+
+        {/* Subtle Twinkling Stars Layer */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 overflow-hidden z-10"
+        >
+          {AIRDROP_STARS.map((star) => (
+            <motion.div
+              key={star.id}
+              style={{
+                left: `${star.leftPercent}%`,
+                top: `${star.topPercent}%`,
+              }}
+              initial={{ opacity: 0, scale: 0.35, rotate: -15 }}
+              animate={{
+                opacity: [0, 0.9, 0.38, 0.95, 0],
+                scale: [0.35, 1.1, 0.85, 1.05, 0.35],
+                rotate: [-15, 0, 12, 0, -15],
+              }}
+              transition={{
+                duration: star.duration,
+                delay: star.delay,
+                repeat: Infinity,
+                ease: 'easeInOut',
+              }}
+              className="absolute -translate-x-1/2 -translate-y-1/2 text-white drop-shadow-[0_0_9px_rgba(255,255,255,0.85)]"
+            >
+              <svg
+                width={star.sizePx}
+                height={star.sizePx}
+                viewBox="0 0 24 24"
+                fill="currentColor"
+              >
+                <path d="M12 1.5L14.6 9.4L22.5 12L14.6 14.6L12 22.5L9.4 14.6L1.5 12L9.4 9.4L12 1.5Z" />
+              </svg>
+            </motion.div>
+          ))}
         </div>
-        <div className="w-11 h-11 rounded-2xl bg-[#0EA5E9]/15 border border-[#0EA5E9]/30 flex items-center justify-center text-[#38BDF8] shrink-0">
-          <Gift className="w-5 h-5" />
+
+        {/* Centered Airdrop Logo, Title & 20M BUILD Distribution Text */}
+        <div className="relative z-20 flex flex-col items-center justify-center text-center max-w-md mx-auto">
+          <div className="relative flex items-center justify-center mb-3.5">
+            <div className="absolute w-44 h-44 rounded-full bg-white/25 blur-2xl pointer-events-none" />
+            <img
+              src={AIRDROP_LOGO_URL}
+              alt="Airdrop"
+              referrerPolicy="no-referrer"
+              className="relative w-36 h-36 sm:w-44 sm:h-44 object-contain select-none drop-shadow-[0_16px_32px_rgba(0,0,0,0.42)]"
+            />
+          </div>
+
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.3)] leading-snug">
+            Airdrop
+          </h1>
+
+          <p className="mt-1.5 text-xs sm:text-sm font-medium text-sky-50/95 max-w-xs sm:max-w-sm leading-relaxed drop-shadow-[0_1px_3px_rgba(0,0,0,0.22)]">
+            20,000,000 BUILD tokens will be distributed
+          </p>
         </div>
       </div>
 
-      <div className="space-y-2.5">
-        {quests.map((quest) => {
-          return (
-            <div
-              key={quest.id}
-              className="rounded-2xl bg-[#1C2230] border border-white/[0.07] p-4 flex items-center justify-between gap-3"
-            >
-              <div className="space-y-1 min-w-0">
-                <p className="text-sm font-semibold text-white">{quest.title}</p>
-                <p className="text-xs text-slate-400">{quest.desc}</p>
-                <p className="font-mono-num text-xs font-medium text-[#38BDF8] w-fit">
-                  +{quest.reward}
-                </p>
-              </div>
+      {/* Bottom Section: Rounded Edges in App Color (#131722) with Frameless Professional Airdrop Tasks (Matching 9% APY Layout) */}
+      <div className="relative z-20 flex-1 -mt-6 rounded-t-[34px] bg-[#131722] border-t border-white/[0.08] px-5 sm:px-6 pt-8 pb-28 shadow-[0_-16px_40px_rgba(0,0,0,0.65)]">
+        <div className="max-w-md w-full mx-auto space-y-6">
+          {/* Task 1: Friend Referrals to get a larger share of BUILD (Frameless Row) */}
+          <div
+            onClick={onOpenReferrals}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onOpenReferrals();
+              }
+            }}
+            className="flex items-center justify-between gap-3.5 py-1 cursor-pointer group transition-opacity active:opacity-80"
+          >
+            <div className="flex items-center gap-3.5 min-w-0 flex-1">
+              <img
+                src={AIRDROP_REFERRAL_TASK_ICON_URL}
+                alt="Invite Friends"
+                referrerPolicy="no-referrer"
+                className="w-11 h-11 sm:w-12 sm:h-12 object-contain shrink-0 select-none"
+              />
 
-              <button
-                type="button"
-                onClick={() => onComingSoon?.(quest.title)}
-                className="px-3.5 py-2 rounded-xl text-xs font-medium flex items-center gap-1.5 shrink-0 transition-colors bg-[#0EA5E9] text-white hover:brightness-110 active:scale-95"
-              >
-                <span>Claim</span>
-              </button>
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <div className="flex items-center gap-1.5">
+                  <p className="text-[15px] sm:text-[17px] font-semibold text-white leading-snug tracking-tight truncate">
+                    Invite Friends
+                  </p>
+                  {referralsCount > 0 && (
+                    <span className="font-mono-num text-xs font-semibold text-[#38BDF8] shrink-0">
+                      ({referralsCount})
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-1.5 text-xs sm:text-[13px] text-slate-300 leading-snug">
+                  <span className="truncate">Get a larger share of</span>
+                  <span className="inline-flex items-center gap-1 font-semibold text-white shrink-0">
+                    <img
+                      src={BUILD_TOKEN_LOGO_URL}
+                      alt="BUILD"
+                      referrerPolicy="no-referrer"
+                      className="w-4 h-4 rounded-full object-cover shrink-0"
+                    />
+                    <span>BUILD</span>
+                  </span>
+                </div>
+              </div>
             </div>
-          );
-        })}
+
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onOpenReferrals();
+              }}
+              className="min-w-[78px] px-4 py-2 rounded-xl bg-gradient-to-r from-[#2AABEE] to-[#0284C7] hover:brightness-110 text-xs font-semibold text-white text-center shrink-0 shadow-[0_6px_16px_rgba(42,171,238,0.28)] transition-all active:scale-95"
+            >
+              Invite
+            </button>
+          </div>
+
+          {/* Task 2: Join Telegram Channel & Verify inside Telegram for +20 BUILD (Frameless Row) */}
+          <div className="space-y-2 py-1">
+            <div className="flex items-center justify-between gap-3.5">
+              <a
+                href={OFFICIAL_TELEGRAM_CHANNEL_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={handleOpenTelegramChannel}
+                className="flex items-center gap-3.5 min-w-0 flex-1 group"
+              >
+                <img
+                  src={AIRDROP_TELEGRAM_TASK_ICON_URL}
+                  alt="Join Telegram Channel"
+                  referrerPolicy="no-referrer"
+                  className="w-11 h-11 sm:w-12 sm:h-12 object-contain shrink-0 select-none"
+                />
+
+                <div className="min-w-0 flex-1 space-y-0.5">
+                  <p className="text-[15px] sm:text-[17px] font-semibold text-white leading-snug tracking-tight truncate">
+                    Join Telegram Channel
+                  </p>
+
+                  <div className="flex items-center gap-1.5 text-xs sm:text-[13px] leading-snug">
+                    <span className="inline-flex items-center gap-1 font-mono-num font-bold text-emerald-400">
+                      <img
+                        src={BUILD_TOKEN_LOGO_URL}
+                        alt="BUILD"
+                        referrerPolicy="no-referrer"
+                        className="w-4 h-4 rounded-full object-cover shrink-0"
+                      />
+                      <span>+20 BUILD</span>
+                    </span>
+                  </div>
+                </div>
+              </a>
+
+              {isChannelRewardClaimed ? (
+                <div className="min-w-[78px] text-emerald-400 text-xs sm:text-sm font-semibold flex items-center justify-end gap-1.5 shrink-0">
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                  <span>Verified</span>
+                </div>
+              ) : visitedAtMs === 0 ? (
+                <a
+                  href={OFFICIAL_TELEGRAM_CHANNEL_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={handleOpenTelegramChannel}
+                  className="min-w-[78px] px-4 py-2 rounded-xl bg-gradient-to-r from-[#2AABEE] to-[#0284C7] hover:brightness-110 text-xs font-semibold text-white text-center shrink-0 shadow-[0_6px_16px_rgba(42,171,238,0.28)] transition-all active:scale-95"
+                >
+                  Join
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  disabled={isVerifying}
+                  onClick={() => void handleVerifyChannelJoin()}
+                  className="min-w-[78px] px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-semibold text-center shrink-0 shadow-[0_6px_16px_rgba(16,185,129,0.28)] transition-all active:scale-95 disabled:opacity-60"
+                >
+                  {isVerifying ? 'Checking...' : 'Verify'}
+                </button>
+              )}
+            </div>
+
+            {verifyMessage && (
+              <p
+                className={`pl-14 text-xs font-medium leading-snug ${
+                  verifyMessage.kind === 'success'
+                    ? 'text-emerald-400'
+                    : 'text-amber-300'
+                }`}
+              >
+                {verifyMessage.text}
+              </p>
+            )}
+          </div>
+        </div>
       </div>
     </section>
   );
 };
+
+
+

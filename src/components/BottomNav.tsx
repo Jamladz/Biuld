@@ -16,7 +16,7 @@ const NAV_ITEMS: {
   { id: 'market', label: 'Market', icon: BarChart3 },
   { id: 'trade', label: 'Trade', icon: CandlestickChart },
   { id: 'earn', label: 'Earn', icon: TrendingUp },
-  { id: 'rewards', label: 'Rewards', icon: Gift },
+  { id: 'rewards', label: 'Airdrop', icon: Gift },
 ];
 
 export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onSelectTab }) => {

@@ -14,6 +14,8 @@ import {
   ClaimReferralInput,
   getReferralsForReferrer,
   processReferralClaim,
+  VerifyChannelJoinInput,
+  verifyTelegramChannelJoin,
 } from './src/server/referralService';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -68,6 +70,20 @@ async function startServer() {
         : undefined,
       referredInitials: body.referredInitials
         ? String(body.referredInitials)
+        : undefined,
+    });
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(result.ok ? 200 : 400).json(result);
+  });
+
+  // POST /api/airdrop/verify-channel — Verify Telegram channel membership for +20 BUILD airdrop reward
+  app.post('/api/airdrop/verify-channel', async (req, res) => {
+    const body = (req.body ?? {}) as Partial<VerifyChannelJoinInput>;
+    const result = await verifyTelegramChannelJoin({
+      telegramId: String(body.telegramId ?? ''),
+      visitedAtMs: Number(body.visitedAtMs ?? 0),
+      channelUsername: body.channelUsername
+        ? String(body.channelUsername)
         : undefined,
     });
     res.setHeader('Cache-Control', 'no-store');

@@ -7,6 +7,7 @@ export type WalletTab =
   | 'analytics'
   | 'winter_season'
   | 'usd_apy'
+  | 'gram_staking'
   | 'referrals';
 
 export type WalletAction = 'swap' | 'withdraw' | 'deposit' | 'transfer';

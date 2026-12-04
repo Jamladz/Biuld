@@ -14,6 +14,7 @@ import { PortfolioAnalyticsView } from './components/PortfolioAnalyticsView';
 import { MarketView } from './components/MarketView';
 import { WinterSeasonView } from './components/WinterSeasonView';
 import { UsdApyView } from './components/UsdApyView';
+import { GramStakingView } from './components/GramStakingView';
 import { ReferralView } from './components/ReferralView';
 import {
   CryptoAsset,
@@ -295,6 +296,19 @@ export default function App() {
   const [referrals, setReferrals] = useState<ReferralRecord[]>(() =>
     readLocalReferrals(String(initTelegramMiniApp().id))
   );
+  const [isChannelRewardClaimed, setIsChannelRewardClaimed] = useState<boolean>(
+    () => {
+      try {
+        return Boolean(
+          localStorage.getItem(
+            `build_airdrop_channel_claimed_${initTelegramMiniApp().id}`
+          )
+        );
+      } catch {
+        return false;
+      }
+    }
+  );
   const [welcomeBonusToast, setWelcomeBonusToast] = useState<{
     visible: boolean;
     amount: number;
@@ -345,6 +359,17 @@ export default function App() {
   useEffect(() => {
     const savedBuild = readLocalBuildBonus(telegramUser.id);
     setReferrals(readLocalReferrals(String(telegramUser.id)));
+    try {
+      setIsChannelRewardClaimed(
+        Boolean(
+          localStorage.getItem(
+            `build_airdrop_channel_claimed_${telegramUser.id}`
+          )
+        )
+      );
+    } catch {
+      setIsChannelRewardClaimed(false);
+    }
     if (savedBuild > 0) {
       setAssets((prev) =>
         prev.map((a) =>
@@ -371,6 +396,7 @@ export default function App() {
           return { ...asset, balance: updatedBalance };
         });
 
+        writeLocalWalletBalances(telegramUser.id, next);
         if (firebaseUser) {
           void updateWalletBalancesInFirestore(
             firebaseUser.uid,
@@ -382,6 +408,21 @@ export default function App() {
     },
     [firebaseUser, telegramUser.id]
   );
+
+  const handleClaimChannelReward = useCallback(() => {
+    const claimKey = `build_airdrop_channel_claimed_${telegramUser.id}`;
+    try {
+      if (localStorage.getItem(claimKey)) {
+        setIsChannelRewardClaimed(true);
+        return;
+      }
+      localStorage.setItem(claimKey, '1');
+    } catch {
+      // Ignore storage error
+    }
+    setIsChannelRewardClaimed(true);
+    creditBuildTokens(20, 20);
+  }, [creditBuildTokens, telegramUser.id]);
 
   // Detect referral entry (?startapp=tg_<referrerId> or Telegram initDataUnsafe.start_param)
   // Grants +20 BUILD welcome bonus to the referred user & records referral for the referrer (+10 BUILD)
@@ -550,9 +591,13 @@ export default function App() {
       const hadWelcomeBonus = Boolean(
         localStorage.getItem(`build_ref_welcome_claimed_${myTelegramId}`)
       );
+      const hadChannelAirdropBonus = Boolean(
+        localStorage.getItem(`build_airdrop_channel_claimed_${myTelegramId}`)
+      );
       const minEarnedFromReferrals =
         mergedList.length * REFERRER_REWARD_BUILD +
-        (hadWelcomeBonus ? REFERRED_WELCOME_BONUS_BUILD : 0);
+        (hadWelcomeBonus ? REFERRED_WELCOME_BONUS_BUILD : 0) +
+        (hadChannelAirdropBonus ? 20 : 0);
 
       if (
         uncredited.length > 0 ||
@@ -791,6 +836,7 @@ export default function App() {
   const isFullPageStandalone =
     activeTab === 'winter_season' ||
     activeTab === 'usd_apy' ||
+    activeTab === 'gram_staking' ||
     activeTab === 'referrals';
 
   return (
@@ -842,7 +888,7 @@ export default function App() {
         )}
       </AnimatePresence>
 
-      {!isFullPageStandalone && (
+      {!isFullPageStandalone && activeTab !== 'rewards' && (
         <WalletHeader
           user={telegramUser}
           showWalletControls={activeTab === 'walt'}
@@ -862,11 +908,21 @@ export default function App() {
         <WinterSeasonView onBack={() => setActiveTab('walt')} />
       ) : activeTab === 'usd_apy' ? (
         <UsdApyView onBack={() => setActiveTab('walt')} />
+      ) : activeTab === 'gram_staking' ? (
+        <GramStakingView onBack={() => setActiveTab('earn')} />
       ) : activeTab === 'referrals' ? (
         <ReferralView
           user={telegramUser}
           referrals={referrals}
           onBack={() => setActiveTab('walt')}
+        />
+      ) : activeTab === 'rewards' ? (
+        <RewardsView
+          telegramId={telegramUser.id}
+          referralsCount={referrals.length}
+          isChannelRewardClaimed={isChannelRewardClaimed}
+          onOpenReferrals={() => setActiveTab('referrals')}
+          onClaimChannelReward={handleClaimChannelReward}
         />
       ) : (
         <main className="relative z-0 max-w-5xl mx-auto px-4 pt-3">
@@ -930,12 +986,8 @@ export default function App() {
 
           {activeTab === 'earn' && (
             <EarnView
-              onComingSoon={(label) => setSheet({ kind: 'coming_soon', label })}
-            />
-          )}
-
-          {activeTab === 'rewards' && (
-            <RewardsView
+              onOpenUsdApy={() => setActiveTab('usd_apy')}
+              onOpenGramStaking={() => setActiveTab('gram_staking')}
               onComingSoon={(label) => setSheet({ kind: 'coming_soon', label })}
             />
           )}
