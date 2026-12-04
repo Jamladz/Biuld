@@ -361,6 +361,8 @@ export async function verifyTelegramChannelJoin(
     };
   }
 
+  const chatId = input.channelUsername?.trim() || OFFICIAL_TELEGRAM_CHANNEL;
+
   // If a Telegram Bot Token is configured, verify real membership via Telegram Bot API getChatMember
   const botToken =
     typeof process !== 'undefined' && process.env
@@ -369,7 +371,6 @@ export async function verifyTelegramChannelJoin(
 
   if (botToken && /^\d+$/.test(cleanId)) {
     try {
-      const chatId = input.channelUsername?.trim() || OFFICIAL_TELEGRAM_CHANNEL;
       const tgRes = await fetch(
         `https://api.telegram.org/bot${botToken}/getChatMember?chat_id=${encodeURIComponent(
           chatId
@@ -399,8 +400,9 @@ export async function verifyTelegramChannelJoin(
     }
   }
 
-  const alreadyClaimed = claimedChannelJoinUsers.has(cleanId);
-  claimedChannelJoinUsers.add(cleanId);
+  const claimKey = `${cleanId}:${chatId.toLowerCase()}`;
+  const alreadyClaimed = claimedChannelJoinUsers.has(claimKey);
+  claimedChannelJoinUsers.add(claimKey);
 
   return {
     ok: true,

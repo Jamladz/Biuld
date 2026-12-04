@@ -258,6 +258,62 @@ function writeLocalWalletBalances(
   }
 }
 
+interface DailyCheckinStorageState {
+  claimedDaysCount: number;
+  lastClaimDate: string;
+  totalEarnedBuild: number;
+}
+
+function getTodayDateKey(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function readDailyCheckinState(
+  telegramId: string | number
+): DailyCheckinStorageState {
+  try {
+    const raw = localStorage.getItem(`build_daily_checkin_${telegramId}`);
+    if (!raw) {
+      return { claimedDaysCount: 0, lastClaimDate: '', totalEarnedBuild: 0 };
+    }
+    const parsed = JSON.parse(raw) as Partial<DailyCheckinStorageState>;
+    return {
+      claimedDaysCount:
+        typeof parsed.claimedDaysCount === 'number' &&
+        Number.isFinite(parsed.claimedDaysCount)
+          ? Math.max(0, Math.min(7, parsed.claimedDaysCount))
+          : 0,
+      lastClaimDate:
+        typeof parsed.lastClaimDate === 'string' ? parsed.lastClaimDate : '',
+      totalEarnedBuild:
+        typeof parsed.totalEarnedBuild === 'number' &&
+        Number.isFinite(parsed.totalEarnedBuild)
+          ? Math.max(0, parsed.totalEarnedBuild)
+          : 0,
+    };
+  } catch {
+    return { claimedDaysCount: 0, lastClaimDate: '', totalEarnedBuild: 0 };
+  }
+}
+
+function writeDailyCheckinState(
+  telegramId: string | number,
+  state: DailyCheckinStorageState
+) {
+  try {
+    localStorage.setItem(
+      `build_daily_checkin_${telegramId}`,
+      JSON.stringify(state)
+    );
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 export default function App() {
   const [telegramUser, setTelegramUser] = useState<TelegramUserInfo>(() =>
     initTelegramMiniApp()
@@ -308,6 +364,21 @@ export default function App() {
         return false;
       }
     }
+  );
+  const [isAirdropNewsRewardClaimed, setIsAirdropNewsRewardClaimed] =
+    useState<boolean>(() => {
+      try {
+        return Boolean(
+          localStorage.getItem(
+            `build_airdrop_news_claimed_${initTelegramMiniApp().id}`
+          )
+        );
+      } catch {
+        return false;
+      }
+    });
+  const [dailyCheckin, setDailyCheckin] = useState<DailyCheckinStorageState>(
+    () => readDailyCheckinState(initTelegramMiniApp().id)
   );
   const [welcomeBonusToast, setWelcomeBonusToast] = useState<{
     visible: boolean;
@@ -367,9 +438,18 @@ export default function App() {
           )
         )
       );
+      setIsAirdropNewsRewardClaimed(
+        Boolean(
+          localStorage.getItem(
+            `build_airdrop_news_claimed_${telegramUser.id}`
+          )
+        )
+      );
     } catch {
       setIsChannelRewardClaimed(false);
+      setIsAirdropNewsRewardClaimed(false);
     }
+    setDailyCheckin(readDailyCheckinState(telegramUser.id));
     if (savedBuild > 0) {
       setAssets((prev) =>
         prev.map((a) =>
@@ -423,6 +503,42 @@ export default function App() {
     setIsChannelRewardClaimed(true);
     creditBuildTokens(20, 20);
   }, [creditBuildTokens, telegramUser.id]);
+
+  const handleClaimAirdropNewsReward = useCallback(() => {
+    const claimKey = `build_airdrop_news_claimed_${telegramUser.id}`;
+    try {
+      if (localStorage.getItem(claimKey)) {
+        setIsAirdropNewsRewardClaimed(true);
+        return;
+      }
+      localStorage.setItem(claimKey, '1');
+    } catch {
+      // Ignore storage error
+    }
+    setIsAirdropNewsRewardClaimed(true);
+    creditBuildTokens(20, 20);
+  }, [creditBuildTokens, telegramUser.id]);
+
+  const handleClaimDailyCheckin = useCallback(
+    (rewardBuild: number, nextClaimedDaysCount: number) => {
+      const todayKey = getTodayDateKey();
+      const current = readDailyCheckinState(telegramUser.id);
+      if (current.lastClaimDate === todayKey || current.claimedDaysCount >= 7) {
+        setDailyCheckin(current);
+        return;
+      }
+
+      const nextState: DailyCheckinStorageState = {
+        claimedDaysCount: Math.min(7, nextClaimedDaysCount),
+        lastClaimDate: todayKey,
+        totalEarnedBuild: current.totalEarnedBuild + rewardBuild,
+      };
+      writeDailyCheckinState(telegramUser.id, nextState);
+      setDailyCheckin(nextState);
+      creditBuildTokens(rewardBuild, nextState.totalEarnedBuild);
+    },
+    [creditBuildTokens, telegramUser.id]
+  );
 
   // Detect referral entry (?startapp=tg_<referrerId> or Telegram initDataUnsafe.start_param)
   // Grants +20 BUILD welcome bonus to the referred user & records referral for the referrer (+10 BUILD)
@@ -594,10 +710,16 @@ export default function App() {
       const hadChannelAirdropBonus = Boolean(
         localStorage.getItem(`build_airdrop_channel_claimed_${myTelegramId}`)
       );
+      const hadAirdropNewsBonus = Boolean(
+        localStorage.getItem(`build_airdrop_news_claimed_${myTelegramId}`)
+      );
+      const dailyEarnedBuild = readDailyCheckinState(myTelegramId).totalEarnedBuild;
       const minEarnedFromReferrals =
         mergedList.length * REFERRER_REWARD_BUILD +
         (hadWelcomeBonus ? REFERRED_WELCOME_BONUS_BUILD : 0) +
-        (hadChannelAirdropBonus ? 20 : 0);
+        (hadChannelAirdropBonus ? 20 : 0) +
+        (hadAirdropNewsBonus ? 20 : 0) +
+        dailyEarnedBuild;
 
       if (
         uncredited.length > 0 ||
@@ -920,9 +1042,14 @@ export default function App() {
         <RewardsView
           telegramId={telegramUser.id}
           referralsCount={referrals.length}
+          dailyClaimedDaysCount={dailyCheckin.claimedDaysCount}
+          isDailyClaimedToday={dailyCheckin.lastClaimDate === getTodayDateKey()}
           isChannelRewardClaimed={isChannelRewardClaimed}
+          isAirdropNewsRewardClaimed={isAirdropNewsRewardClaimed}
           onOpenReferrals={() => setActiveTab('referrals')}
+          onClaimDailyCheckin={handleClaimDailyCheckin}
           onClaimChannelReward={handleClaimChannelReward}
+          onClaimAirdropNewsReward={handleClaimAirdropNewsReward}
         />
       ) : (
         <main className="relative z-0 max-w-5xl mx-auto px-4 pt-3">

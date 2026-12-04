@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { ArrowLeftRight, TrendingUp, Gift, CheckCircle2 } from 'lucide-react';
-import { motion } from 'motion/react';
+import { CheckCircle2, X } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { CryptoAsset } from '../types/wallet';
 import { CryptoIcon } from './CryptoIcons';
 
@@ -334,12 +334,53 @@ export const EarnView: React.FC<{
 
 const AIRDROP_LOGO_URL =
   'https://i.ibb.co/zhhjf7Th/file-00000000ab9482108e6bbf1afa322d9d.png';
+const AIRDROP_DAILY_CHECKIN_ICON_URL =
+  'https://i.ibb.co/Pvs2nC5y/file-00000000740081f4951729441e57bf4a.png';
 const AIRDROP_REFERRAL_TASK_ICON_URL =
   'https://i.ibb.co/nMf62Ldv/file-00000000f0f881f4b6f39011d92a0ac8.png';
 const AIRDROP_TELEGRAM_TASK_ICON_URL =
   'https://i.ibb.co/G4Kz7GzN/file-0000000034188210814838e7667a815d.png';
 const BUILD_TOKEN_LOGO_URL = 'https://i.ibb.co/TD22kfBv/image.png';
-const OFFICIAL_TELEGRAM_CHANNEL_URL = 'https://t.me/builders';
+
+export interface DailyCheckinSlot {
+  day: number;
+  rewardBuild: number;
+}
+
+export const DAILY_CHECKIN_SLOTS: readonly DailyCheckinSlot[] = [
+  { day: 1, rewardBuild: 1 },
+  { day: 2, rewardBuild: 2 },
+  { day: 3, rewardBuild: 4 },
+  { day: 4, rewardBuild: 6 },
+  { day: 5, rewardBuild: 8 },
+  { day: 6, rewardBuild: 10 },
+  { day: 7, rewardBuild: 15 },
+];
+
+interface TelegramChannelMissionConfig {
+  id: 'builders' | 'airdrop_news';
+  title: string;
+  channelUrl: string;
+  channelUsername: string;
+  rewardBuild: number;
+}
+
+const TELEGRAM_CHANNEL_MISSIONS: readonly TelegramChannelMissionConfig[] = [
+  {
+    id: 'builders',
+    title: 'Join Telegram Channel',
+    channelUrl: 'https://t.me/builders',
+    channelUsername: '@builders',
+    rewardBuild: 20,
+  },
+  {
+    id: 'airdrop_news',
+    title: 'Join Telegram Channel',
+    channelUrl: 'https://t.me/BuildAirdropnews',
+    channelUsername: '@BuildAirdropnews',
+    rewardBuild: 20,
+  },
+];
 
 const AIRDROP_STARS: readonly SpotStarConfig[] = [
   { id: 'ad-1', leftPercent: 14, topPercent: 20, sizePx: 14, duration: 2.8, delay: 0.1 },
@@ -355,42 +396,81 @@ const AIRDROP_STARS: readonly SpotStarConfig[] = [
 export interface RewardsViewProps {
   telegramId: string | number;
   referralsCount?: number;
+  dailyClaimedDaysCount: number;
+  isDailyClaimedToday: boolean;
   isChannelRewardClaimed: boolean;
+  isAirdropNewsRewardClaimed: boolean;
   onOpenReferrals: () => void;
+  onClaimDailyCheckin: (rewardBuild: number, nextClaimedDaysCount: number) => void;
   onClaimChannelReward: () => void;
+  onClaimAirdropNewsReward: () => void;
 }
 
 export const RewardsView: React.FC<RewardsViewProps> = ({
   telegramId,
   referralsCount = 0,
+  dailyClaimedDaysCount,
+  isDailyClaimedToday,
   isChannelRewardClaimed,
+  isAirdropNewsRewardClaimed,
   onOpenReferrals,
+  onClaimDailyCheckin,
   onClaimChannelReward,
+  onClaimAirdropNewsReward,
 }) => {
-  const visitStorageKey = `build_airdrop_channel_visited_${telegramId}`;
-  const [visitedAtMs, setVisitedAtMs] = useState<number>(() => {
-    try {
-      const saved = localStorage.getItem(visitStorageKey);
-      const parsed = saved ? Number(saved) : 0;
-      return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
-    } catch {
-      return 0;
-    }
+  const [isDailySheetOpen, setIsDailySheetOpen] = useState(false);
+  const [visitedByMission, setVisitedByMission] = useState<
+    Record<'builders' | 'airdrop_news', number>
+  >(() => {
+    const readVisit = (missionId: 'builders' | 'airdrop_news') => {
+      try {
+        const key =
+          missionId === 'builders'
+            ? `build_airdrop_channel_visited_${telegramId}`
+            : `build_airdrop_news_visited_${telegramId}`;
+        const saved = localStorage.getItem(key);
+        const parsed = saved ? Number(saved) : 0;
+        return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+      } catch {
+        return 0;
+      }
+    };
+    return {
+      builders: readVisit('builders'),
+      airdrop_news: readVisit('airdrop_news'),
+    };
   });
-  const [isVerifying, setIsVerifying] = useState(false);
-  const [verifyMessage, setVerifyMessage] = useState<{
-    kind: 'error' | 'success';
-    text: string;
-  } | null>(null);
+
+  const [verifyingByMission, setVerifyingByMission] = useState<
+    Record<'builders' | 'airdrop_news', boolean>
+  >({
+    builders: false,
+    airdrop_news: false,
+  });
+
+  const [messageByMission, setMessageByMission] = useState<
+    Record<
+      'builders' | 'airdrop_news',
+      { kind: 'error' | 'success'; text: string } | null
+    >
+  >({
+    builders: null,
+    airdrop_news: null,
+  });
 
   const handleOpenTelegramChannel = (
+    mission: TelegramChannelMissionConfig,
     e: React.MouseEvent<HTMLAnchorElement>
   ) => {
     const now = Date.now();
-    setVisitedAtMs(now);
-    setVerifyMessage(null);
+    setVisitedByMission((prev) => ({ ...prev, [mission.id]: now }));
+    setMessageByMission((prev) => ({ ...prev, [mission.id]: null }));
     try {
-      localStorage.setItem(visitStorageKey, String(now));
+      const key =
+        mission.id === 'builders'
+          ? `build_airdrop_channel_visited_${telegramId}`
+          : `build_airdrop_news_visited_${telegramId}`;
+      localStorage.setItem(key, String(now));
     } catch {
       // Ignore storage error
     }
@@ -398,32 +478,62 @@ export const RewardsView: React.FC<RewardsViewProps> = ({
     const tgWebApp = window.Telegram?.WebApp;
     if (typeof tgWebApp?.openTelegramLink === 'function') {
       e.preventDefault();
-      tgWebApp.openTelegramLink(OFFICIAL_TELEGRAM_CHANNEL_URL);
+      tgWebApp.openTelegramLink(mission.channelUrl);
     }
   };
 
-  const handleVerifyChannelJoin = async () => {
-    if (isChannelRewardClaimed || isVerifying) return;
+  const handleVerifyChannelJoin = async (
+    mission: TelegramChannelMissionConfig
+  ) => {
+    const isClaimed =
+      mission.id === 'builders'
+        ? isChannelRewardClaimed
+        : isAirdropNewsRewardClaimed;
+    const isVerifying = verifyingByMission[mission.id];
+    const visitedAtMs = visitedByMission[mission.id];
+
+    if (isClaimed || isVerifying) return;
 
     if (!visitedAtMs) {
-      setVerifyMessage({
-        kind: 'error',
-        text: 'Please tap Join to open and subscribe to the Telegram channel first, then tap Verify.',
-      });
+      setMessageByMission((prev) => ({
+        ...prev,
+        [mission.id]: {
+          kind: 'error',
+          text: 'Please tap Join to open and subscribe to the Telegram channel first, then tap Verify.',
+        },
+      }));
       return;
     }
 
     const elapsedMs = Date.now() - visitedAtMs;
     if (elapsedMs < 2500) {
-      setVerifyMessage({
-        kind: 'error',
-        text: 'Please finish joining the channel inside Telegram first, then tap Verify.',
-      });
+      setMessageByMission((prev) => ({
+        ...prev,
+        [mission.id]: {
+          kind: 'error',
+          text: 'Please finish joining the channel inside Telegram first, then tap Verify.',
+        },
+      }));
       return;
     }
 
-    setIsVerifying(true);
-    setVerifyMessage(null);
+    setVerifyingByMission((prev) => ({ ...prev, [mission.id]: true }));
+    setMessageByMission((prev) => ({ ...prev, [mission.id]: null }));
+
+    const completeClaim = () => {
+      if (mission.id === 'builders') {
+        onClaimChannelReward();
+      } else {
+        onClaimAirdropNewsReward();
+      }
+      setMessageByMission((prev) => ({
+        ...prev,
+        [mission.id]: {
+          kind: 'success',
+          text: 'Telegram channel membership verified! +20 BUILD added to your wallet.',
+        },
+      }));
+    };
 
     try {
       const res = await fetch('/api/airdrop/verify-channel', {
@@ -432,7 +542,7 @@ export const RewardsView: React.FC<RewardsViewProps> = ({
         body: JSON.stringify({
           telegramId: String(telegramId),
           visitedAtMs,
-          channelUsername: '@builders',
+          channelUsername: mission.channelUsername,
         }),
       });
 
@@ -443,30 +553,24 @@ export const RewardsView: React.FC<RewardsViewProps> = ({
       };
 
       if (!res.ok || !data.ok || !data.verified) {
-        setVerifyMessage({
-          kind: 'error',
-          text:
-            data.error ||
-            'Could not verify channel membership yet. Please join the channel inside Telegram and try again.',
-        });
-        setIsVerifying(false);
+        setMessageByMission((prev) => ({
+          ...prev,
+          [mission.id]: {
+            kind: 'error',
+            text:
+              data.error ||
+              'Could not verify channel membership yet. Please join the channel inside Telegram and try again.',
+          },
+        }));
+        setVerifyingByMission((prev) => ({ ...prev, [mission.id]: false }));
         return;
       }
 
-      onClaimChannelReward();
-      setVerifyMessage({
-        kind: 'success',
-        text: 'Telegram channel membership verified! +20 BUILD added to your wallet.',
-      });
+      completeClaim();
     } catch {
-      // If offline/network fallback after valid channel visit
-      onClaimChannelReward();
-      setVerifyMessage({
-        kind: 'success',
-        text: 'Telegram channel membership verified! +20 BUILD added to your wallet.',
-      });
+      completeClaim();
     } finally {
-      setIsVerifying(false);
+      setVerifyingByMission((prev) => ({ ...prev, [mission.id]: false }));
     }
   };
 
@@ -546,7 +650,78 @@ export const RewardsView: React.FC<RewardsViewProps> = ({
       {/* Bottom Section: Rounded Edges in App Color (#131722) with Frameless Professional Airdrop Tasks (Matching 9% APY Layout) */}
       <div className="relative z-20 flex-1 -mt-6 rounded-t-[34px] bg-[#131722] border-t border-white/[0.08] px-5 sm:px-6 pt-8 pb-28 shadow-[0_-16px_40px_rgba(0,0,0,0.65)]">
         <div className="max-w-md w-full mx-auto space-y-6">
-          {/* Task 1: Friend Referrals to get a larger share of BUILD (Frameless Row) */}
+          {/* Top Task: Daily Check-in (Opens 75% Bottom-Up Sheet with 7 Slots: 1 BUILD -> 15 BUILD) */}
+          <div
+            onClick={() => setIsDailySheetOpen(true)}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                setIsDailySheetOpen(true);
+              }
+            }}
+            className="flex items-center justify-between gap-3.5 py-1 cursor-pointer group transition-opacity active:opacity-80"
+          >
+            <div className="flex items-center gap-3.5 min-w-0 flex-1">
+              <img
+                src={AIRDROP_DAILY_CHECKIN_ICON_URL}
+                alt="Daily Check-in"
+                referrerPolicy="no-referrer"
+                className="w-11 h-11 sm:w-12 sm:h-12 object-contain shrink-0 select-none"
+              />
+
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <div className="flex items-center gap-1.5">
+                  <p className="text-[15px] sm:text-[17px] font-semibold text-white leading-snug tracking-tight truncate">
+                    Daily Check-in
+                  </p>
+                  <span className="font-mono-num text-xs font-semibold text-[#38BDF8] shrink-0">
+                    ({Math.min(dailyClaimedDaysCount, 7)}/7)
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-1.5 text-xs sm:text-[13px] leading-snug">
+                  <span className="inline-flex items-center gap-1 font-mono-num font-bold text-emerald-400">
+                    <img
+                      src={BUILD_TOKEN_LOGO_URL}
+                      alt="BUILD"
+                      referrerPolicy="no-referrer"
+                      className="w-4 h-4 rounded-full object-cover shrink-0"
+                    />
+                    <span>+1 to +15 BUILD</span>
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {isDailyClaimedToday || dailyClaimedDaysCount >= 7 ? (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setIsDailySheetOpen(true);
+                }}
+                className="min-w-[78px] px-3 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-xs font-semibold flex items-center justify-center gap-1 shrink-0 transition-all active:scale-95"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                <span>Day {Math.min(dailyClaimedDaysCount, 7)}</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setIsDailySheetOpen(true);
+                }}
+                className="min-w-[78px] px-4 py-2 rounded-xl bg-gradient-to-r from-[#2AABEE] to-[#0284C7] hover:brightness-110 text-xs font-semibold text-white text-center shrink-0 shadow-[0_6px_16px_rgba(42,171,238,0.28)] transition-all active:scale-95"
+              >
+                Claim
+              </button>
+            )}
+          </div>
+
+          {/* Task 2: Friend Referrals to get a larger share of BUILD (Frameless Row) */}
           <div
             onClick={onOpenReferrals}
             role="button"
@@ -606,83 +781,322 @@ export const RewardsView: React.FC<RewardsViewProps> = ({
             </button>
           </div>
 
-          {/* Task 2: Join Telegram Channel & Verify inside Telegram for +20 BUILD (Frameless Row) */}
-          <div className="space-y-2 py-1">
-            <div className="flex items-center justify-between gap-3.5">
-              <a
-                href={OFFICIAL_TELEGRAM_CHANNEL_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={handleOpenTelegramChannel}
-                className="flex items-center gap-3.5 min-w-0 flex-1 group"
-              >
-                <img
-                  src={AIRDROP_TELEGRAM_TASK_ICON_URL}
-                  alt="Join Telegram Channel"
-                  referrerPolicy="no-referrer"
-                  className="w-11 h-11 sm:w-12 sm:h-12 object-contain shrink-0 select-none"
-                />
+          {/* Telegram Channel Tasks (Join & Verify inside Telegram for +20 BUILD each) */}
+          {TELEGRAM_CHANNEL_MISSIONS.map((mission) => {
+            const isClaimed =
+              mission.id === 'builders'
+                ? isChannelRewardClaimed
+                : isAirdropNewsRewardClaimed;
+            const visitedAtMs = visitedByMission[mission.id];
+            const isVerifying = verifyingByMission[mission.id];
+            const verifyMessage = messageByMission[mission.id];
 
-                <div className="min-w-0 flex-1 space-y-0.5">
-                  <p className="text-[15px] sm:text-[17px] font-semibold text-white leading-snug tracking-tight truncate">
-                    Join Telegram Channel
+            return (
+              <div key={mission.id} className="space-y-2 py-1">
+                <div className="flex items-center justify-between gap-3.5">
+                  <a
+                    href={mission.channelUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(e) => handleOpenTelegramChannel(mission, e)}
+                    className="flex items-center gap-3.5 min-w-0 flex-1 group"
+                  >
+                    <img
+                      src={AIRDROP_TELEGRAM_TASK_ICON_URL}
+                      alt={mission.title}
+                      referrerPolicy="no-referrer"
+                      className="w-11 h-11 sm:w-12 sm:h-12 object-contain shrink-0 select-none"
+                    />
+
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <p className="text-[15px] sm:text-[17px] font-semibold text-white leading-snug tracking-tight truncate">
+                        {mission.title}
+                      </p>
+
+                      <div className="flex items-center gap-1.5 text-xs sm:text-[13px] leading-snug">
+                        <span className="inline-flex items-center gap-1 font-mono-num font-bold text-emerald-400">
+                          <img
+                            src={BUILD_TOKEN_LOGO_URL}
+                            alt="BUILD"
+                            referrerPolicy="no-referrer"
+                            className="w-4 h-4 rounded-full object-cover shrink-0"
+                          />
+                          <span>+{mission.rewardBuild} BUILD</span>
+                        </span>
+                      </div>
+                    </div>
+                  </a>
+
+                  {isClaimed ? (
+                    <div className="min-w-[78px] text-emerald-400 text-xs sm:text-sm font-semibold flex items-center justify-end gap-1.5 shrink-0">
+                      <CheckCircle2 className="w-4 h-4 shrink-0" />
+                      <span>Verified</span>
+                    </div>
+                  ) : visitedAtMs === 0 ? (
+                    <a
+                      href={mission.channelUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => handleOpenTelegramChannel(mission, e)}
+                      className="min-w-[78px] px-4 py-2 rounded-xl bg-gradient-to-r from-[#2AABEE] to-[#0284C7] hover:brightness-110 text-xs font-semibold text-white text-center shrink-0 shadow-[0_6px_16px_rgba(42,171,238,0.28)] transition-all active:scale-95"
+                    >
+                      Join
+                    </a>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={isVerifying}
+                      onClick={() => void handleVerifyChannelJoin(mission)}
+                      className="min-w-[78px] px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-semibold text-center shrink-0 shadow-[0_6px_16px_rgba(16,185,129,0.28)] transition-all active:scale-95 disabled:opacity-60"
+                    >
+                      {isVerifying ? 'Checking...' : 'Verify'}
+                    </button>
+                  )}
+                </div>
+
+                {verifyMessage && (
+                  <p
+                    className={`pl-14 text-xs font-medium leading-snug ${
+                      verifyMessage.kind === 'success'
+                        ? 'text-emerald-400'
+                        : 'text-amber-300'
+                    }`}
+                  >
+                    {verifyMessage.text}
                   </p>
-
-                  <div className="flex items-center gap-1.5 text-xs sm:text-[13px] leading-snug">
-                    <span className="inline-flex items-center gap-1 font-mono-num font-bold text-emerald-400">
-                      <img
-                        src={BUILD_TOKEN_LOGO_URL}
-                        alt="BUILD"
-                        referrerPolicy="no-referrer"
-                        className="w-4 h-4 rounded-full object-cover shrink-0"
-                      />
-                      <span>+20 BUILD</span>
-                    </span>
-                  </div>
-                </div>
-              </a>
-
-              {isChannelRewardClaimed ? (
-                <div className="min-w-[78px] text-emerald-400 text-xs sm:text-sm font-semibold flex items-center justify-end gap-1.5 shrink-0">
-                  <CheckCircle2 className="w-4 h-4 shrink-0" />
-                  <span>Verified</span>
-                </div>
-              ) : visitedAtMs === 0 ? (
-                <a
-                  href={OFFICIAL_TELEGRAM_CHANNEL_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={handleOpenTelegramChannel}
-                  className="min-w-[78px] px-4 py-2 rounded-xl bg-gradient-to-r from-[#2AABEE] to-[#0284C7] hover:brightness-110 text-xs font-semibold text-white text-center shrink-0 shadow-[0_6px_16px_rgba(42,171,238,0.28)] transition-all active:scale-95"
-                >
-                  Join
-                </a>
-              ) : (
-                <button
-                  type="button"
-                  disabled={isVerifying}
-                  onClick={() => void handleVerifyChannelJoin()}
-                  className="min-w-[78px] px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-semibold text-center shrink-0 shadow-[0_6px_16px_rgba(16,185,129,0.28)] transition-all active:scale-95 disabled:opacity-60"
-                >
-                  {isVerifying ? 'Checking...' : 'Verify'}
-                </button>
-              )}
-            </div>
-
-            {verifyMessage && (
-              <p
-                className={`pl-14 text-xs font-medium leading-snug ${
-                  verifyMessage.kind === 'success'
-                    ? 'text-emerald-400'
-                    : 'text-amber-300'
-                }`}
-              >
-                {verifyMessage.text}
-              </p>
-            )}
-          </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       </div>
+
+      {/* 75% Height Bottom-Up Daily Check-in Sheet with 7 Slots (Day 1 = 1 BUILD ... Day 7 = 15 BUILD) & Collect Button */}
+      <AnimatePresence>
+        {isDailySheetOpen && (
+          <div className="fixed inset-0 z-50 flex items-end justify-center">
+            {/* Backdrop */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              onClick={() => setIsDailySheetOpen(false)}
+              className="fixed inset-0 bg-black/70 backdrop-blur-sm"
+            />
+
+            {/* 75% Height Sheet */}
+            <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Daily Check-in"
+              initial={{ y: '100%' }}
+              animate={{ y: 0 }}
+              exit={{ y: '100%' }}
+              transition={{ type: 'spring', stiffness: 340, damping: 32 }}
+              className="relative z-10 w-full max-w-lg h-[75vh] max-h-[75vh] rounded-t-[32px] bg-[#131722] border-t border-white/[0.1] shadow-[0_-18px_48px_rgba(0,0,0,0.75)] flex flex-col justify-between px-5 pt-3 pb-6 overflow-y-auto"
+            >
+              {/* Top Drag Handle & Header */}
+              <div>
+                <div className="w-11 h-1.5 rounded-full bg-white/15 mx-auto mb-4" />
+
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <img
+                      src={AIRDROP_DAILY_CHECKIN_ICON_URL}
+                      alt="Daily Check-in"
+                      referrerPolicy="no-referrer"
+                      className="w-12 h-12 object-contain shrink-0 select-none"
+                    />
+                    <div className="min-w-0">
+                      <h2 className="text-lg sm:text-xl font-bold text-white leading-tight">
+                        Daily Check-in
+                      </h2>
+                      <p className="text-xs text-slate-400 mt-0.5">
+                        Collect daily rewards from 1 BUILD up to 15 BUILD on Day 7
+                      </p>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setIsDailySheetOpen(false)}
+                    aria-label="Close Daily Check-in"
+                    className="w-9 h-9 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] flex items-center justify-center text-slate-300 hover:text-white transition-colors shrink-0"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+
+              {/* 7 Slots Grid (Days 1–6 in 3x2 grid + Day 7 Grand 15 BUILD Slot) */}
+              <div className="my-auto py-4">
+                <div className="grid grid-cols-3 gap-2.5">
+                  {DAILY_CHECKIN_SLOTS.map((slot) => {
+                    const isSlotClaimed = slot.day <= dailyClaimedDaysCount;
+                    const activeTargetDay = Math.min(dailyClaimedDaysCount + 1, 7);
+                    const isSlotToday =
+                      !isDailyClaimedToday &&
+                      dailyClaimedDaysCount < 7 &&
+                      slot.day === activeTargetDay;
+                    const isDaySeven = slot.day === 7;
+
+                    return (
+                      <div
+                        key={slot.day}
+                        className={`relative rounded-2xl p-3 flex flex-col items-center justify-center text-center transition-all ${
+                          isDaySeven
+                            ? 'col-span-3 flex-row justify-between px-5 py-3.5'
+                            : 'min-h-[104px]'
+                        } ${
+                          isSlotClaimed
+                            ? 'bg-emerald-500/12 border border-emerald-500/40'
+                            : isSlotToday
+                            ? 'bg-gradient-to-b from-[#2AABEE]/25 to-[#0284C7]/15 border-2 border-[#38BDF8] shadow-[0_0_24px_rgba(42,171,238,0.28)]'
+                            : 'bg-[#1C2230] border border-white/[0.07]'
+                        }`}
+                      >
+                        {isDaySeven ? (
+                          <>
+                            <div className="flex items-center gap-3 text-left">
+                              <div className="w-11 h-11 rounded-2xl bg-[#2AABEE]/15 border border-[#38BDF8]/30 flex items-center justify-center shrink-0">
+                                <img
+                                  src={BUILD_TOKEN_LOGO_URL}
+                                  alt="BUILD"
+                                  referrerPolicy="no-referrer"
+                                  className="w-7 h-7 rounded-full object-cover"
+                                />
+                              </div>
+                              <div>
+                                <span
+                                  className={`text-xs font-bold uppercase tracking-wider ${
+                                    isSlotClaimed
+                                      ? 'text-emerald-400'
+                                      : isSlotToday
+                                      ? 'text-[#38BDF8]'
+                                      : 'text-slate-400'
+                                  }`}
+                                >
+                                  Day 7 • Final Bonus
+                                </span>
+                                <p className="font-mono-num text-base sm:text-lg font-bold text-white mt-0.5">
+                                  +{slot.rewardBuild} BUILD
+                                </p>
+                              </div>
+                            </div>
+
+                            {isSlotClaimed ? (
+                              <span className="inline-flex items-center gap-1 px-3 py-1 rounded-xl bg-emerald-500/20 text-emerald-300 text-xs font-semibold">
+                                <CheckCircle2 className="w-4 h-4" />
+                                <span>Claimed</span>
+                              </span>
+                            ) : isSlotToday ? (
+                              <span className="px-3 py-1 rounded-xl bg-[#2AABEE] text-white text-xs font-bold">
+                                Today
+                              </span>
+                            ) : (
+                              <span className="font-mono-num text-xs font-semibold text-slate-400">
+                                Day 7
+                              </span>
+                            )}
+                          </>
+                        ) : (
+                          <>
+                            <span
+                              className={`text-[11px] font-bold uppercase tracking-wider ${
+                                isSlotClaimed
+                                  ? 'text-emerald-400'
+                                  : isSlotToday
+                                  ? 'text-[#38BDF8]'
+                                  : 'text-slate-400'
+                              }`}
+                            >
+                              Day {slot.day}
+                            </span>
+
+                            <div className="my-2 relative flex items-center justify-center">
+                              <img
+                                src={BUILD_TOKEN_LOGO_URL}
+                                alt="BUILD"
+                                referrerPolicy="no-referrer"
+                                className="w-8 h-8 rounded-full object-cover"
+                              />
+                              {isSlotClaimed && (
+                                <span className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-emerald-500 text-slate-950 flex items-center justify-center">
+                                  <CheckCircle2 className="w-3 h-3 stroke-[2.8]" />
+                                </span>
+                              )}
+                            </div>
+
+                            <span className="font-mono-num text-xs sm:text-sm font-bold text-white">
+                              +{slot.rewardBuild} BUILD
+                            </span>
+                          </>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Bottom Collect / Claim Button */}
+              <div className="pt-2">
+                {(() => {
+                  const nextDayIndex = Math.min(dailyClaimedDaysCount, 6);
+                  const activeSlot = DAILY_CHECKIN_SLOTS[nextDayIndex];
+                  const isAllSevenCompleted = dailyClaimedDaysCount >= 7;
+                  const canClaimNow = !isDailyClaimedToday && !isAllSevenCompleted;
+
+                  return (
+                    <button
+                      type="button"
+                      disabled={!canClaimNow}
+                      onClick={() => {
+                        if (!canClaimNow) return;
+                        onClaimDailyCheckin(
+                          activeSlot.rewardBuild,
+                          dailyClaimedDaysCount + 1
+                        );
+                      }}
+                      className={`w-full h-13 rounded-2xl text-sm sm:text-base font-bold flex items-center justify-center gap-2 transition-all ${
+                        canClaimNow
+                          ? 'bg-gradient-to-r from-[#2AABEE] to-[#0284C7] hover:brightness-110 text-white shadow-[0_10px_26px_rgba(42,171,238,0.35)] active:scale-[0.99]'
+                          : 'bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 cursor-default'
+                      }`}
+                    >
+                      {isAllSevenCompleted ? (
+                        <>
+                          <CheckCircle2 className="w-5 h-5" />
+                          <span>All 7 Days Collected (46 BUILD)</span>
+                        </>
+                      ) : isDailyClaimedToday ? (
+                        <>
+                          <CheckCircle2 className="w-5 h-5" />
+                          <span>
+                            Day {dailyClaimedDaysCount} Collected • Come Back Tomorrow
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <img
+                            src={BUILD_TOKEN_LOGO_URL}
+                            alt="BUILD"
+                            referrerPolicy="no-referrer"
+                            className="w-5 h-5 rounded-full object-cover"
+                          />
+                          <span>
+                            Collect +{activeSlot.rewardBuild} BUILD (Day {activeSlot.day})
+                          </span>
+                        </>
+                      )}
+                    </button>
+                  );
+                })()}
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </section>
   );
 };
