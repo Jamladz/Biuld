@@ -1,11 +1,18 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { motion } from 'motion/react';
+import { StakingPoolPage } from './StakingPoolPage';
 
 const GRAM_STAKING_HERO_LOGO_URL =
   'https://i.ibb.co/zWx7zGbZ/file-0000000037488210a9918c703f5595b3.png';
+const GRAM_TOKEN_ICON_URL =
+  'https://i.ibb.co/3HX9tHM/IMG-20261203-133230-052.jpg';
 
 interface GramStakingViewProps {
+  availableBalance: number;
+  stakedBalance: number;
+  onStakeAmount: (amount: number) => void;
+  onOpenDeposit: () => void;
   onBack: () => void;
 }
 
@@ -53,14 +60,43 @@ const GRAM_STAKING_BENEFITS = [
       'https://i.ibb.co/xrCThYP/file-000000004d9481f4bb912c8a7e76cb17.png',
   },
   {
-    id: 'no-lockup',
-    title: 'No Lock-up Period — Withdraw Anytime',
+    id: 'airdrop-unlock',
+    title: 'Unlocked at the End of the Airdrop',
     iconUrl:
       'https://i.ibb.co/v6zCqXYx/file-00000000eacc81f4a88cf88ed731a008.png',
   },
 ] as const;
 
-export const GramStakingView: React.FC<GramStakingViewProps> = ({ onBack }) => {
+export const GramStakingView: React.FC<GramStakingViewProps> = ({
+  availableBalance,
+  stakedBalance,
+  onStakeAmount,
+  onOpenDeposit,
+  onBack,
+}) => {
+  const [isStakingPageOpen, setIsStakingPageOpen] = useState(false);
+
+  if (isStakingPageOpen) {
+    return (
+      <StakingPoolPage
+        poolId="gram"
+        title="GRAM Staking Pool"
+        symbol="GRAM"
+        apyPercent={5.2}
+        rewardSymbol="GRAM"
+        heroLogoUrl={GRAM_STAKING_HERO_LOGO_URL}
+        tokenIconUrl={GRAM_TOKEN_ICON_URL}
+        themeGradient="bg-gradient-to-b from-[#2AABEE] via-[#0284C7] to-[#131722]"
+        accentColorClass="text-[#38BDF8]"
+        availableBalance={availableBalance}
+        stakedBalance={stakedBalance}
+        onBack={() => setIsStakingPageOpen(false)}
+        onStakeAmount={onStakeAmount}
+        onOpenDeposit={onOpenDeposit}
+      />
+    );
+  }
+
   return (
     <section
       aria-label="Earn Up to 5.20% APY on GRAM"
@@ -142,7 +178,7 @@ export const GramStakingView: React.FC<GramStakingViewProps> = ({ onBack }) => {
         </div>
       </div>
 
-      {/* Bottom Half: Rounded Edges & App Color (#131722) with Frameless Icons/Texts & Start Staking Button */}
+      {/* Bottom Half: Rounded Edges & App Color (#131722) with Frameless Icons/Texts & Start Earning Button */}
       <div className="relative z-20 flex-1 -mt-6 rounded-t-[34px] bg-[#131722] border-t border-white/[0.08] px-6 pt-8 pb-8 shadow-[0_-16px_40px_rgba(0,0,0,0.65)] flex flex-col justify-between">
         <div className="max-w-md w-full mx-auto space-y-5 my-auto">
           {GRAM_STAKING_BENEFITS.map((item) => (
@@ -164,13 +200,14 @@ export const GramStakingView: React.FC<GramStakingViewProps> = ({ onBack }) => {
           ))}
         </div>
 
-        {/* Bottom CTA Button */}
+        {/* Bottom CTA Button opening the GRAM Start Earning Page */}
         <div className="max-w-md w-full mx-auto pt-8">
           <button
             type="button"
-            className="w-full h-13 rounded-2xl bg-gradient-to-r from-[#2AABEE] to-[#0284C7] text-white text-sm sm:text-base font-semibold shadow-[0_10px_26px_rgba(42,171,238,0.32)] transition-transform active:scale-[0.99] select-none cursor-default"
+            onClick={() => setIsStakingPageOpen(true)}
+            className="w-full h-13 rounded-2xl bg-gradient-to-r from-[#2AABEE] to-[#0284C7] hover:brightness-110 text-white text-sm sm:text-base font-semibold shadow-[0_10px_26px_rgba(42,171,238,0.32)] transition-all active:scale-[0.99] select-none"
           >
-            Start Staking GRAM
+            Start Earning
           </button>
         </div>
       </div>

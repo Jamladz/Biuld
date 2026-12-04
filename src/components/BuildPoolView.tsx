@@ -1,11 +1,17 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { motion } from 'motion/react';
+import { StakingPoolPage } from './StakingPoolPage';
 
 const BUILD_POOL_HERO_LOGO_URL =
   'https://i.ibb.co/vvC8Hjbj/file-0000000004d081f48e309ea693b4d671.png';
+const BUILD_TOKEN_ICON_URL = 'https://i.ibb.co/TD22kfBv/image.png';
 
 interface BuildPoolViewProps {
+  availableBalance: number;
+  stakedBalance: number;
+  onStakeAmount: (amount: number) => void;
+  onOpenDeposit: () => void;
   onBack: () => void;
 }
 
@@ -53,14 +59,43 @@ const BUILD_POOL_BENEFITS = [
       'https://i.ibb.co/xrCThYP/file-000000004d9481f4bb912c8a7e76cb17.png',
   },
   {
-    id: 'no-lockup',
-    title: 'No Lock-up Period',
+    id: 'airdrop-unlock',
+    title: 'Unlocked at the End of the Airdrop',
     iconUrl:
       'https://i.ibb.co/v6zCqXYx/file-00000000eacc81f4a88cf88ed731a008.png',
   },
 ] as const;
 
-export const BuildPoolView: React.FC<BuildPoolViewProps> = ({ onBack }) => {
+export const BuildPoolView: React.FC<BuildPoolViewProps> = ({
+  availableBalance,
+  stakedBalance,
+  onStakeAmount,
+  onOpenDeposit,
+  onBack,
+}) => {
+  const [isStakingPageOpen, setIsStakingPageOpen] = useState(false);
+
+  if (isStakingPageOpen) {
+    return (
+      <StakingPoolPage
+        poolId="build"
+        title="BUILD Pool"
+        symbol="BUILD"
+        apyPercent={6.5}
+        rewardSymbol="BUILD"
+        heroLogoUrl={BUILD_POOL_HERO_LOGO_URL}
+        tokenIconUrl={BUILD_TOKEN_ICON_URL}
+        themeGradient="bg-gradient-to-b from-[#2AABEE] via-[#0284C7] to-[#131722]"
+        accentColorClass="text-[#38BDF8]"
+        availableBalance={availableBalance}
+        stakedBalance={stakedBalance}
+        onBack={() => setIsStakingPageOpen(false)}
+        onStakeAmount={onStakeAmount}
+        onOpenDeposit={onOpenDeposit}
+      />
+    );
+  }
+
   return (
     <section
       aria-label="Earn Up to 6.50% APY on BUILD"
@@ -164,11 +199,12 @@ export const BuildPoolView: React.FC<BuildPoolViewProps> = ({ onBack }) => {
           ))}
         </div>
 
-        {/* Bottom CTA Button */}
+        {/* Bottom CTA Button opening the BUILD Start Earning Page */}
         <div className="max-w-md w-full mx-auto pt-8">
           <button
             type="button"
-            className="w-full h-13 rounded-2xl bg-gradient-to-r from-[#2AABEE] to-[#0284C7] text-white text-sm sm:text-base font-semibold shadow-[0_10px_26px_rgba(42,171,238,0.32)] transition-transform active:scale-[0.99] select-none cursor-default"
+            onClick={() => setIsStakingPageOpen(true)}
+            className="w-full h-13 rounded-2xl bg-gradient-to-r from-[#2AABEE] to-[#0284C7] hover:brightness-110 text-white text-sm sm:text-base font-semibold shadow-[0_10px_26px_rgba(42,171,238,0.32)] transition-all active:scale-[0.99] select-none"
           >
             Start Earning
           </button>

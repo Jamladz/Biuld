@@ -223,7 +223,7 @@ export const EarnView: React.FC<{
       symbol: 'USDT',
       name: 'Flexible USDT',
       apy: '9.00%',
-      term: 'Withdraw anytime',
+      term: 'Unlocks at Airdrop end',
       iconUrl: 'https://i.ibb.co/WWNT2PZt/file-00000000104c81f49d16e88dea54836c.png',
     },
     {
@@ -231,7 +231,7 @@ export const EarnView: React.FC<{
       symbol: 'BUILD',
       name: 'BUILD Pool',
       apy: '6.50%',
-      term: 'Daily rewards',
+      term: 'Unlocks at Airdrop end',
       iconUrl: 'https://i.ibb.co/TD22kfBv/image.png',
     },
     {
@@ -239,7 +239,7 @@ export const EarnView: React.FC<{
       symbol: 'GRAM',
       name: 'GRAM Staking',
       apy: '5.20%',
-      term: 'Steady yield',
+      term: 'Unlocks at Airdrop end',
       iconUrl: 'https://i.ibb.co/3HX9tHM/IMG-20261203-133230-052.jpg',
     },
   ];

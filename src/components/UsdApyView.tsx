@@ -1,11 +1,18 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { motion } from 'motion/react';
+import { StakingPoolPage } from './StakingPoolPage';
 
 const APY_HERO_LOGO_URL =
   'https://i.ibb.co/jPSmHfpd/file-00000000a9dc81f4baf314176d8bbc99.png';
+const USDT_TOKEN_ICON_URL =
+  'https://i.ibb.co/WWNT2PZt/file-00000000104c81f49d16e88dea54836c.png';
 
 interface UsdApyViewProps {
+  availableBalance: number;
+  stakedBalance: number;
+  onStakeAmount: (amount: number) => void;
+  onOpenDeposit: () => void;
   onBack: () => void;
 }
 
@@ -53,14 +60,43 @@ const APY_BENEFITS = [
       'https://i.ibb.co/xrCThYP/file-000000004d9481f4bb912c8a7e76cb17.png',
   },
   {
-    id: 'no-lockup',
-    title: 'No Lock-up Period',
+    id: 'airdrop-unlock',
+    title: 'Unlocked at the End of the Airdrop',
     iconUrl:
       'https://i.ibb.co/v6zCqXYx/file-00000000eacc81f4a88cf88ed731a008.png',
   },
 ] as const;
 
-export const UsdApyView: React.FC<UsdApyViewProps> = ({ onBack }) => {
+export const UsdApyView: React.FC<UsdApyViewProps> = ({
+  availableBalance,
+  stakedBalance,
+  onStakeAmount,
+  onOpenDeposit,
+  onBack,
+}) => {
+  const [isStakingPageOpen, setIsStakingPageOpen] = useState(false);
+
+  if (isStakingPageOpen) {
+    return (
+      <StakingPoolPage
+        poolId="usdt"
+        title="Flexible USDT Pool"
+        symbol="USDT"
+        apyPercent={9.0}
+        rewardSymbol="BUILD"
+        heroLogoUrl={APY_HERO_LOGO_URL}
+        tokenIconUrl={USDT_TOKEN_ICON_URL}
+        themeGradient="bg-gradient-to-b from-[#16A34A] via-[#15803D] to-[#131722]"
+        accentColorClass="text-emerald-400"
+        availableBalance={availableBalance}
+        stakedBalance={stakedBalance}
+        onBack={() => setIsStakingPageOpen(false)}
+        onStakeAmount={onStakeAmount}
+        onOpenDeposit={onOpenDeposit}
+      />
+    );
+  }
+
   return (
     <section
       aria-label="Earn Up to 9% APY on USD"
@@ -162,11 +198,12 @@ export const UsdApyView: React.FC<UsdApyViewProps> = ({ onBack }) => {
           ))}
         </div>
 
-        {/* Bottom CTA Button (Non-actionable for now, feature will be added later) */}
+        {/* Bottom CTA Button opening the USDT Start Earning Page */}
         <div className="max-w-md w-full mx-auto pt-8">
           <button
             type="button"
-            className="w-full h-13 rounded-2xl bg-gradient-to-r from-[#2AABEE] to-[#0284C7] text-white text-sm sm:text-base font-semibold shadow-[0_10px_26px_rgba(42,171,238,0.32)] transition-transform active:scale-[0.99] select-none cursor-default"
+            onClick={() => setIsStakingPageOpen(true)}
+            className="w-full h-13 rounded-2xl bg-gradient-to-r from-[#2AABEE] to-[#0284C7] hover:brightness-110 text-white text-sm sm:text-base font-semibold shadow-[0_10px_26px_rgba(42,171,238,0.32)] transition-all active:scale-[0.99] select-none"
           >
             Start Earning
           </button>

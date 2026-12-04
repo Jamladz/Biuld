@@ -315,6 +315,50 @@ function writeDailyCheckinState(
   }
 }
 
+interface StakedBalancesState {
+  usdt: number;
+  build: number;
+  gram: number;
+}
+
+function readStakedBalances(telegramId: string | number): StakedBalancesState {
+  try {
+    const raw = localStorage.getItem(`build_staked_balances_${telegramId}`);
+    if (!raw) return { usdt: 0, build: 0, gram: 0 };
+    const parsed = JSON.parse(raw) as Partial<StakedBalancesState>;
+    return {
+      usdt:
+        typeof parsed.usdt === 'number' && Number.isFinite(parsed.usdt)
+          ? Math.max(0, parsed.usdt)
+          : 0,
+      build:
+        typeof parsed.build === 'number' && Number.isFinite(parsed.build)
+          ? Math.max(0, parsed.build)
+          : 0,
+      gram:
+        typeof parsed.gram === 'number' && Number.isFinite(parsed.gram)
+          ? Math.max(0, parsed.gram)
+          : 0,
+    };
+  } catch {
+    return { usdt: 0, build: 0, gram: 0 };
+  }
+}
+
+function writeStakedBalances(
+  telegramId: string | number,
+  state: StakedBalancesState
+) {
+  try {
+    localStorage.setItem(
+      `build_staked_balances_${telegramId}`,
+      JSON.stringify(state)
+    );
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 export default function App() {
   const [telegramUser, setTelegramUser] = useState<TelegramUserInfo>(() =>
     initTelegramMiniApp()
@@ -380,6 +424,9 @@ export default function App() {
     });
   const [dailyCheckin, setDailyCheckin] = useState<DailyCheckinStorageState>(
     () => readDailyCheckinState(initTelegramMiniApp().id)
+  );
+  const [stakedBalances, setStakedBalances] = useState<StakedBalancesState>(() =>
+    readStakedBalances(initTelegramMiniApp().id)
   );
   const [welcomeBonusToast, setWelcomeBonusToast] = useState<{
     visible: boolean;
@@ -451,6 +498,7 @@ export default function App() {
       setIsAirdropNewsRewardClaimed(false);
     }
     setDailyCheckin(readDailyCheckinState(telegramUser.id));
+    setStakedBalances(readStakedBalances(telegramUser.id));
     if (savedBuild > 0) {
       setAssets((prev) =>
         prev.map((a) =>
@@ -536,7 +584,11 @@ export default function App() {
       };
       writeDailyCheckinState(telegramUser.id, nextState);
       setDailyCheckin(nextState);
-      creditBuildTokens(rewardBuild, nextState.totalEarnedBuild);
+      const stakedBuild = readStakedBalances(telegramUser.id).build;
+      creditBuildTokens(
+        rewardBuild,
+        Math.max(0, nextState.totalEarnedBuild - stakedBuild)
+      );
     },
     [creditBuildTokens, telegramUser.id]
   );
@@ -715,12 +767,16 @@ export default function App() {
         localStorage.getItem(`build_airdrop_news_claimed_${myTelegramId}`)
       );
       const dailyEarnedBuild = readDailyCheckinState(myTelegramId).totalEarnedBuild;
-      const minEarnedFromReferrals =
+      const stakedBuild = readStakedBalances(myTelegramId).build;
+      const minEarnedFromReferrals = Math.max(
+        0,
         mergedList.length * REFERRER_REWARD_BUILD +
-        (hadWelcomeBonus ? REFERRED_WELCOME_BONUS_BUILD : 0) +
-        (hadChannelAirdropBonus ? 20 : 0) +
-        (hadAirdropNewsBonus ? 20 : 0) +
-        dailyEarnedBuild;
+          (hadWelcomeBonus ? REFERRED_WELCOME_BONUS_BUILD : 0) +
+          (hadChannelAirdropBonus ? 20 : 0) +
+          (hadAirdropNewsBonus ? 20 : 0) +
+          dailyEarnedBuild -
+          stakedBuild
+      );
 
       if (
         uncredited.length > 0 ||
@@ -956,6 +1012,28 @@ export default function App() {
     syncUpdatedAssets(next);
   };
 
+  const handleStakeInPool = (
+    assetId: 'usdt' | 'build' | 'gram',
+    amount: number
+  ) => {
+    if (!Number.isFinite(amount) || amount <= 0) return;
+    const targetAsset = assets.find((a) => a.id === assetId);
+    if (!targetAsset || amount > targetAsset.balance) return;
+
+    const nextAssets = assets.map((a) =>
+      a.id === assetId ? { ...a, balance: Math.max(0, a.balance - amount) } : a
+    );
+    syncUpdatedAssets(nextAssets);
+
+    const currentStaked = readStakedBalances(telegramUser.id);
+    const nextStaked: StakedBalancesState = {
+      ...currentStaked,
+      [assetId]: (currentStaked[assetId] ?? 0) + amount,
+    };
+    writeStakedBalances(telegramUser.id, nextStaked);
+    setStakedBalances(nextStaked);
+  };
+
   const isFullPageStandalone =
     activeTab === 'winter_season' ||
     activeTab === 'usd_apy' ||
@@ -1031,11 +1109,47 @@ export default function App() {
       {activeTab === 'winter_season' ? (
         <WinterSeasonView onBack={() => setActiveTab('walt')} />
       ) : activeTab === 'usd_apy' ? (
-        <UsdApyView onBack={() => setActiveTab('walt')} />
+        <UsdApyView
+          availableBalance={assets.find((a) => a.id === 'usdt')?.balance ?? 0}
+          stakedBalance={stakedBalances.usdt}
+          onStakeAmount={(amount) => handleStakeInPool('usdt', amount)}
+          onOpenDeposit={() =>
+            setSheet({
+              kind: 'action',
+              action: 'deposit',
+              preselectedAssetId: 'usdt',
+            })
+          }
+          onBack={() => setActiveTab('walt')}
+        />
       ) : activeTab === 'gram_staking' ? (
-        <GramStakingView onBack={() => setActiveTab('earn')} />
+        <GramStakingView
+          availableBalance={assets.find((a) => a.id === 'gram')?.balance ?? 0}
+          stakedBalance={stakedBalances.gram}
+          onStakeAmount={(amount) => handleStakeInPool('gram', amount)}
+          onOpenDeposit={() =>
+            setSheet({
+              kind: 'action',
+              action: 'deposit',
+              preselectedAssetId: 'gram',
+            })
+          }
+          onBack={() => setActiveTab('earn')}
+        />
       ) : activeTab === 'build_pool' ? (
-        <BuildPoolView onBack={() => setActiveTab('earn')} />
+        <BuildPoolView
+          availableBalance={assets.find((a) => a.id === 'build')?.balance ?? 0}
+          stakedBalance={stakedBalances.build}
+          onStakeAmount={(amount) => handleStakeInPool('build', amount)}
+          onOpenDeposit={() =>
+            setSheet({
+              kind: 'action',
+              action: 'deposit',
+              preselectedAssetId: 'build',
+            })
+          }
+          onBack={() => setActiveTab('earn')}
+        />
       ) : activeTab === 'referrals' ? (
         <ReferralView
           user={telegramUser}
