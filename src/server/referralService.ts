@@ -412,9 +412,116 @@ export async function verifyTelegramChannelJoin(
   };
 }
 
+export async function resolveTelegramAvatarBinary(input: {
+  userId?: string;
+  username?: string;
+}): Promise<{ buffer: ArrayBuffer; contentType: string } | null> {
+  const cleanId =
+    typeof input.userId === 'string' && /^\d{4,20}$/.test(input.userId.trim())
+      ? input.userId.trim()
+      : '';
+  const cleanUsername =
+    typeof input.username === 'string'
+      ? input.username.replace(/^@/, '').trim()
+      : '';
+
+  const botToken =
+    typeof process !== 'undefined' && process.env
+      ? process.env.TELEGRAM_BOT_TOKEN?.trim()
+      : undefined;
+
+  // 1. If TELEGRAM_BOT_TOKEN is configured and userId is numeric, fetch via Telegram Bot API getUserProfilePhotos
+  if (botToken && cleanId) {
+    try {
+      const photosRes = await fetch(
+        `https://api.telegram.org/bot${botToken}/getUserProfilePhotos?user_id=${encodeURIComponent(
+          cleanId
+        )}&limit=1`
+      );
+      if (photosRes.ok) {
+        const photosData = (await photosRes.json()) as {
+          ok?: boolean;
+          result?: {
+            total_count?: number;
+            photos?: Array<Array<{ file_id?: string }>>;
+          };
+        };
+        const sizes = photosData?.result?.photos?.[0];
+        const bestPhoto =
+          Array.isArray(sizes) && sizes.length > 0
+            ? sizes[sizes.length - 1]
+            : undefined;
+        if (bestPhoto?.file_id) {
+          const fileRes = await fetch(
+            `https://api.telegram.org/bot${botToken}/getFile?file_id=${encodeURIComponent(
+              bestPhoto.file_id
+            )}`
+          );
+          if (fileRes.ok) {
+            const fileData = (await fileRes.json()) as {
+              ok?: boolean;
+              result?: { file_path?: string };
+            };
+            const filePath = fileData?.result?.file_path;
+            if (filePath) {
+              const imgRes = await fetch(
+                `https://api.telegram.org/file/bot${botToken}/${filePath}`
+              );
+              if (imgRes.ok) {
+                const buffer = await imgRes.arrayBuffer();
+                if (buffer.byteLength > 250) {
+                  return {
+                    buffer,
+                    contentType:
+                      imgRes.headers.get('content-type') || 'image/jpeg',
+                  };
+                }
+              }
+            }
+          }
+        }
+      }
+    } catch {
+      // Fallback to public username avatar
+    }
+  }
+
+  // 2. Fallback to official Telegram public username picture (rejecting 1x1 blank placeholder images <= 250 bytes)
+  if (
+    cleanUsername &&
+    /^[a-zA-Z0-9_]{3,32}$/.test(cleanUsername) &&
+    cleanUsername.toLowerCase() !== 'build_wallet' &&
+    !/^tg_user_\d+$/i.test(cleanUsername) &&
+    !/^user_\d+$/i.test(cleanUsername)
+  ) {
+    try {
+      const publicRes = await fetch(
+        `https://t.me/i/userpic/320/${encodeURIComponent(cleanUsername)}.jpg`
+      );
+      if (publicRes.ok) {
+        const contentType =
+          publicRes.headers.get('content-type') || 'image/jpeg';
+        if (contentType.startsWith('image/')) {
+          const buffer = await publicRes.arrayBuffer();
+          if (buffer.byteLength > 250) {
+            return {
+              buffer,
+              contentType,
+            };
+          }
+        }
+      }
+    } catch {
+      // Ignore network errors
+    }
+  }
+
+  return null;
+}
+
 /**
  * Universal Web Fetch API handler for `/api/referrals`, `/api/referrals/claim`,
- * and `/api/airdrop/verify-channel` used by Cloudflare Workers (`worker.ts`)
+ * `/api/airdrop/verify-channel`, and `/api/telegram/avatar` used by Cloudflare Workers (`worker.ts`)
  */
 export async function handleReferralWorkerRequest(
   request: Request
@@ -424,7 +531,8 @@ export async function handleReferralWorkerRequest(
   if (
     request.method === 'OPTIONS' &&
     (url.pathname.startsWith('/api/referrals') ||
-      url.pathname.startsWith('/api/airdrop'))
+      url.pathname.startsWith('/api/airdrop') ||
+      url.pathname.startsWith('/api/telegram'))
   ) {
     return new Response(null, {
       status: 204,
@@ -432,6 +540,29 @@ export async function handleReferralWorkerRequest(
         'Access-Control-Allow-Origin': '*',
         'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
         'Access-Control-Allow-Headers': 'Content-Type',
+      },
+    });
+  }
+
+  if (url.pathname === '/api/telegram/avatar' && request.method === 'GET') {
+    const userId = url.searchParams.get('userId') || '';
+    const username = url.searchParams.get('username') || '';
+    const resolved = await resolveTelegramAvatarBinary({ userId, username });
+    if (!resolved) {
+      return new Response('Avatar not found', {
+        status: 404,
+        headers: {
+          'Access-Control-Allow-Origin': '*',
+          'Cache-Control': 'public, max-age=300',
+        },
+      });
+    }
+    return new Response(resolved.buffer, {
+      status: 200,
+      headers: {
+        'Access-Control-Allow-Origin': '*',
+        'Content-Type': resolved.contentType,
+        'Cache-Control': 'public, max-age=1800',
       },
     });
   }

@@ -7,6 +7,7 @@ import {
   buildTelegramShareLink,
   getAvatarGradientForId,
 } from '../utils/telegram';
+import { TelegramUserAvatar } from './TelegramUserAvatar';
 
 const REFERRAL_HERO_LOGO_URL =
   'https://i.ibb.co/xRXjzqZ/file-000000009ae481f4b609dd33710404d8.png';
@@ -240,13 +241,17 @@ export const ReferralView: React.FC<ReferralViewProps> = ({
                     className="rounded-2xl bg-[#1C2230] border border-white/[0.07] px-4 py-3 flex items-center justify-between gap-3"
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <div
-                        className={`w-10 h-10 rounded-full bg-gradient-to-br ${gradient} flex items-center justify-center shrink-0 ring-1 ring-white/15`}
-                      >
-                        <span className="font-display text-xs font-bold text-white select-none">
-                          {item.referredInitials}
-                        </span>
-                      </div>
+                      <TelegramUserAvatar
+                        telegramId={item.referredTelegramId}
+                        username={item.referredUsername}
+                        photoUrl={item.referredPhotoUrl}
+                        initials={item.referredInitials}
+                        gradientClass={gradient}
+                        alt={fullName}
+                        sizeClassName="w-10 h-10"
+                        textClassName="text-xs"
+                        ringClassName="ring-1 ring-white/15"
+                      />
 
                       <div className="min-w-0">
                         <p className="text-sm font-semibold text-white truncate">

@@ -422,6 +422,29 @@ export default function App() {
         return false;
       }
     });
+  const [isFirstGramDepositClaimed, setIsFirstGramDepositClaimed] =
+    useState<boolean>(() => {
+      try {
+        return Boolean(
+          localStorage.getItem(
+            `build_airdrop_first_gram_deposit_claimed_${initTelegramMiniApp().id}`
+          )
+        );
+      } catch {
+        return false;
+      }
+    });
+  const [totalDepositedGram, setTotalDepositedGram] = useState<number>(() => {
+    try {
+      const raw = localStorage.getItem(
+        `build_gram_total_deposited_${initTelegramMiniApp().id}`
+      );
+      const num = raw ? Number(raw) : 0;
+      return Number.isFinite(num) && num > 0 ? num : 0;
+    } catch {
+      return 0;
+    }
+  });
   const [dailyCheckin, setDailyCheckin] = useState<DailyCheckinStorageState>(
     () => readDailyCheckinState(initTelegramMiniApp().id)
   );
@@ -453,6 +476,9 @@ export default function App() {
       setTelegramUser((prev) =>
         prev.id !== resolved.id ||
         prev.username !== resolved.username ||
+        prev.firstName !== resolved.firstName ||
+        prev.lastName !== resolved.lastName ||
+        prev.photoUrl !== resolved.photoUrl ||
         prev.isTelegramEnv !== resolved.isTelegramEnv
           ? resolved
           : prev
@@ -493,9 +519,25 @@ export default function App() {
           )
         )
       );
+      setIsFirstGramDepositClaimed(
+        Boolean(
+          localStorage.getItem(
+            `build_airdrop_first_gram_deposit_claimed_${telegramUser.id}`
+          )
+        )
+      );
+      const rawGramDep = localStorage.getItem(
+        `build_gram_total_deposited_${telegramUser.id}`
+      );
+      const parsedGramDep = rawGramDep ? Number(rawGramDep) : 0;
+      setTotalDepositedGram(
+        Number.isFinite(parsedGramDep) && parsedGramDep > 0 ? parsedGramDep : 0
+      );
     } catch {
       setIsChannelRewardClaimed(false);
       setIsAirdropNewsRewardClaimed(false);
+      setIsFirstGramDepositClaimed(false);
+      setTotalDepositedGram(0);
     }
     setDailyCheckin(readDailyCheckinState(telegramUser.id));
     setStakedBalances(readStakedBalances(telegramUser.id));
@@ -566,6 +608,21 @@ export default function App() {
     }
     setIsAirdropNewsRewardClaimed(true);
     creditBuildTokens(20, 20);
+  }, [creditBuildTokens, telegramUser.id]);
+
+  const handleClaimFirstGramDeposit = useCallback(() => {
+    const claimKey = `build_airdrop_first_gram_deposit_claimed_${telegramUser.id}`;
+    try {
+      if (localStorage.getItem(claimKey)) {
+        setIsFirstGramDepositClaimed(true);
+        return;
+      }
+      localStorage.setItem(claimKey, '1');
+    } catch {
+      // Ignore storage error
+    }
+    setIsFirstGramDepositClaimed(true);
+    creditBuildTokens(1000, 1000);
   }, [creditBuildTokens, telegramUser.id]);
 
   const handleClaimDailyCheckin = useCallback(
@@ -766,6 +823,11 @@ export default function App() {
       const hadAirdropNewsBonus = Boolean(
         localStorage.getItem(`build_airdrop_news_claimed_${myTelegramId}`)
       );
+      const hadFirstGramDepositBonus = Boolean(
+        localStorage.getItem(
+          `build_airdrop_first_gram_deposit_claimed_${myTelegramId}`
+        )
+      );
       const dailyEarnedBuild = readDailyCheckinState(myTelegramId).totalEarnedBuild;
       const stakedBuild = readStakedBalances(myTelegramId).build;
       const minEarnedFromReferrals = Math.max(
@@ -774,6 +836,7 @@ export default function App() {
           (hadWelcomeBonus ? REFERRED_WELCOME_BONUS_BUILD : 0) +
           (hadChannelAirdropBonus ? 20 : 0) +
           (hadAirdropNewsBonus ? 20 : 0) +
+          (hadFirstGramDepositBonus ? 1000 : 0) +
           dailyEarnedBuild -
           stakedBuild
       );
@@ -970,9 +1033,51 @@ export default function App() {
   };
 
   const handleExecuteDeposit = (assetId: string, amount: number) => {
-    const next = assets.map((a) =>
-      a.id === assetId ? { ...a, balance: a.balance + amount } : a
-    );
+    let shouldGrantFirstGramBonus = false;
+    if (assetId === 'gram' && amount > 0) {
+      const nextTotalGram = totalDepositedGram + amount;
+      setTotalDepositedGram(nextTotalGram);
+      try {
+        localStorage.setItem(
+          `build_gram_total_deposited_${telegramUser.id}`,
+          String(nextTotalGram)
+        );
+      } catch {
+        // Ignore storage error
+      }
+      const claimKey = `build_airdrop_first_gram_deposit_claimed_${telegramUser.id}`;
+      let alreadyClaimed = isFirstGramDepositClaimed;
+      try {
+        alreadyClaimed = alreadyClaimed || Boolean(localStorage.getItem(claimKey));
+      } catch {
+        // Ignore storage error
+      }
+      if (nextTotalGram >= 10 && !alreadyClaimed) {
+        shouldGrantFirstGramBonus = true;
+        setIsFirstGramDepositClaimed(true);
+        try {
+          localStorage.setItem(claimKey, '1');
+        } catch {
+          // Ignore storage error
+        }
+      }
+    }
+
+    const next = assets.map((a) => {
+      if (a.id === assetId && a.id === 'build') {
+        return {
+          ...a,
+          balance: a.balance + amount + (shouldGrantFirstGramBonus ? 1000 : 0),
+        };
+      }
+      if (a.id === assetId) {
+        return { ...a, balance: a.balance + amount };
+      }
+      if (a.id === 'build' && shouldGrantFirstGramBonus) {
+        return { ...a, balance: a.balance + 1000 };
+      }
+      return a;
+    });
     syncUpdatedAssets(next);
   };
 
@@ -1164,7 +1269,23 @@ export default function App() {
           isDailyClaimedToday={dailyCheckin.lastClaimDate === getTodayDateKey()}
           isChannelRewardClaimed={isChannelRewardClaimed}
           isAirdropNewsRewardClaimed={isAirdropNewsRewardClaimed}
+          isFirstGramDepositClaimed={isFirstGramDepositClaimed}
+          canClaimFirstGramDeposit={
+            Math.max(
+              totalDepositedGram,
+              (assets.find((a) => a.id === 'gram')?.balance ?? 0) +
+                stakedBalances.gram
+            ) >= 10
+          }
           onOpenReferrals={() => setActiveTab('referrals')}
+          onOpenDepositGram={() =>
+            setSheet({
+              kind: 'action',
+              action: 'deposit',
+              preselectedAssetId: 'gram',
+            })
+          }
+          onClaimFirstGramDeposit={handleClaimFirstGramDeposit}
           onClaimDailyCheckin={handleClaimDailyCheckin}
           onClaimChannelReward={handleClaimChannelReward}
           onClaimAirdropNewsReward={handleClaimAirdropNewsReward}

@@ -18,6 +18,7 @@ export interface TelegramUserInfo {
   firstName: string;
   lastName?: string;
   username?: string;
+  photoUrl?: string;
   initials: string;
   gradientClass: string;
   isTelegramEnv: boolean;
@@ -73,6 +74,7 @@ export interface ReferralRecord {
   referredLastName?: string;
   referredUsername: string;
   referredInitials: string;
+  referredPhotoUrl?: string;
   rewardBuild: number;
   createdAt: string;
 }

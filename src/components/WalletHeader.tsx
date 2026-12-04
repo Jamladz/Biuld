@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { BarChart3, LogOut, ScanLine, Wallet } from 'lucide-react';
 import { TelegramUserInfo } from '../types/wallet';
+import { TelegramUserAvatar } from './TelegramUserAvatar';
 
 const APP_LOGO_URL = 'https://i.ibb.co/sJcj1cHH/IMG-20261201-215544-224.jpg';
 const SLOT_ONE_ICON_URL = 'https://i.ibb.co/m5SBqKTy/file-00000000e1908210b3c32f17f41ce58a.png';
@@ -83,17 +84,21 @@ export const WalletHeader: React.FC<WalletHeaderProps> = ({
         </div>
       </header>
 
-      {/* Sub-header Row: Telegram 2-Letter Official Avatar + 2 Action Icons (Walt page only) */}
+      {/* Sub-header Row: Telegram Official Profile Picture Avatar + 2 Action Icons (Walt page only) */}
       {showWalletControls && (
         <div className="max-w-5xl mx-auto px-4 pt-4 pb-2 flex items-center justify-between gap-4">
         <div className="flex items-center gap-3 min-h-[44px] text-left py-1 pr-2">
-          <div
-            className={`relative w-11 h-11 rounded-full bg-gradient-to-br ${user.gradientClass} flex items-center justify-center shadow-[0_0_20px_rgba(42,171,238,0.22)] ring-2 ring-[#0EA5E9]/30 shrink-0`}
-          >
-            <span className="font-display text-sm font-bold tracking-wider text-white select-none">
-              {user.initials}
-            </span>
-          </div>
+          <TelegramUserAvatar
+            telegramId={user.isTelegramEnv ? user.id : undefined}
+            username={user.username}
+            photoUrl={user.photoUrl}
+            initials={user.initials}
+            gradientClass={user.gradientClass}
+            alt={`${user.firstName}${user.lastName ? ` ${user.lastName}` : ''}`}
+            sizeClassName="w-11 h-11"
+            textClassName="text-sm"
+            ringClassName="ring-2 ring-[#2AABEE]/40 shadow-[0_0_20px_rgba(42,171,238,0.24)]"
+          />
 
           <div className="flex flex-col items-start min-w-0">
             <span className="text-sm font-semibold text-white truncate max-w-[140px]">

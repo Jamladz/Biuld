@@ -14,6 +14,7 @@ import {
   ClaimReferralInput,
   getReferralsForReferrer,
   processReferralClaim,
+  resolveTelegramAvatarBinary,
   VerifyChannelJoinInput,
   verifyTelegramChannelJoin,
 } from './src/server/referralService';
@@ -42,6 +43,24 @@ async function startServer() {
       name: 'BUILD Wallet',
       iconUrl: 'https://i.ibb.co/sJcj1cHH/IMG-20261201-215544-224.jpg',
     });
+  });
+
+  // GET /api/telegram/avatar — Resolve Telegram user profile photo via Bot API or public username userpic
+  app.get('/api/telegram/avatar', async (req, res) => {
+    const userId =
+      typeof req.query.userId === 'string' ? req.query.userId.trim() : '';
+    const username =
+      typeof req.query.username === 'string' ? req.query.username.trim() : '';
+    const resolved = await resolveTelegramAvatarBinary({ userId, username });
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    if (!resolved) {
+      res.setHeader('Cache-Control', 'public, max-age=300');
+      res.status(404).send('Avatar not found');
+      return;
+    }
+    res.setHeader('Content-Type', resolved.contentType);
+    res.setHeader('Cache-Control', 'public, max-age=1800');
+    res.status(200).send(Buffer.from(resolved.buffer));
   });
 
   // GET /api/referrals — Fetch referred Telegram users for a given referrer Telegram ID

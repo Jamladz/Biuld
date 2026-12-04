@@ -5,6 +5,7 @@ interface TelegramWebAppUser {
   first_name?: string;
   last_name?: string;
   username?: string;
+  photo_url?: string;
 }
 
 interface TelegramWebAppInstance {
@@ -78,6 +79,75 @@ export function getAvatarGradientForId(id: string | number): string {
   return TELEGRAM_AVATAR_GRADIENTS[numeric % TELEGRAM_AVATAR_GRADIENTS.length];
 }
 
+function isRealTelegramUsername(username?: string): boolean {
+  if (!username) return false;
+  const clean = username.replace(/^@/, '').trim();
+  if (!clean || clean.length < 3) return false;
+  if (
+    clean.toLowerCase() === 'build_wallet' ||
+    /^tg_user_\d+$/i.test(clean) ||
+    /^user_\d+$/i.test(clean)
+  ) {
+    return false;
+  }
+  return /^[a-zA-Z0-9_]{3,32}$/.test(clean);
+}
+
+/**
+ * Returns an ordered list of Telegram profile photo URLs to try for a user:
+ * 1. Direct `photo_url` from Telegram WebApp `initDataUnsafe.user.photo_url`
+ * 2. Official Telegram public username photo (`https://t.me/i/userpic/320/<username>.jpg`)
+ * 3. Server-side Telegram avatar resolver (`/api/telegram/avatar`)
+ */
+export function getTelegramAvatarCandidates(options: {
+  photoUrl?: string;
+  username?: string;
+  telegramId?: string | number;
+}): string[] {
+  const candidates: string[] = [];
+  const seen = new Set<string>();
+
+  const pushCandidate = (url?: string) => {
+    if (!url) return;
+    const trimmed = url.trim().replace(/\\\//g, '/');
+    if (!trimmed || seen.has(trimmed)) return;
+    seen.add(trimmed);
+    candidates.push(trimmed);
+  };
+
+  if (
+    options.photoUrl &&
+    /^https?:\/\//i.test(options.photoUrl.trim().replace(/\\\//g, '/'))
+  ) {
+    pushCandidate(options.photoUrl);
+  }
+
+  const cleanUsername = (options.username || '').replace(/^@/, '').trim();
+  if (isRealTelegramUsername(cleanUsername)) {
+    pushCandidate(
+      `https://t.me/i/userpic/320/${encodeURIComponent(cleanUsername)}.jpg`
+    );
+  }
+
+  const cleanId =
+    options.telegramId !== undefined && options.telegramId !== null
+      ? String(options.telegramId).trim()
+      : '';
+  if (
+    (cleanId && cleanId !== '8429104' && /^\d+$/.test(cleanId)) ||
+    isRealTelegramUsername(cleanUsername)
+  ) {
+    const params = new URLSearchParams();
+    if (cleanId && /^\d+$/.test(cleanId)) params.set('userId', cleanId);
+    if (isRealTelegramUsername(cleanUsername)) {
+      params.set('username', cleanUsername);
+    }
+    pushCandidate(`/api/telegram/avatar?${params.toString()}`);
+  }
+
+  return candidates;
+}
+
 /**
  * Helper to extract a raw URL-encoded `initData` string from Telegram WebApp,
  * `window.location.hash`, `window.location.search`, or Telegram's `__telegram__initParams`.
@@ -142,9 +212,7 @@ function resolveTelegramWebAppUser(): TelegramWebAppUser | null {
   if (typeof window === 'undefined') return null;
 
   const directUser = window.Telegram?.WebApp?.initDataUnsafe?.user;
-  if (directUser && typeof directUser.id === 'number') {
-    return directUser;
-  }
+  let parsedInitUser: TelegramWebAppUser | null = null;
 
   const initDataStrings = collectRawInitDataStrings();
   for (const rawInitData of initDataStrings) {
@@ -154,7 +222,8 @@ function resolveTelegramWebAppUser(): TelegramWebAppUser | null {
       if (userJson) {
         const parsedUser = JSON.parse(userJson) as TelegramWebAppUser;
         if (parsedUser && typeof parsedUser.id === 'number') {
-          return parsedUser;
+          parsedInitUser = parsedUser;
+          break;
         }
       }
     } catch {
@@ -162,7 +231,15 @@ function resolveTelegramWebAppUser(): TelegramWebAppUser | null {
     }
   }
 
-  return directUser ?? null;
+  if (directUser && typeof directUser.id === 'number') {
+    return {
+      ...parsedInitUser,
+      ...directUser,
+      photo_url: directUser.photo_url || parsedInitUser?.photo_url,
+    };
+  }
+
+  return parsedInitUser ?? directUser ?? null;
 }
 
 /**
@@ -231,6 +308,7 @@ export function initTelegramMiniApp(): TelegramUserInfo {
   const queryId = searchParams?.get('tg_id');
   const queryFirst = searchParams?.get('tg_name');
   const queryUser = searchParams?.get('tg_user');
+  const queryPhoto = searchParams?.get('tg_photo');
 
   const referrerParam = isTelegramEnv ? null : extractReferralStartParam();
 
@@ -253,6 +331,16 @@ export function initTelegramMiniApp(): TelegramUserInfo {
     queryUser ??
     (referrerParam ? `tg_user_${fallbackSuffix}` : 'build_wallet');
 
+  const rawPhotoUrl = (rawUser?.photo_url || queryPhoto || '')
+    .trim()
+    .replace(/\\\//g, '/');
+  const resolvedCandidates = getTelegramAvatarCandidates({
+    photoUrl: rawPhotoUrl || undefined,
+    username,
+    telegramId: isTelegramEnv ? id : undefined,
+  });
+  const photoUrl = resolvedCandidates[0];
+
   const initials = computeTelegramInitials(firstName, lastName, username);
   const gradientClass = getAvatarGradientForId(id);
 
@@ -261,6 +349,7 @@ export function initTelegramMiniApp(): TelegramUserInfo {
     firstName,
     lastName,
     username,
+    photoUrl,
     initials,
     gradientClass,
     isTelegramEnv,

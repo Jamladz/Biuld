@@ -360,6 +360,8 @@ const AIRDROP_REFERRAL_TASK_ICON_URL =
   'https://i.ibb.co/nMf62Ldv/file-00000000f0f881f4b6f39011d92a0ac8.png';
 const AIRDROP_TELEGRAM_TASK_ICON_URL =
   'https://i.ibb.co/G4Kz7GzN/file-0000000034188210814838e7667a815d.png';
+const AIRDROP_DEPOSIT_GRAM_ICON_URL =
+  'https://i.ibb.co/spjm2ttM/file-00000000b7c081f4821ef7eaa55ffbeb.png';
 const BUILD_TOKEN_LOGO_URL = 'https://i.ibb.co/TD22kfBv/image.png';
 
 export interface DailyCheckinSlot {
@@ -420,7 +422,11 @@ export interface RewardsViewProps {
   isDailyClaimedToday: boolean;
   isChannelRewardClaimed: boolean;
   isAirdropNewsRewardClaimed: boolean;
+  isFirstGramDepositClaimed: boolean;
+  canClaimFirstGramDeposit: boolean;
   onOpenReferrals: () => void;
+  onOpenDepositGram: () => void;
+  onClaimFirstGramDeposit: () => void;
   onClaimDailyCheckin: (rewardBuild: number, nextClaimedDaysCount: number) => void;
   onClaimChannelReward: () => void;
   onClaimAirdropNewsReward: () => void;
@@ -433,7 +439,11 @@ export const RewardsView: React.FC<RewardsViewProps> = ({
   isDailyClaimedToday,
   isChannelRewardClaimed,
   isAirdropNewsRewardClaimed,
+  isFirstGramDepositClaimed,
+  canClaimFirstGramDeposit,
   onOpenReferrals,
+  onOpenDepositGram,
+  onClaimFirstGramDeposit,
   onClaimDailyCheckin,
   onClaimChannelReward,
   onClaimAirdropNewsReward,
@@ -799,6 +809,88 @@ export const RewardsView: React.FC<RewardsViewProps> = ({
             >
               Invite
             </button>
+          </div>
+
+          {/* Task 3: Deposit First 10 GRAM (+1,000 BUILD Reward, Frameless Row) */}
+          <div
+            onClick={() => {
+              if (isFirstGramDepositClaimed) return;
+              if (canClaimFirstGramDeposit) {
+                onClaimFirstGramDeposit();
+              } else {
+                onOpenDepositGram();
+              }
+            }}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                if (isFirstGramDepositClaimed) return;
+                if (canClaimFirstGramDeposit) {
+                  onClaimFirstGramDeposit();
+                } else {
+                  onOpenDepositGram();
+                }
+              }
+            }}
+            className="flex items-center justify-between gap-3.5 py-1 cursor-pointer group transition-opacity active:opacity-80"
+          >
+            <div className="flex items-center gap-3.5 min-w-0 flex-1">
+              <img
+                src={AIRDROP_DEPOSIT_GRAM_ICON_URL}
+                alt="Deposit First 10 GRAM"
+                referrerPolicy="no-referrer"
+                className="w-11 h-11 sm:w-12 sm:h-12 object-contain shrink-0 select-none"
+              />
+
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <p className="text-[15px] sm:text-[17px] font-semibold text-white leading-snug tracking-tight truncate">
+                  Deposit First 10 GRAM
+                </p>
+
+                <div className="flex items-center gap-1.5 text-xs sm:text-[13px] leading-snug">
+                  <span className="inline-flex items-center gap-1 font-mono-num font-bold text-emerald-400">
+                    <img
+                      src={BUILD_TOKEN_LOGO_URL}
+                      alt="BUILD"
+                      referrerPolicy="no-referrer"
+                      className="w-4 h-4 rounded-full object-cover shrink-0"
+                    />
+                    <span>+1,000 BUILD</span>
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {isFirstGramDepositClaimed ? (
+              <div className="min-w-[78px] text-emerald-400 text-xs sm:text-sm font-semibold flex items-center justify-end gap-1.5 shrink-0">
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                <span>Claimed</span>
+              </div>
+            ) : canClaimFirstGramDeposit ? (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onClaimFirstGramDeposit();
+                }}
+                className="min-w-[78px] px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-semibold text-center shrink-0 shadow-[0_6px_16px_rgba(16,185,129,0.28)] transition-all active:scale-95"
+              >
+                Claim
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onOpenDepositGram();
+                }}
+                className="min-w-[78px] px-4 py-2 rounded-xl bg-gradient-to-r from-[#2AABEE] to-[#0284C7] hover:brightness-110 text-xs font-semibold text-white text-center shrink-0 shadow-[0_6px_16px_rgba(42,171,238,0.28)] transition-all active:scale-95"
+              >
+                Deposit
+              </button>
+            )}
           </div>
 
           {/* Telegram Channel Tasks (Join & Verify inside Telegram for +20 BUILD each) */}
