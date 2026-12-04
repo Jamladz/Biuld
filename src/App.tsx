@@ -30,10 +30,13 @@ import { useLiveMarket } from './hooks/useLiveMarket';
 import {
   auth,
   db,
+  fetchReferralsFromFirestore,
   handleFirestoreError,
   initializeZeroWalletDocument,
   OperationType,
+  recordReferralInFirestore,
   signInWithGooglePopup,
+  subscribeToReferralsInFirestore,
   updateWalletBalancesInFirestore,
   WalletBalancesPayload,
 } from './firebase';
@@ -224,6 +227,9 @@ export default function App() {
   const [telegramUser, setTelegramUser] = useState<TelegramUserInfo>(() =>
     initTelegramMiniApp()
   );
+  const [isTelegramReady, setIsTelegramReady] = useState<boolean>(() =>
+    initTelegramMiniApp().isTelegramEnv
+  );
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [isAuthReady, setIsAuthReady] = useState(false);
   const [assets, setAssets] = useState<CryptoAsset[]>(() => {
@@ -258,18 +264,60 @@ export default function App() {
     refreshNow: refreshMarketNow,
   } = useLiveMarket();
 
+  // Re-check Telegram WebApp context across early hydration ticks so async WebApp injection resolves the true account ID
   useEffect(() => {
-    setTelegramUser(initTelegramMiniApp());
+    const checkUser = (markReady: boolean) => {
+      const resolved = initTelegramMiniApp();
+      setTelegramUser((prev) =>
+        prev.id !== resolved.id ||
+        prev.username !== resolved.username ||
+        prev.isTelegramEnv !== resolved.isTelegramEnv
+          ? resolved
+          : prev
+      );
+      if (resolved.isTelegramEnv || markReady) {
+        setIsTelegramReady(true);
+      }
+    };
+
+    checkUser(false);
+    const t1 = window.setTimeout(() => checkUser(true), 120);
+    const t2 = window.setTimeout(() => checkUser(true), 350);
+    const t3 = window.setTimeout(() => checkUser(true), 800);
+
+    return () => {
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+      window.clearTimeout(t3);
+    };
   }, []);
+
+  // When active Telegram user ID changes, synchronize their saved BUILD balance & local referrals
+  useEffect(() => {
+    const savedBuild = readLocalBuildBonus(telegramUser.id);
+    setReferrals(readLocalReferrals(String(telegramUser.id)));
+    if (savedBuild > 0) {
+      setAssets((prev) =>
+        prev.map((a) =>
+          a.id === 'build' ? { ...a, balance: Math.max(a.balance, savedBuild) } : a
+        )
+      );
+    }
+  }, [telegramUser.id]);
 
   // Credit BUILD balance helper that persists both locally and to Firebase Firestore
   const creditBuildTokens = useCallback(
-    (deltaBuild: number) => {
-      if (deltaBuild <= 0) return;
+    (deltaBuild: number, minimumGuaranteedBuild = 0) => {
+      if (deltaBuild <= 0 && minimumGuaranteedBuild <= 0) return;
       setAssets((prev) => {
+        const savedLocal = readLocalBuildBonus(telegramUser.id);
         const next = prev.map((asset) => {
           if (asset.id !== 'build') return asset;
-          const updatedBalance = asset.balance + deltaBuild;
+          const baseBalance = Math.max(asset.balance, savedLocal);
+          const updatedBalance = Math.max(
+            baseBalance + deltaBuild,
+            minimumGuaranteedBuild
+          );
           writeLocalBuildBonus(telegramUser.id, updatedBalance);
           return { ...asset, balance: updatedBalance };
         });
@@ -289,14 +337,11 @@ export default function App() {
   // Detect referral entry (?startapp=tg_<referrerId> or Telegram initDataUnsafe.start_param)
   // Grants +20 BUILD welcome bonus to the referred user & records referral for the referrer (+10 BUILD)
   useEffect(() => {
+    if (!isTelegramReady) return;
+
     const referrerId = extractReferralStartParam();
     const myTelegramId = String(telegramUser.id);
     if (!referrerId || referrerId === myTelegramId) return;
-
-    const claimStorageKey = `build_ref_welcome_claimed_${myTelegramId}`;
-    if (localStorage.getItem(claimStorageKey)) return;
-
-    localStorage.setItem(claimStorageKey, referrerId);
 
     const fallbackRecord: ReferralRecord = {
       id: `ref_${referrerId}_${myTelegramId}`,
@@ -310,7 +355,7 @@ export default function App() {
       createdAt: new Date().toISOString(),
     };
 
-    // Save locally under referrer's list so local testing reflects immediately
+    // Always ensure the referral is present in local referrer list on this device
     const existingReferrerList = readLocalReferrals(referrerId);
     if (
       !existingReferrerList.some(
@@ -320,39 +365,72 @@ export default function App() {
       writeLocalReferrals(referrerId, [fallbackRecord, ...existingReferrerList]);
     }
 
-    // Credit +20 BUILD welcome bonus to this referred user
-    creditBuildTokens(REFERRED_WELCOME_BONUS_BUILD);
+    // 1. Grant +20 BUILD welcome bonus once per referred Telegram user
+    const claimStorageKey = `build_ref_welcome_claimed_${myTelegramId}`;
+    let toastTimer: number | undefined;
 
-    // Show delicious animated welcome bonus notification toast and auto-hide after 4.5s
-    setWelcomeBonusToast({
-      visible: true,
-      amount: REFERRED_WELCOME_BONUS_BUILD,
-      referrerId,
-    });
+    if (!localStorage.getItem(claimStorageKey)) {
+      localStorage.setItem(claimStorageKey, referrerId);
+      creditBuildTokens(
+        REFERRED_WELCOME_BONUS_BUILD,
+        REFERRED_WELCOME_BONUS_BUILD
+      );
 
-    const timer = window.setTimeout(() => {
-      setWelcomeBonusToast(null);
-    }, 4600);
+      setWelcomeBonusToast({
+        visible: true,
+        amount: REFERRED_WELCOME_BONUS_BUILD,
+        referrerId,
+      });
 
-    // Also notify the backend API (`/api/referrals/claim`)
-    void fetch('/api/referrals/claim', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        referrerTelegramId: referrerId,
-        referredTelegramId: myTelegramId,
-        referredFirstName: telegramUser.firstName,
-        referredLastName: telegramUser.lastName,
-        referredUsername: telegramUser.username,
-        referredInitials: telegramUser.initials,
-      }),
-    }).catch(() => {
-      // Offline / local fallback already applied
-    });
+      toastTimer = window.setTimeout(() => {
+        setWelcomeBonusToast(null);
+      }, 4600);
+    }
 
-    return () => window.clearTimeout(timer);
+    // 2. Persist the referral record to Firebase Firestore & backend API (`/api/referrals/claim`)
+    // Only mark cloud sync complete once Firestore or the API confirms receipt
+    const cloudSyncKey = `build_ref_cloud_synced_${referrerId}_${myTelegramId}`;
+    if (!localStorage.getItem(cloudSyncKey)) {
+      void (async () => {
+        const [firestoreRes, apiRes] = await Promise.allSettled([
+          recordReferralInFirestore(fallbackRecord),
+          fetch('/api/referrals/claim', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              referrerTelegramId: referrerId,
+              referredTelegramId: myTelegramId,
+              referredFirstName: telegramUser.firstName,
+              referredLastName: telegramUser.lastName,
+              referredUsername: telegramUser.username,
+              referredInitials: telegramUser.initials,
+            }),
+          }),
+        ]);
+
+        const firestoreOk =
+          firestoreRes.status === 'fulfilled' && firestoreRes.value.ok;
+        const apiOk =
+          apiRes.status === 'fulfilled' && apiRes.value.ok;
+
+        if (firestoreOk || apiOk) {
+          try {
+            localStorage.setItem(cloudSyncKey, '1');
+          } catch {
+            // Ignore storage error
+          }
+        }
+      })();
+    }
+
+    return () => {
+      if (toastTimer !== undefined) {
+        window.clearTimeout(toastTimer);
+      }
+    };
   }, [
     creditBuildTokens,
+    isTelegramReady,
     telegramUser.firstName,
     telegramUser.id,
     telegramUser.initials,
@@ -360,48 +438,37 @@ export default function App() {
     telegramUser.username,
   ]);
 
-  // Fetch & synchronize referred users for this user's Telegram ID and credit +10 BUILD per new referral
+  // Fetch & synchronize referred users for this user's Telegram ID in real-time (Firestore + API + localStorage)
+  // and credit +10 BUILD for every new referral
   useEffect(() => {
     const myTelegramId = String(telegramUser.id);
     let isCancelled = false;
 
-    const syncReferrals = async () => {
+    const applyMergedReferrals = (incomingLists: ReferralRecord[][]) => {
+      if (isCancelled) return;
       const localList = readLocalReferrals(myTelegramId);
-      let serverList: ReferralRecord[] = [];
+      const mergedMap = new Map<string, ReferralRecord>();
 
-      try {
-        const res = await fetch(
-          `/api/referrals?referrerId=${encodeURIComponent(myTelegramId)}`,
-          { cache: 'no-store' }
-        );
-        if (res.ok) {
-          const data = (await res.json()) as {
-            ok?: boolean;
-            referrals?: ReferralRecord[];
-          };
-          if (Array.isArray(data.referrals)) {
-            serverList = data.referrals;
+      for (const list of [...incomingLists, localList]) {
+        for (const item of list) {
+          if (
+            item &&
+            item.referredTelegramId &&
+            item.referredTelegramId !== myTelegramId &&
+            !mergedMap.has(item.referredTelegramId)
+          ) {
+            mergedMap.set(item.referredTelegramId, item);
           }
         }
-      } catch {
-        // Fallback to local records
       }
 
-      if (isCancelled) return;
-
-      // Merge unique referrals by referredTelegramId
-      const mergedMap = new Map<string, ReferralRecord>();
-      for (const item of [...serverList, ...localList]) {
-        if (!mergedMap.has(item.referredTelegramId)) {
-          mergedMap.set(item.referredTelegramId, item);
-        }
-      }
-
-      const mergedList = Array.from(mergedMap.values());
+      const mergedList = Array.from(mergedMap.values()).sort((a, b) =>
+        b.createdAt.localeCompare(a.createdAt)
+      );
       writeLocalReferrals(myTelegramId, mergedList);
       setReferrals(mergedList);
 
-      // Check if any referred users haven't been credited +10 BUILD to the referrer yet
+      // Credit +10 BUILD for each uncredited referral and enforce minimum earned BUILD floor
       const creditedKey = `build_credited_referrals_${myTelegramId}`;
       let creditedIds: string[] = [];
       try {
@@ -418,24 +485,83 @@ export default function App() {
         (r) => !creditedIds.includes(r.referredTelegramId)
       );
 
+      const nextCredited = [
+        ...creditedIds,
+        ...uncredited.map((r) => r.referredTelegramId),
+      ];
+
       if (uncredited.length > 0) {
-        const nextCredited = [
-          ...creditedIds,
-          ...uncredited.map((r) => r.referredTelegramId),
-        ];
         try {
           localStorage.setItem(creditedKey, JSON.stringify(nextCredited));
         } catch {
           // Ignore storage error
         }
-        creditBuildTokens(uncredited.length * REFERRER_REWARD_BUILD);
+      }
+
+      const hadWelcomeBonus = Boolean(
+        localStorage.getItem(`build_ref_welcome_claimed_${myTelegramId}`)
+      );
+      const minEarnedFromReferrals =
+        mergedList.length * REFERRER_REWARD_BUILD +
+        (hadWelcomeBonus ? REFERRED_WELCOME_BONUS_BUILD : 0);
+
+      if (
+        uncredited.length > 0 ||
+        readLocalBuildBonus(myTelegramId) < minEarnedFromReferrals
+      ) {
+        creditBuildTokens(
+          uncredited.length * REFERRER_REWARD_BUILD,
+          minEarnedFromReferrals
+        );
       }
     };
 
+    const syncReferrals = async () => {
+      let serverList: ReferralRecord[] = [];
+      let firestoreList: ReferralRecord[] = [];
+
+      const [apiRes, fsRes] = await Promise.allSettled([
+        fetch(
+          `/api/referrals?referrerId=${encodeURIComponent(myTelegramId)}`,
+          { cache: 'no-store' }
+        ),
+        fetchReferralsFromFirestore(myTelegramId),
+      ]);
+
+      if (apiRes.status === 'fulfilled' && apiRes.value.ok) {
+        try {
+          const data = (await apiRes.value.json()) as {
+            ok?: boolean;
+            referrals?: ReferralRecord[];
+          };
+          if (Array.isArray(data.referrals)) {
+            serverList = data.referrals;
+          }
+        } catch {
+          // Ignore parse error
+        }
+      }
+
+      if (fsRes.status === 'fulfilled' && Array.isArray(fsRes.value)) {
+        firestoreList = fsRes.value;
+      }
+
+      applyMergedReferrals([firestoreList, serverList]);
+    };
+
+    // Real-time Firestore subscription so new referrals appear immediately
+    const unsubscribeFirestoreReferrals = subscribeToReferralsInFirestore(
+      myTelegramId,
+      (liveFirestoreReferrals) => {
+        applyMergedReferrals([liveFirestoreReferrals]);
+      }
+    );
+
     void syncReferrals();
-    const interval = window.setInterval(syncReferrals, 10000);
+    const interval = window.setInterval(syncReferrals, 6000);
     return () => {
       isCancelled = true;
+      unsubscribeFirestoreReferrals();
       window.clearInterval(interval);
     };
   }, [creditBuildTokens, telegramUser.id]);

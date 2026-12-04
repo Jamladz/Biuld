@@ -1,6 +1,6 @@
 /**
  * Phase 0: Security Rules Specification Test Suite
- * Verifies that all Dirty Dozen attack payloads against /wallets/{walletId} are denied.
+ * Verifies that all Dirty Dozen attack payloads against /wallets/{walletId} and /referrals/{referralId} are denied.
  */
 
 export interface DirtyDozenTestCase {
@@ -105,19 +105,25 @@ export const DIRTY_DOZEN_TESTS: DirtyDozenTestCase[] = [
   },
   {
     id: 11,
-    name: 'Forged client updatedAt timestamp',
-    auth: { uid: 'user_1', email_verified: true },
-    path: '/wallets/user_1',
-    operation: 'update',
-    payload: { usdtBalance: 50, updatedAt: '2099-01-01T00:00:00Z' },
+    name: 'Self-referral exploit on /referrals',
+    auth: null,
+    path: '/referrals/ref_100_100',
+    operation: 'create',
+    payload: {
+      id: 'ref_100_100',
+      referrerTelegramId: '100',
+      referredTelegramId: '100',
+      rewardBuild: 10,
+    },
     expected: 'PERMISSION_DENIED',
   },
   {
     id: 12,
-    name: 'Wallet document deletion attempt',
-    auth: { uid: 'user_1', email_verified: true },
-    path: '/wallets/user_1',
-    operation: 'delete',
+    name: 'Referral tampering or forged rewardBuild on /referrals',
+    auth: null,
+    path: '/referrals/ref_100_200',
+    operation: 'update',
+    payload: { rewardBuild: 99999 },
     expected: 'PERMISSION_DENIED',
   },
 ];

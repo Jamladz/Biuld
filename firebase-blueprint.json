@@ -68,6 +68,79 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "Referral": {
+      "title": "Referral",
+      "description": "Immutable Telegram Mini App referral ledger entry linking a referrer Telegram ID to a referred Telegram user.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Deterministic referral ID in the format ref_<referrerTelegramId>_<referredTelegramId>.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "referrerTelegramId": {
+          "type": "string",
+          "description": "Telegram user ID of the referrer.",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "referredTelegramId": {
+          "type": "string",
+          "description": "Telegram user ID of the newly referred user.",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "referredFirstName": {
+          "type": "string",
+          "description": "First name of the referred Telegram user.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "referredLastName": {
+          "type": "string",
+          "description": "Optional last name of the referred Telegram user.",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "referredUsername": {
+          "type": "string",
+          "description": "Telegram username handle of the referred user.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "referredInitials": {
+          "type": "string",
+          "description": "Avatar initials of the referred Telegram user.",
+          "minLength": 1,
+          "maxLength": 4
+        },
+        "rewardBuild": {
+          "type": "number",
+          "description": "BUILD token reward credited to the referrer (10 BUILD)."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "ISO timestamp when the referral was recorded.",
+          "minLength": 1,
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "id",
+        "referrerTelegramId",
+        "referredTelegramId",
+        "referredFirstName",
+        "referredLastName",
+        "referredUsername",
+        "referredInitials",
+        "rewardBuild",
+        "createdAt"
+      ]
     }
   },
   "firestore": {
@@ -76,6 +149,12 @@
         "$ref": "#/entities/Wallet"
       },
       "description": "Per-user wallet document keyed by the authenticated user's UID."
+    },
+    "/referrals/{referralId}": {
+      "schema": {
+        "$ref": "#/entities/Referral"
+      },
+      "description": "Immutable referral records keyed by ref_<referrerTelegramId>_<referredTelegramId>."
     }
   }
 }

@@ -5,9 +5,14 @@ export const REFERRED_WELCOME_BONUS_BUILD = 20;
 
 const SAFE_TG_ID_REGEX = /^[0-9A-Za-z_-]{1,64}$/;
 
-// In-memory referral ledger for Cloudflare Worker & Express runtime instances
+// Firestore REST endpoint (compatible with both Cloudflare Workers and Node.js)
+const FIRESTORE_PROJECT_ID = 'gen-lang-client-0163667078';
+const FIRESTORE_DB_ID = 'ai-studio-build-86563976-fa0a-4881-9a04-a9f7db9669c8';
+const FIRESTORE_DOCS_BASE = `https://firestore.googleapis.com/v1/projects/${FIRESTORE_PROJECT_ID}/databases/${FIRESTORE_DB_ID}/documents`;
+
+// In-memory cache synchronized with Firestore
 const referralsByReferrer = new Map<string, ReferralRecord[]>();
-const referralByReferredUser = new Map<string, ReferralRecord>();
+const referralByPairId = new Map<string, ReferralRecord>();
 
 function sanitizeTelegramId(raw: unknown): string | null {
   if (typeof raw !== 'string' && typeof raw !== 'number') return null;
@@ -19,6 +24,147 @@ function sanitizeDisplayField(raw: unknown, fallback: string): string {
   if (typeof raw !== 'string') return fallback;
   const cleaned = raw.trim().slice(0, 64);
   return cleaned.length > 0 ? cleaned : fallback;
+}
+
+function upsertMemoryCache(record: ReferralRecord) {
+  referralByPairId.set(record.id, record);
+  const currentList = referralsByReferrer.get(record.referrerTelegramId) ?? [];
+  const filtered = currentList.filter(
+    (item) => item.referredTelegramId !== record.referredTelegramId
+  );
+  const nextList = [record, ...filtered].sort((a, b) =>
+    b.createdAt.localeCompare(a.createdAt)
+  );
+  referralsByReferrer.set(record.referrerTelegramId, nextList);
+}
+
+interface FirestoreFieldValue {
+  stringValue?: string;
+  integerValue?: string | number;
+  doubleValue?: number;
+}
+
+interface FirestoreDocumentPayload {
+  name?: string;
+  fields?: Record<string, FirestoreFieldValue>;
+}
+
+function parseFirestoreRestDoc(
+  docPayload?: FirestoreDocumentPayload
+): ReferralRecord | null {
+  const fields = docPayload?.fields;
+  if (!fields) return null;
+
+  const id = fields.id?.stringValue || '';
+  const referrerTelegramId = fields.referrerTelegramId?.stringValue || '';
+  const referredTelegramId = fields.referredTelegramId?.stringValue || '';
+  if (!id || !referrerTelegramId || !referredTelegramId) return null;
+
+  const referredFirstName =
+    fields.referredFirstName?.stringValue || 'Telegram User';
+  const referredLastName = fields.referredLastName?.stringValue || '';
+  const referredUsername =
+    fields.referredUsername?.stringValue || `user_${referredTelegramId}`;
+  const referredInitials = fields.referredInitials?.stringValue || 'TU';
+  const rawReward =
+    fields.rewardBuild?.integerValue ?? fields.rewardBuild?.doubleValue ?? 10;
+  const rewardBuild = Number(rawReward) || REFERRER_REWARD_BUILD;
+  const createdAt = fields.createdAt?.stringValue || new Date().toISOString();
+
+  return {
+    id,
+    referrerTelegramId,
+    referredTelegramId,
+    referredFirstName,
+    referredLastName: referredLastName || undefined,
+    referredUsername,
+    referredInitials,
+    rewardBuild,
+    createdAt,
+  };
+}
+
+async function saveReferralToFirestoreRest(
+  record: ReferralRecord
+): Promise<void> {
+  try {
+    const createUrl = `${FIRESTORE_DOCS_BASE}/referrals?documentId=${encodeURIComponent(
+      record.id
+    )}`;
+    await fetch(createUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        fields: {
+          id: { stringValue: record.id },
+          referrerTelegramId: { stringValue: record.referrerTelegramId },
+          referredTelegramId: { stringValue: record.referredTelegramId },
+          referredFirstName: { stringValue: record.referredFirstName },
+          referredLastName: { stringValue: record.referredLastName ?? '' },
+          referredUsername: { stringValue: record.referredUsername },
+          referredInitials: { stringValue: record.referredInitials },
+          rewardBuild: { integerValue: String(REFERRER_REWARD_BUILD) },
+          createdAt: { stringValue: record.createdAt },
+        },
+      }),
+    });
+  } catch {
+    // Non-fatal fallback to memory cache
+  }
+}
+
+async function fetchReferralPairFromFirestoreRest(
+  pairId: string
+): Promise<ReferralRecord | null> {
+  try {
+    const res = await fetch(
+      `${FIRESTORE_DOCS_BASE}/referrals/${encodeURIComponent(pairId)}`
+    );
+    if (!res.ok) return null;
+    const data = (await res.json()) as FirestoreDocumentPayload;
+    return parseFirestoreRestDoc(data);
+  } catch {
+    return null;
+  }
+}
+
+async function queryReferralsForReferrerFromFirestoreRest(
+  referrerId: string
+): Promise<ReferralRecord[]> {
+  try {
+    const res = await fetch(`${FIRESTORE_DOCS_BASE}:runQuery`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        structuredQuery: {
+          from: [{ collectionId: 'referrals' }],
+          where: {
+            fieldFilter: {
+              field: { fieldPath: 'referrerTelegramId' },
+              op: 'EQUAL',
+              value: { stringValue: referrerId },
+            },
+          },
+        },
+      }),
+    });
+    if (!res.ok) return [];
+    const rows = (await res.json()) as Array<{
+      document?: FirestoreDocumentPayload;
+    }>;
+    if (!Array.isArray(rows)) return [];
+    const parsed: ReferralRecord[] = [];
+    for (const row of rows) {
+      const item = parseFirestoreRestDoc(row.document);
+      if (item) {
+        parsed.push(item);
+        upsertMemoryCache(item);
+      }
+    }
+    return parsed;
+  } catch {
+    return [];
+  }
 }
 
 export interface ClaimReferralInput {
@@ -39,9 +185,9 @@ export interface ClaimReferralResult {
   error?: string;
 }
 
-export function processReferralClaim(
+export async function processReferralClaim(
   input: ClaimReferralInput
-): ClaimReferralResult {
+): Promise<ClaimReferralResult> {
   const referrerId = sanitizeTelegramId(input.referrerTelegramId);
   const referredId = sanitizeTelegramId(input.referredTelegramId);
 
@@ -65,14 +211,27 @@ export function processReferralClaim(
     };
   }
 
-  const existing = referralByReferredUser.get(referredId);
-  if (existing) {
+  const pairId = `ref_${referrerId}_${referredId}`;
+  const existingMemory = referralByPairId.get(pairId);
+  if (existingMemory) {
     return {
       ok: true,
       alreadyClaimed: true,
       bonusBuild: 0,
       referrerRewardBuild: 0,
-      record: existing,
+      record: existingMemory,
+    };
+  }
+
+  const existingCloud = await fetchReferralPairFromFirestoreRest(pairId);
+  if (existingCloud) {
+    upsertMemoryCache(existingCloud);
+    return {
+      ok: true,
+      alreadyClaimed: true,
+      bonusBuild: 0,
+      referrerRewardBuild: 0,
+      record: existingCloud,
     };
   }
 
@@ -80,7 +239,10 @@ export function processReferralClaim(
     input.referredFirstName,
     'Telegram User'
   );
-  const lastName = sanitizeDisplayField(input.referredLastName, '');
+  const lastName =
+    typeof input.referredLastName === 'string'
+      ? input.referredLastName.trim().slice(0, 64)
+      : '';
   const username = sanitizeDisplayField(
     input.referredUsername,
     `user_${referredId}`
@@ -88,10 +250,10 @@ export function processReferralClaim(
   const initials = sanitizeDisplayField(
     input.referredInitials,
     firstName.slice(0, 2).toUpperCase()
-  ).slice(0, 3);
+  ).slice(0, 4);
 
   const record: ReferralRecord = {
-    id: `ref_${referrerId}_${referredId}`,
+    id: pairId,
     referrerTelegramId: referrerId,
     referredTelegramId: referredId,
     referredFirstName: firstName,
@@ -102,9 +264,8 @@ export function processReferralClaim(
     createdAt: new Date().toISOString(),
   };
 
-  referralByReferredUser.set(referredId, record);
-  const currentList = referralsByReferrer.get(referrerId) ?? [];
-  referralsByReferrer.set(referrerId, [record, ...currentList]);
+  upsertMemoryCache(record);
+  await saveReferralToFirestoreRest(record);
 
   return {
     ok: true,
@@ -115,12 +276,14 @@ export function processReferralClaim(
   };
 }
 
-export function getReferralsForReferrer(referrerTelegramId: string): {
+export async function getReferralsForReferrer(
+  referrerTelegramId: string
+): Promise<{
   ok: boolean;
   referrerTelegramId: string;
   totalEarnedBuild: number;
   referrals: ReferralRecord[];
-} {
+}> {
   const referrerId = sanitizeTelegramId(referrerTelegramId);
   if (!referrerId) {
     return {
@@ -131,7 +294,23 @@ export function getReferralsForReferrer(referrerTelegramId: string): {
     };
   }
 
-  const list = referralsByReferrer.get(referrerId) ?? [];
+  const cloudRecords = await queryReferralsForReferrerFromFirestoreRest(
+    referrerId
+  );
+  const memoryRecords = referralsByReferrer.get(referrerId) ?? [];
+
+  const mergedByReferred = new Map<string, ReferralRecord>();
+  for (const item of [...cloudRecords, ...memoryRecords]) {
+    if (!mergedByReferred.has(item.referredTelegramId)) {
+      mergedByReferred.set(item.referredTelegramId, item);
+    }
+  }
+
+  const list = Array.from(mergedByReferred.values()).sort((a, b) =>
+    b.createdAt.localeCompare(a.createdAt)
+  );
+  referralsByReferrer.set(referrerId, list);
+
   return {
     ok: true,
     referrerTelegramId: referrerId,
@@ -165,7 +344,7 @@ export async function handleReferralWorkerRequest(
 
   if (url.pathname === '/api/referrals' && request.method === 'GET') {
     const referrerId = url.searchParams.get('referrerId') || '';
-    const result = getReferralsForReferrer(referrerId);
+    const result = await getReferralsForReferrer(referrerId);
     return Response.json(result, {
       status: result.ok ? 200 : 400,
       headers: {
@@ -178,7 +357,7 @@ export async function handleReferralWorkerRequest(
   if (url.pathname === '/api/referrals/claim' && request.method === 'POST') {
     try {
       const body = (await request.json()) as Partial<ClaimReferralInput>;
-      const result = processReferralClaim({
+      const result = await processReferralClaim({
         referrerTelegramId: String(body.referrerTelegramId ?? ''),
         referredTelegramId: String(body.referredTelegramId ?? ''),
         referredFirstName: String(body.referredFirstName ?? 'Telegram User'),

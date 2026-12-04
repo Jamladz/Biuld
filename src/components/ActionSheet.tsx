@@ -1,7 +1,16 @@
-import React from 'react';
-import { X } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import {
+  AlertCircle,
+  ArrowDownLeft,
+  CheckCircle2,
+  Loader2,
+  Wallet,
+  X,
+} from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { CryptoAsset, WalletAction } from '../types/wallet';
+import { CryptoIcon } from './CryptoIcons';
+import { executeTonConnectDeposit } from '../utils/tonConnect';
 
 const COMING_SOON_LOGO_URL =
   'https://i.ibb.co/jkft7fmg/file-000000006a7c82109fc8a6bc177c988d.png';
@@ -20,6 +29,10 @@ interface ActionSheetProps {
   sheet: SheetState;
   assets?: CryptoAsset[];
   isCloudSynced?: boolean;
+  isTonWalletConnected?: boolean;
+  tonRawAddress?: string;
+  tonShortAddress?: string;
+  onConnectTonWallet?: () => Promise<void> | void;
   onConnectCloud?: () => void;
   onClose: () => void;
   onExecuteSwap?: (fromId: string, toId: string, amount: number) => void;
@@ -35,12 +48,96 @@ const ACTION_LABELS: Record<WalletAction, string> = {
   transfer: 'Transfer',
 };
 
+const QUICK_AMOUNTS = [1, 5, 10, 50, 100];
+
 export const ActionSheet: React.FC<ActionSheetProps> = ({
   sheet,
+  assets = [],
+  isTonWalletConnected = false,
+  tonRawAddress = '',
+  tonShortAddress = '',
+  onConnectTonWallet,
   onClose,
+  onExecuteDeposit,
 }) => {
   const isOpen = sheet.kind !== 'closed';
   const isPlayStore = sheet.kind === 'play_store';
+  const isDepositFlow =
+    sheet.kind === 'action' && sheet.action === 'deposit';
+
+  const [selectedAssetId, setSelectedAssetId] = useState<string>('gram');
+  const [amountInput, setAmountInput] = useState<string>('10');
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [depositSuccess, setDepositSuccess] = useState<{
+    amount: number;
+    symbol: string;
+  } | null>(null);
+
+  useEffect(() => {
+    if (sheet.kind === 'action' && sheet.action === 'deposit') {
+      setSelectedAssetId(sheet.preselectedAssetId || 'gram');
+      setAmountInput('10');
+      setIsSubmitting(false);
+      setErrorMessage(null);
+      setDepositSuccess(null);
+    }
+  }, [sheet]);
+
+  const selectedAsset =
+    assets.find((a) => a.id === selectedAssetId) ||
+    assets.find((a) => a.id === 'gram') ||
+    assets[0];
+
+  const gramAsset = assets.find((a) => a.id === 'gram');
+  const gramPriceUsd = gramAsset?.priceUsd ?? 0;
+
+  const handleConfirmDeposit = async () => {
+    if (!selectedAsset) return;
+    if (!isTonWalletConnected || !tonRawAddress) {
+      await onConnectTonWallet?.();
+      return;
+    }
+
+    const numericAmount = Number(amountInput);
+    if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+      setErrorMessage('Please enter a valid deposit amount greater than 0.');
+      return;
+    }
+
+    setIsSubmitting(true);
+    setErrorMessage(null);
+
+    try {
+      await executeTonConnectDeposit({
+        asset: selectedAsset,
+        amount: numericAmount,
+        senderRawAddress: tonRawAddress,
+        gramPriceUsd,
+      });
+
+      onExecuteDeposit?.(selectedAsset.id, numericAmount);
+      setDepositSuccess({
+        amount: numericAmount,
+        symbol: selectedAsset.symbol,
+      });
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Transaction cancelled or failed.';
+      if (
+        msg.toLowerCase().includes('cancel') ||
+        msg.toLowerCase().includes('reject')
+      ) {
+        setErrorMessage('Deposit transaction was cancelled in your TON wallet.');
+      } else {
+        setErrorMessage(
+          'Could not complete the TON Connect deposit transaction. Please verify your wallet balance and try again.'
+        );
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
   let featureTitle = 'Feature';
   if (sheet.kind === 'action') {
@@ -61,7 +158,11 @@ export const ActionSheet: React.FC<ActionSheetProps> = ({
           role="dialog"
           aria-modal="true"
           aria-label={
-            isPlayStore ? 'Launching Soon on Google Play' : 'Coming Soon'
+            isDepositFlow
+              ? 'Deposit via TON Connect'
+              : isPlayStore
+              ? 'Launching Soon on Google Play'
+              : 'Coming Soon'
           }
         >
           {/* Backdrop */}
@@ -74,77 +175,316 @@ export const ActionSheet: React.FC<ActionSheetProps> = ({
             className="fixed inset-0 bg-black/70 backdrop-blur-sm"
           />
 
-          {/* Half-screen (50vh) bottom-to-top sheet with Telegram-blue top half smoothly fading at the midpoint */}
-          <motion.div
-            initial={{ y: '100%' }}
-            animate={{ y: 0 }}
-            exit={{ y: '100%' }}
-            transition={{ type: 'spring', damping: 28, stiffness: 300 }}
-            onClick={(e) => e.stopPropagation()}
-            className="relative z-10 w-full max-w-lg h-[50vh] min-h-[340px] max-h-[450px] overflow-hidden bg-[#171C28] border-t border-[#7DD3FC]/35 rounded-t-[32px] px-6 pt-3.5 pb-7 shadow-[0_-18px_48px_rgba(0,0,0,0.75)] flex flex-col justify-between"
-          >
-            {/* Harmonious Telegram Blue top-half gradient fading smoothly at the vertical center */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-x-0 top-0 h-[62%] bg-gradient-to-b from-[#2AABEE] via-[#1C96D9]/75 via-45% to-transparent"
-            />
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-x-0 top-0 h-[42%] bg-[radial-gradient(ellipse_at_top,rgba(255,255,255,0.22),transparent_70%)]"
-            />
+          {isDepositFlow ? (
+            /* Real TON Connect Deposit Sheet */
+            <motion.div
+              initial={{ y: '100%' }}
+              animate={{ y: 0 }}
+              exit={{ y: '100%' }}
+              transition={{ type: 'spring', damping: 28, stiffness: 300 }}
+              onClick={(e) => e.stopPropagation()}
+              className="relative z-10 w-full max-w-lg overflow-hidden bg-[#171C28] border-t border-[#7DD3FC]/35 rounded-t-[32px] px-6 pt-3.5 pb-7 shadow-[0_-18px_48px_rgba(0,0,0,0.75)] flex flex-col justify-between"
+            >
+              {/* Top Telegram Blue gradient fading smoothly at the midpoint */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 top-0 h-[52%] bg-gradient-to-b from-[#2AABEE]/90 via-[#1C96D9]/50 via-45% to-transparent"
+              />
 
-            {/* Top Drag Handle & Close Button */}
-            <div className="relative z-10 flex items-center justify-center">
-              <div className="w-11 h-1.5 bg-white/45 rounded-full" />
+              {/* Drag Handle & Close Button */}
+              <div className="relative z-10 flex items-center justify-center mb-3">
+                <div className="w-11 h-1.5 bg-white/45 rounded-full" />
+                <button
+                  type="button"
+                  onClick={onClose}
+                  aria-label="Close"
+                  className="absolute right-0 top-0 w-8 h-8 rounded-xl bg-black/25 hover:bg-black/40 backdrop-blur-md border border-white/20 flex items-center justify-center text-white/90 hover:text-white transition-colors"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {!isTonWalletConnected ? (
+                /* Step 1: Must Connect Wallet via TON Connect First */
+                <div className="relative z-10 py-6 flex flex-col items-center text-center space-y-4">
+                  <div className="w-16 h-16 rounded-2xl bg-[#2AABEE]/20 border border-[#7DD3FC]/40 flex items-center justify-center text-white shadow-[0_8px_24px_rgba(42,171,238,0.3)]">
+                    <Wallet className="w-8 h-8" />
+                  </div>
+
+                  <div className="space-y-1.5 max-w-sm">
+                    <h3 className="text-xl font-bold text-white">
+                      Connect TON Wallet to Deposit
+                    </h3>
+                    <p className="text-xs sm:text-sm text-slate-200/90 leading-relaxed">
+                      You must connect your external TON wallet via TON Connect
+                      before depositing funds. Once connected, your deposited
+                      tokens are transferred automatically and credited to your
+                      balance.
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => void onConnectTonWallet?.()}
+                    className="w-full h-12 rounded-2xl bg-gradient-to-r from-[#2AABEE] to-[#0284C7] hover:brightness-110 text-white text-sm font-semibold flex items-center justify-center gap-2 shadow-[0_8px_22px_rgba(42,171,238,0.35)] transition-all active:scale-[0.98]"
+                  >
+                    <Wallet className="w-4 h-4" />
+                    <span>Connect Wallet via TON Connect</span>
+                  </button>
+                </div>
+              ) : depositSuccess ? (
+                /* Step 3: Deposit Success Confirmation */
+                <div className="relative z-10 py-6 flex flex-col items-center text-center space-y-4">
+                  <div className="w-16 h-16 rounded-2xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-emerald-300 shadow-[0_8px_24px_rgba(16,185,129,0.28)]">
+                    <CheckCircle2 className="w-8 h-8" />
+                  </div>
+
+                  <div className="space-y-1">
+                    <span className="px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-[11px] font-semibold text-emerald-300">
+                      TON Connect Transfer Confirmed
+                    </span>
+                    <h3 className="text-2xl font-bold text-white pt-1 font-mono-num">
+                      +{depositSuccess.amount.toLocaleString('en-US')}{' '}
+                      {depositSuccess.symbol}
+                    </h3>
+                    <p className="text-xs sm:text-sm text-slate-300 max-w-xs">
+                      Your deposit has been sent via TON Connect and credited
+                      directly to your BUILD Wallet balance.
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    className="w-full h-12 rounded-2xl bg-gradient-to-r from-[#2AABEE] to-[#0284C7] text-white text-sm font-semibold shadow-[0_8px_22px_rgba(42,171,238,0.3)] hover:brightness-110 transition-all active:scale-[0.98]"
+                  >
+                    Done
+                  </button>
+                </div>
+              ) : (
+                /* Step 2: Connected Deposit Form (Destination Address is strictly hidden) */
+                <div className="relative z-10 space-y-4 pt-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <div className="w-9 h-9 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center text-white">
+                        <ArrowDownLeft className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <h3 className="text-base sm:text-lg font-bold text-white leading-tight">
+                          Instant TON Connect Deposit
+                        </h3>
+                        <p className="text-[11px] text-sky-100/85">
+                          Automatic transfer from your connected wallet
+                        </p>
+                      </div>
+                    </div>
+
+                    <span className="px-2.5 py-1 rounded-xl bg-black/30 backdrop-blur-md border border-white/15 font-mono-num text-[11px] font-semibold text-emerald-300 flex items-center gap-1.5 shrink-0">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                      {tonShortAddress}
+                    </span>
+                  </div>
+
+                  {/* Select Token to Deposit */}
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-medium text-slate-200">
+                      Select Asset
+                    </label>
+                    <div className="grid grid-cols-5 gap-1.5">
+                      {assets.map((asset) => {
+                        const isSelected = asset.id === selectedAsset?.id;
+                        return (
+                          <button
+                            key={asset.id}
+                            type="button"
+                            onClick={() => {
+                              setSelectedAssetId(asset.id);
+                              setErrorMessage(null);
+                            }}
+                            className={`py-2 px-1.5 rounded-xl border flex flex-col items-center justify-center gap-1 transition-all active:scale-95 ${
+                              isSelected
+                                ? 'bg-[#2AABEE]/25 border-[#38BDF8] text-white shadow-[0_4px_12px_rgba(42,171,238,0.25)]'
+                                : 'bg-[#1C2230]/90 border-white/[0.08] text-slate-300 hover:border-white/20'
+                            }`}
+                          >
+                            <CryptoIcon
+                              symbol={asset.symbol}
+                              iconUrl={asset.iconUrl}
+                              className="w-6 h-6"
+                            />
+                            <span className="font-display text-[11px] font-semibold">
+                              {asset.symbol}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Enter Deposit Amount */}
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-medium text-slate-200">
+                        Amount to Deposit ({selectedAsset?.symbol})
+                      </span>
+                      {selectedAsset && selectedAsset.priceUsd > 0 && (
+                        <span className="font-mono-num text-slate-400">
+                          ≈ $
+                          {(
+                            (Number(amountInput) || 0) * selectedAsset.priceUsd
+                          ).toLocaleString('en-US', {
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2,
+                          })}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="relative">
+                      <input
+                        type="number"
+                        inputMode="decimal"
+                        min="0"
+                        step="any"
+                        value={amountInput}
+                        onChange={(e) => {
+                          setAmountInput(e.target.value);
+                          setErrorMessage(null);
+                        }}
+                        placeholder="0.00"
+                        className="w-full h-12 pl-4 pr-20 rounded-2xl bg-[#111520] border border-white/15 focus:border-[#38BDF8] focus:outline-none font-mono-num text-lg font-bold text-white placeholder:text-slate-600"
+                      />
+                      <span className="absolute right-3.5 top-1/2 -translate-y-1/2 font-display text-xs font-bold text-[#38BDF8]">
+                        {selectedAsset?.symbol}
+                      </span>
+                    </div>
+
+                    {/* Quick Amount Presets */}
+                    <div className="grid grid-cols-5 gap-1.5">
+                      {QUICK_AMOUNTS.map((preset) => (
+                        <button
+                          key={preset}
+                          type="button"
+                          onClick={() => {
+                            setAmountInput(String(preset));
+                            setErrorMessage(null);
+                          }}
+                          className={`h-8 rounded-xl border font-mono-num text-xs font-semibold transition-all active:scale-95 ${
+                            Number(amountInput) === preset
+                              ? 'bg-[#2AABEE]/20 border-[#38BDF8]/60 text-[#38BDF8]'
+                              : 'bg-[#1C2230] border-white/[0.07] text-slate-300 hover:text-white'
+                          }`}
+                        >
+                          +{preset}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {errorMessage && (
+                    <div className="rounded-xl bg-rose-500/15 border border-rose-500/30 px-3.5 py-2.5 flex items-start gap-2 text-xs text-rose-200">
+                      <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                      <span>{errorMessage}</span>
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    disabled={isSubmitting}
+                    onClick={() => void handleConfirmDeposit()}
+                    className="w-full h-12 rounded-2xl bg-gradient-to-r from-[#2AABEE] to-[#0284C7] hover:brightness-110 disabled:opacity-60 text-white text-sm font-semibold flex items-center justify-center gap-2 shadow-[0_8px_22px_rgba(42,171,238,0.3)] transition-all active:scale-[0.98]"
+                  >
+                    {isSubmitting ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <span>Confirming in TON Wallet...</span>
+                      </>
+                    ) : (
+                      <>
+                        <ArrowDownLeft className="w-4 h-4" />
+                        <span>
+                          Deposit {Number(amountInput) > 0 ? amountInput : ''}{' '}
+                          {selectedAsset?.symbol}
+                        </span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              )}
+            </motion.div>
+          ) : (
+            /* Half-screen (50vh) bottom-to-top sheet for Coming Soon / Play Store */
+            <motion.div
+              initial={{ y: '100%' }}
+              animate={{ y: 0 }}
+              exit={{ y: '100%' }}
+              transition={{ type: 'spring', damping: 28, stiffness: 300 }}
+              onClick={(e) => e.stopPropagation()}
+              className="relative z-10 w-full max-w-lg h-[50vh] min-h-[340px] max-h-[450px] overflow-hidden bg-[#171C28] border-t border-[#7DD3FC]/35 rounded-t-[32px] px-6 pt-3.5 pb-7 shadow-[0_-18px_48px_rgba(0,0,0,0.75)] flex flex-col justify-between"
+            >
+              {/* Harmonious Telegram Blue top-half gradient fading smoothly at the vertical center */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 top-0 h-[62%] bg-gradient-to-b from-[#2AABEE] via-[#1C96D9]/75 via-45% to-transparent"
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 top-0 h-[42%] bg-[radial-gradient(ellipse_at_top,rgba(255,255,255,0.22),transparent_70%)]"
+              />
+
+              {/* Top Drag Handle & Close Button */}
+              <div className="relative z-10 flex items-center justify-center">
+                <div className="w-11 h-1.5 bg-white/45 rounded-full" />
+                <button
+                  type="button"
+                  onClick={onClose}
+                  aria-label="Close"
+                  className="absolute right-0 top-0 w-8 h-8 rounded-xl bg-black/20 hover:bg-black/35 backdrop-blur-md border border-white/20 flex items-center justify-center text-white/90 hover:text-white transition-colors"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Center Content */}
+              <div className="relative z-10 flex flex-col items-center justify-center text-center my-auto px-2">
+                <div className="relative flex items-center justify-center mb-3">
+                  <div className="absolute w-32 h-32 rounded-full bg-white/15 blur-2xl pointer-events-none" />
+                  <img
+                    src={
+                      isPlayStore ? PLAY_STORE_LOGO_URL : COMING_SOON_LOGO_URL
+                    }
+                    alt={isPlayStore ? 'Google Play Release' : 'Coming Soon'}
+                    className="relative w-28 h-28 sm:w-32 sm:h-32 object-contain select-none drop-shadow-[0_12px_26px_rgba(0,0,0,0.42)]"
+                  />
+                </div>
+
+                <span className="px-3 py-1 rounded-full bg-[#171C28]/65 backdrop-blur-md border border-[#38BDF8]/35 text-[11px] font-semibold uppercase tracking-wider text-[#7DD3FC] mb-2 shadow-sm">
+                  {featureTitle}
+                </span>
+
+                <h3 className="text-xl sm:text-2xl font-bold tracking-tight text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.35)]">
+                  {isPlayStore
+                    ? 'Launching Soon on Google Play'
+                    : 'Coming Soon'}
+                </h3>
+
+                <p className="text-xs sm:text-sm text-slate-300/90 mt-1.5 max-w-sm leading-relaxed">
+                  {isPlayStore
+                    ? 'The official BUILD Wallet application will be available soon on the Google Play Store. Enjoy fast, secure, and seamless crypto management on Android.'
+                    : 'This feature is currently under development and will be unlocked soon in BUILD Wallet.'}
+                </p>
+              </div>
+
+              {/* Bottom Dismiss Button */}
               <button
                 type="button"
                 onClick={onClose}
-                aria-label="Close"
-                className="absolute right-0 top-0 w-8 h-8 rounded-xl bg-black/20 hover:bg-black/35 backdrop-blur-md border border-white/20 flex items-center justify-center text-white/90 hover:text-white transition-colors"
+                className="relative z-10 w-full h-12 rounded-2xl bg-gradient-to-r from-[#2AABEE] to-[#0284C7] text-white text-sm font-semibold shadow-[0_8px_22px_rgba(42,171,238,0.3)] hover:brightness-110 transition-all active:scale-[0.98]"
               >
-                <X className="w-4 h-4" />
+                {isPlayStore ? 'Stay Tuned' : 'Got It'}
               </button>
-            </div>
-
-            {/* Center Content */}
-            <div className="relative z-10 flex flex-col items-center justify-center text-center my-auto px-2">
-              <div className="relative flex items-center justify-center mb-3">
-                <div className="absolute w-32 h-32 rounded-full bg-white/15 blur-2xl pointer-events-none" />
-                <img
-                  src={isPlayStore ? PLAY_STORE_LOGO_URL : COMING_SOON_LOGO_URL}
-                  alt={
-                    isPlayStore ? 'Google Play Release' : 'Coming Soon'
-                  }
-                  className="relative w-28 h-28 sm:w-32 sm:h-32 object-contain select-none drop-shadow-[0_12px_26px_rgba(0,0,0,0.42)]"
-                />
-              </div>
-
-              <span className="px-3 py-1 rounded-full bg-[#171C28]/65 backdrop-blur-md border border-[#38BDF8]/35 text-[11px] font-semibold uppercase tracking-wider text-[#7DD3FC] mb-2 shadow-sm">
-                {featureTitle}
-              </span>
-
-              <h3 className="text-xl sm:text-2xl font-bold tracking-tight text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.35)]">
-                {isPlayStore
-                  ? 'Launching Soon on Google Play'
-                  : 'Coming Soon'}
-              </h3>
-
-              <p className="text-xs sm:text-sm text-slate-300/90 mt-1.5 max-w-sm leading-relaxed">
-                {isPlayStore
-                  ? 'The official BUILD Wallet application will be available soon on the Google Play Store. Enjoy fast, secure, and seamless crypto management on Android.'
-                  : 'This feature is currently under development and will be unlocked soon in BUILD Wallet.'}
-              </p>
-            </div>
-
-            {/* Bottom Dismiss Button */}
-            <button
-              type="button"
-              onClick={onClose}
-              className="relative z-10 w-full h-12 rounded-2xl bg-gradient-to-r from-[#2AABEE] to-[#0284C7] text-white text-sm font-semibold shadow-[0_8px_22px_rgba(42,171,238,0.3)] hover:brightness-110 transition-all active:scale-[0.98]"
-            >
-              {isPlayStore ? 'Stay Tuned' : 'Got It'}
-            </button>
-          </motion.div>
+            </motion.div>
+          )}
         </div>
       )}
     </AnimatePresence>

@@ -27,20 +27,20 @@ async function startServer() {
   app.use(express.json());
 
   // GET /api/referrals — Fetch referred Telegram users for a given referrer Telegram ID
-  app.get('/api/referrals', (req, res) => {
+  app.get('/api/referrals', async (req, res) => {
     const referrerId =
       typeof req.query.referrerId === 'string'
         ? req.query.referrerId.trim()
         : '';
-    const result = getReferralsForReferrer(referrerId);
+    const result = await getReferralsForReferrer(referrerId);
     res.setHeader('Cache-Control', 'no-store');
     res.status(result.ok ? 200 : 400).json(result);
   });
 
   // POST /api/referrals/claim — Process a referral claim (+20 BUILD welcome bonus for referred user, +10 BUILD for referrer)
-  app.post('/api/referrals/claim', (req, res) => {
+  app.post('/api/referrals/claim', async (req, res) => {
     const body = (req.body ?? {}) as Partial<ClaimReferralInput>;
-    const result = processReferralClaim({
+    const result = await processReferralClaim({
       referrerTelegramId: String(body.referrerTelegramId ?? ''),
       referredTelegramId: String(body.referredTelegramId ?? ''),
       referredFirstName: String(body.referredFirstName ?? 'Telegram User'),

@@ -1,14 +1,21 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
 import {
+  collection,
   doc,
+  getDoc,
   getDocFromServer,
+  getDocs,
   getFirestore,
+  onSnapshot,
+  query,
   serverTimestamp,
   setDoc,
   updateDoc,
+  where,
 } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
+import { ReferralRecord } from './types/wallet';
 
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
@@ -160,4 +167,191 @@ export async function updateWalletBalancesInFirestore(
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
+}
+
+/**
+ * Records an immutable referral entry in Firestore (`/referrals/ref_<referrerId>_<referredId>`).
+ * Returns `{ created: true }` if newly created, `{ created: false }` if it already existed.
+ */
+export async function recordReferralInFirestore(
+  record: ReferralRecord
+): Promise<{ ok: boolean; created: boolean }> {
+  const referrerId = sanitizeIdField(
+    String(record.referrerTelegramId),
+    '',
+    TELEGRAM_FIELD_MAX_LEN
+  );
+  const referredId = sanitizeIdField(
+    String(record.referredTelegramId),
+    '',
+    TELEGRAM_FIELD_MAX_LEN
+  );
+
+  if (!referrerId || !referredId || referrerId === referredId) {
+    return { ok: false, created: false };
+  }
+
+  const docId = `ref_${referrerId}_${referredId}`;
+  if (docId.length > WALLET_ID_MAX_LEN) {
+    return { ok: false, created: false };
+  }
+
+  const docRef = doc(db, 'referrals', docId);
+
+  try {
+    const existingSnap = await getDoc(docRef);
+    if (existingSnap.exists()) {
+      return { ok: true, created: false };
+    }
+
+    const firstName = sanitizeUsernameField(
+      record.referredFirstName || 'Telegram User',
+      'Telegram User'
+    );
+    const lastName = (record.referredLastName || '')
+      .trim()
+      .slice(0, TELEGRAM_FIELD_MAX_LEN);
+    const username = sanitizeUsernameField(
+      (record.referredUsername || `user_${referredId}`).replace(/^@/, ''),
+      `user_${referredId}`
+    );
+    const initials =
+      (record.referredInitials || firstName.slice(0, 2).toUpperCase())
+        .trim()
+        .slice(0, 4) || 'TU';
+    const createdAt = (record.createdAt || new Date().toISOString())
+      .trim()
+      .slice(0, TELEGRAM_FIELD_MAX_LEN);
+
+    await setDoc(docRef, {
+      id: docId,
+      referrerTelegramId: referrerId,
+      referredTelegramId: referredId,
+      referredFirstName: firstName,
+      referredLastName: lastName,
+      referredUsername: username,
+      referredInitials: initials,
+      rewardBuild: 10,
+      createdAt,
+    });
+
+    return { ok: true, created: true };
+  } catch (error) {
+    console.warn('Firestore referral write error:', error);
+    return { ok: false, created: false };
+  }
+}
+
+function parseFirestoreReferralDoc(data: Record<string, unknown>): ReferralRecord | null {
+  const id = typeof data.id === 'string' ? data.id : '';
+  const referrerTelegramId =
+    typeof data.referrerTelegramId === 'string' ? data.referrerTelegramId : '';
+  const referredTelegramId =
+    typeof data.referredTelegramId === 'string' ? data.referredTelegramId : '';
+
+  if (!id || !referrerTelegramId || !referredTelegramId) return null;
+
+  return {
+    id,
+    referrerTelegramId,
+    referredTelegramId,
+    referredFirstName:
+      typeof data.referredFirstName === 'string' && data.referredFirstName
+        ? data.referredFirstName
+        : 'Telegram User',
+    referredLastName:
+      typeof data.referredLastName === 'string' && data.referredLastName
+        ? data.referredLastName
+        : undefined,
+    referredUsername:
+      typeof data.referredUsername === 'string' && data.referredUsername
+        ? data.referredUsername
+        : `user_${referredTelegramId}`,
+    referredInitials:
+      typeof data.referredInitials === 'string' && data.referredInitials
+        ? data.referredInitials
+        : 'TU',
+    rewardBuild:
+      typeof data.rewardBuild === 'number' && Number.isFinite(data.rewardBuild)
+        ? data.rewardBuild
+        : 10,
+    createdAt:
+      typeof data.createdAt === 'string' && data.createdAt
+        ? data.createdAt
+        : new Date().toISOString(),
+  };
+}
+
+/**
+ * Fetches all referred users for a referrer Telegram ID directly from Firestore.
+ */
+export async function fetchReferralsFromFirestore(
+  referrerTelegramId: string
+): Promise<ReferralRecord[]> {
+  const safeReferrerId = sanitizeIdField(
+    String(referrerTelegramId),
+    '',
+    TELEGRAM_FIELD_MAX_LEN
+  );
+  if (!safeReferrerId) return [];
+
+  try {
+    const q = query(
+      collection(db, 'referrals'),
+      where('referrerTelegramId', '==', safeReferrerId)
+    );
+    const snap = await getDocs(q);
+    const list: ReferralRecord[] = [];
+    snap.forEach((docSnap) => {
+      const parsed = parseFirestoreReferralDoc(
+        docSnap.data() as Record<string, unknown>
+      );
+      if (parsed) list.push(parsed);
+    });
+    list.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    return list;
+  } catch (error) {
+    console.warn('Firestore referral query error:', error);
+    return [];
+  }
+}
+
+/**
+ * Subscribes in real-time to all referrals for a given referrer Telegram ID in Firestore.
+ */
+export function subscribeToReferralsInFirestore(
+  referrerTelegramId: string,
+  onUpdate: (records: ReferralRecord[]) => void
+): () => void {
+  const safeReferrerId = sanitizeIdField(
+    String(referrerTelegramId),
+    '',
+    TELEGRAM_FIELD_MAX_LEN
+  );
+  if (!safeReferrerId) {
+    return () => {};
+  }
+
+  const q = query(
+    collection(db, 'referrals'),
+    where('referrerTelegramId', '==', safeReferrerId)
+  );
+
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const list: ReferralRecord[] = [];
+      snapshot.forEach((docSnap) => {
+        const parsed = parseFirestoreReferralDoc(
+          docSnap.data() as Record<string, unknown>
+        );
+        if (parsed) list.push(parsed);
+      });
+      list.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      onUpdate(list);
+    },
+    (error) => {
+      console.warn('Firestore referral onSnapshot warning:', error);
+    }
+  );
 }
