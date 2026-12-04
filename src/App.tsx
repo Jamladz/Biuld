@@ -821,6 +821,7 @@ export default function App() {
 
           {activeTab === 'earn' && (
             <EarnView
+              onOpenUsdApy={() => setActiveTab('usd_apy')}
               onComingSoon={(label) => setSheet({ kind: 'coming_soon', label })}
             />
           )}
