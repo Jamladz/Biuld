@@ -15,6 +15,7 @@ import { MarketView } from './components/MarketView';
 import { WinterSeasonView } from './components/WinterSeasonView';
 import { UsdApyView } from './components/UsdApyView';
 import { GramStakingView } from './components/GramStakingView';
+import { BuildPoolView } from './components/BuildPoolView';
 import { ReferralView } from './components/ReferralView';
 import {
   CryptoAsset,
@@ -959,6 +960,7 @@ export default function App() {
     activeTab === 'winter_season' ||
     activeTab === 'usd_apy' ||
     activeTab === 'gram_staking' ||
+    activeTab === 'build_pool' ||
     activeTab === 'referrals';
 
   return (
@@ -1032,6 +1034,8 @@ export default function App() {
         <UsdApyView onBack={() => setActiveTab('walt')} />
       ) : activeTab === 'gram_staking' ? (
         <GramStakingView onBack={() => setActiveTab('earn')} />
+      ) : activeTab === 'build_pool' ? (
+        <BuildPoolView onBack={() => setActiveTab('earn')} />
       ) : activeTab === 'referrals' ? (
         <ReferralView
           user={telegramUser}
@@ -1114,6 +1118,7 @@ export default function App() {
           {activeTab === 'earn' && (
             <EarnView
               onOpenUsdApy={() => setActiveTab('usd_apy')}
+              onOpenBuildPool={() => setActiveTab('build_pool')}
               onOpenGramStaking={() => setActiveTab('gram_staking')}
               onComingSoon={(label) => setSheet({ kind: 'coming_soon', label })}
             />

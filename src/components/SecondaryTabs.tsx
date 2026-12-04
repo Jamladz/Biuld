@@ -28,10 +28,18 @@ const SPOT_MARKET_STARS: readonly SpotStarConfig[] = [
 
 interface SecondaryTabProps {
   assets: CryptoAsset[];
-  onQuickSwap: (assetId: string) => void;
+  onQuickSwap?: (assetId: string) => void;
 }
 
-export const TradeView: React.FC<SecondaryTabProps> = ({ assets, onQuickSwap }) => {
+const STONFI_SWAP_URLS: Record<string, string> = {
+  USDT: 'https://app.ston.fi/swap?chartVisible=false&tt=GRAM&ft=USD%E2%82%AE',
+  BUILD: 'https://app.ston.fi/swap?chartVisible=false&tt=GRAM&ft=BUILD',
+  GRAM: 'https://app.ston.fi/swap?chartVisible=false&tt=USD%E2%82%AE&ft=GRAM',
+  DOGS: 'https://app.ston.fi/swap?chartVisible=false&tt=GRAM&ft=DOGS',
+  NOT: 'https://app.ston.fi/swap?chartVisible=false&tt=GRAM&ft=NOT',
+};
+
+export const TradeView: React.FC<SecondaryTabProps> = ({ assets }) => {
   const [filter, setFilter] = useState<'all' | 'gainers'>('all');
 
   const visibleAssets =
@@ -146,6 +154,12 @@ export const TradeView: React.FC<SecondaryTabProps> = ({ assets, onQuickSwap }) 
             : asset.priceUsd < 0.01
             ? `$${asset.priceUsd.toLocaleString('en-US', { minimumFractionDigits: 4, maximumFractionDigits: 6 })}`
             : `$${asset.priceUsd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 })}`;
+          const swapUrl =
+            STONFI_SWAP_URLS[asset.symbol.toUpperCase()] ||
+            `https://app.ston.fi/swap?chartVisible=false&tt=GRAM&ft=${encodeURIComponent(
+              asset.symbol
+            )}`;
+
           return (
             <div
               key={asset.id}
@@ -180,13 +194,14 @@ export const TradeView: React.FC<SecondaryTabProps> = ({ assets, onQuickSwap }) 
                   )}
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => onQuickSwap(asset.id)}
+                <a
+                  href={swapUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="px-3.5 py-2 rounded-xl bg-[#121926] border border-white/[0.08] hover:border-[#0EA5E9]/50 text-xs font-medium text-[#38BDF8] transition-colors whitespace-nowrap"
                 >
                   Swap
-                </button>
+                </a>
               </div>
             </div>
           );
@@ -198,9 +213,10 @@ export const TradeView: React.FC<SecondaryTabProps> = ({ assets, onQuickSwap }) 
 
 export const EarnView: React.FC<{
   onOpenUsdApy?: () => void;
+  onOpenBuildPool?: () => void;
   onOpenGramStaking?: () => void;
   onComingSoon?: (label: string) => void;
-}> = ({ onOpenUsdApy, onOpenGramStaking, onComingSoon }) => {
+}> = ({ onOpenUsdApy, onOpenBuildPool, onOpenGramStaking, onComingSoon }) => {
   const pools = [
     {
       id: 'usdt-flex',
@@ -211,12 +227,12 @@ export const EarnView: React.FC<{
       iconUrl: 'https://i.ibb.co/WWNT2PZt/file-00000000104c81f49d16e88dea54836c.png',
     },
     {
-      id: 'not-vault',
-      symbol: 'NOT',
-      name: 'Notcoin Pool',
+      id: 'build-pool',
+      symbol: 'BUILD',
+      name: 'BUILD Pool',
       apy: '6.50%',
       term: 'Daily rewards',
-      iconUrl: 'https://i.ibb.co/b5x31Tq5/IMG-20261203-133304-317.jpg',
+      iconUrl: 'https://i.ibb.co/TD22kfBv/image.png',
     },
     {
       id: 'gram-yield',
@@ -311,6 +327,10 @@ export const EarnView: React.FC<{
                   onClick={() => {
                     if (pool.id === 'usdt-flex' && onOpenUsdApy) {
                       onOpenUsdApy();
+                      return;
+                    }
+                    if (pool.id === 'build-pool' && onOpenBuildPool) {
+                      onOpenBuildPool();
                       return;
                     }
                     if (pool.id === 'gram-yield' && onOpenGramStaking) {
