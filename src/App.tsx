@@ -26,7 +26,6 @@ import {
   extractReferralStartParam,
   initTelegramMiniApp,
 } from './utils/telegram';
-import { useTonConnectWallet } from './utils/tonConnect';
 import { useLiveMarket } from './hooks/useLiveMarket';
 import {
   auth,
@@ -203,39 +202,6 @@ function writeLocalReferrals(referrerId: string, records: ReferralRecord[]) {
   }
 }
 
-function readLocalWalletBalances(
-  telegramId: string | number
-): Record<string, number> {
-  try {
-    const raw = localStorage.getItem(`build_wallet_balances_${telegramId}`);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object'
-      ? (parsed as Record<string, number>)
-      : {};
-  } catch {
-    return {};
-  }
-}
-
-function writeLocalWalletBalances(
-  telegramId: string | number,
-  assetList: CryptoAsset[]
-) {
-  try {
-    const map: Record<string, number> = {};
-    for (const a of assetList) {
-      map[a.id] = a.balance;
-    }
-    localStorage.setItem(
-      `build_wallet_balances_${telegramId}`,
-      JSON.stringify(map)
-    );
-  } catch {
-    // Ignore storage errors
-  }
-}
-
 function readLocalBuildBonus(telegramId: string | number): number {
   try {
     const raw = localStorage.getItem(`build_local_bonus_${telegramId}`);
@@ -258,30 +224,15 @@ export default function App() {
   const [telegramUser, setTelegramUser] = useState<TelegramUserInfo>(() =>
     initTelegramMiniApp()
   );
-  const {
-    isConnected: isTonWalletConnected,
-    rawAddress: tonRawAddress,
-    shortAddress: tonShortAddress,
-    connectWallet: handleConnectTonWallet,
-    disconnectWallet: handleDisconnectTonWallet,
-  } = useTonConnectWallet();
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [isAuthReady, setIsAuthReady] = useState(false);
   const [assets, setAssets] = useState<CryptoAsset[]>(() => {
     const initialUser = initTelegramMiniApp();
-    const savedBalances = readLocalWalletBalances(initialUser.id);
     const savedBuildBonus = readLocalBuildBonus(initialUser.id);
-    return INITIAL_ASSETS.map((a) => {
-      const saved =
-        typeof savedBalances[a.id] === 'number' &&
-        Number.isFinite(savedBalances[a.id])
-          ? savedBalances[a.id]
-          : 0;
-      if (a.id === 'build') {
-        return { ...a, balance: Math.max(saved, savedBuildBonus) };
-      }
-      return { ...a, balance: saved };
-    });
+    if (savedBuildBonus <= 0) return INITIAL_ASSETS;
+    return INITIAL_ASSETS.map((a) =>
+      a.id === 'build' ? { ...a, balance: savedBuildBonus } : a
+    );
   });
   const [hideBalance, setHideBalance] = useState(false);
   const [activeTab, setActiveTab] = useState<WalletTab>('walt');
@@ -550,43 +501,26 @@ export default function App() {
 
         const data = snapshot.data();
         const localBonus = readLocalBuildBonus(telegramUser.id);
-        const localBalances = readLocalWalletBalances(telegramUser.id);
 
         setAssets((prev) =>
           prev.map((asset) => {
-            const localSaved =
-              typeof localBalances[asset.id] === 'number'
-                ? localBalances[asset.id]
-                : 0;
             if (asset.id === 'usdt' && typeof data.usdtBalance === 'number') {
-              return {
-                ...asset,
-                balance: Math.max(data.usdtBalance, localSaved),
-              };
+              return { ...asset, balance: data.usdtBalance };
             }
             if (asset.id === 'build' && typeof data.buildBalance === 'number') {
               return {
                 ...asset,
-                balance: Math.max(data.buildBalance, localBonus, localSaved),
+                balance: Math.max(data.buildBalance, localBonus),
               };
             }
             if (asset.id === 'gram' && typeof data.gramBalance === 'number') {
-              return {
-                ...asset,
-                balance: Math.max(data.gramBalance, localSaved),
-              };
+              return { ...asset, balance: data.gramBalance };
             }
             if (asset.id === 'dogs' && typeof data.dogsBalance === 'number') {
-              return {
-                ...asset,
-                balance: Math.max(data.dogsBalance, localSaved),
-              };
+              return { ...asset, balance: data.dogsBalance };
             }
             if (asset.id === 'not' && typeof data.notBalance === 'number') {
-              return {
-                ...asset,
-                balance: Math.max(data.notBalance, localSaved),
-              };
+              return { ...asset, balance: data.notBalance };
             }
             return asset;
           })
@@ -615,7 +549,6 @@ export default function App() {
 
   const syncUpdatedAssets = (nextAssets: CryptoAsset[]) => {
     setAssets(nextAssets);
-    writeLocalWalletBalances(telegramUser.id, nextAssets);
     const buildAsset = nextAssets.find((a) => a.id === 'build');
     if (buildAsset) {
       writeLocalBuildBonus(telegramUser.id, buildAsset.balance);
@@ -738,10 +671,6 @@ export default function App() {
           user={telegramUser}
           showWalletControls={activeTab === 'walt'}
           isAnalyticsActive={activeTab === 'analytics'}
-          isTonWalletConnected={isTonWalletConnected}
-          tonShortAddress={tonShortAddress}
-          onConnectTonWallet={() => void handleConnectTonWallet()}
-          onDisconnectTonWallet={() => void handleDisconnectTonWallet()}
           onOpenSlotOne={() => setActiveTab('referrals')}
           onOpenAnalytics={() =>
             setActiveTab((prev) => (prev === 'analytics' ? 'walt' : 'analytics'))
@@ -775,7 +704,6 @@ export default function App() {
                   frames={INITIAL_SLIDER_FRAMES}
                   onClickFirstSlide={() => setSheet({ kind: 'play_store' })}
                   onClickSecondSlide={() => setActiveTab('winter_season')}
-                  onClickThirdSlide={() => setActiveTab('referrals')}
                   onClickFourthSlide={() => setActiveTab('usd_apy')}
                 />
               </div>
@@ -821,7 +749,6 @@ export default function App() {
 
           {activeTab === 'earn' && (
             <EarnView
-              onOpenUsdApy={() => setActiveTab('usd_apy')}
               onComingSoon={(label) => setSheet({ kind: 'coming_soon', label })}
             />
           )}
@@ -850,10 +777,6 @@ export default function App() {
         sheet={sheet}
         assets={assets}
         isCloudSynced={Boolean(firebaseUser)}
-        isTonWalletConnected={isTonWalletConnected}
-        tonRawAddress={tonRawAddress}
-        tonShortAddress={tonShortAddress}
-        onConnectTonWallet={handleConnectTonWallet}
         onConnectCloud={handleConnectCloud}
         onClose={() => setSheet({ kind: 'closed' })}
         onExecuteSwap={handleExecuteSwap}

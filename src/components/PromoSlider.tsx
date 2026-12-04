@@ -6,7 +6,6 @@ interface PromoSliderProps {
   frames: SliderFrame[];
   onClickFirstSlide?: () => void;
   onClickSecondSlide?: () => void;
-  onClickThirdSlide?: () => void;
   onClickFourthSlide?: () => void;
 }
 
@@ -14,7 +13,6 @@ export const PromoSlider: React.FC<PromoSliderProps> = ({
   frames,
   onClickFirstSlide,
   onClickSecondSlide,
-  onClickThirdSlide,
   onClickFourthSlide,
 }) => {
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -50,11 +48,9 @@ export const PromoSlider: React.FC<PromoSliderProps> = ({
           {frames.map((frame, index) => {
             const isFirstSlide = index === 0;
             const isSecondSlide = index === 1;
-            const isThirdSlide = index === 2;
             const isFourthSlide = index === 3;
             const hasHref = Boolean(frame.href);
-            const isButtonSlide =
-              isFirstSlide || isSecondSlide || isThirdSlide || isFourthSlide;
+            const isButtonSlide = isFirstSlide || isSecondSlide || isFourthSlide;
             const isInteractive = isButtonSlide || hasHref;
             const hasValidImage = Boolean(frame.imageUrl) && !brokenImages[frame.id];
             const isFeatured =
@@ -71,10 +67,6 @@ export const PromoSlider: React.FC<PromoSliderProps> = ({
               }
               if (isSecondSlide) {
                 onClickSecondSlide?.();
-                return;
-              }
-              if (isThirdSlide) {
-                onClickThirdSlide?.();
                 return;
               }
               if (isFourthSlide) {

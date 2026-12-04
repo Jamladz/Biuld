@@ -13,34 +13,6 @@ export default {
     env: CloudflareWorkerEnv
   ): Promise<Response> {
     try {
-      const url = new URL(request.url);
-      if (
-        url.pathname === '/api/tonconnect-manifest.json' ||
-        url.pathname === '/tonconnect-manifest.json'
-      ) {
-        const originHeader = request.headers.get('origin');
-        const appOrigin =
-          originHeader && originHeader.startsWith('http')
-            ? originHeader
-            : url.origin;
-
-        return Response.json(
-          {
-            url: appOrigin,
-            name: 'BUILD Wallet',
-            iconUrl: 'https://i.ibb.co/sJcj1cHH/IMG-20261201-215544-224.jpg',
-          },
-          {
-            status: 200,
-            headers: {
-              'Access-Control-Allow-Origin': '*',
-              'Access-Control-Allow-Methods': 'GET, OPTIONS',
-              'Cache-Control': 'no-store',
-            },
-          }
-        );
-      }
-
       const marketResponse = await handleMarketWorkerRequest(request);
       if (marketResponse) {
         return marketResponse;

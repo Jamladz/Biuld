@@ -4,14 +4,9 @@ import {
   ArrowLeft,
   ArrowLeftRight,
   ArrowUpRight,
-  BarChart3,
   Check,
-  Coins,
   Copy,
-  DollarSign,
   ExternalLink,
-  LineChart,
-  PieChart,
   RefreshCw,
   Search,
   ShieldCheck,
@@ -20,7 +15,6 @@ import {
   WifiOff,
   X,
 } from 'lucide-react';
-import { motion } from 'motion/react';
 import {
   ChartTimeframe,
   LiveTokenMarketData,
@@ -33,79 +27,6 @@ import {
   MarketConnectionStatus,
 } from '../hooks/useLiveMarket';
 import { CryptoIcon } from './CryptoIcons';
-
-type MarketFloatingIconKind =
-  | 'candlestick'
-  | 'trending-up'
-  | 'bar-chart'
-  | 'coins'
-  | 'dollar'
-  | 'pie-chart'
-  | 'line-chart'
-  | 'activity'
-  | 'swap';
-
-interface MarketFloatingIconConfig {
-  id: string;
-  kind: MarketFloatingIconKind;
-  leftPercent: number;
-  topPercent: number;
-  sizePx: number;
-  duration: number;
-  delay: number;
-}
-
-const MARKET_FLOATING_ICONS: readonly MarketFloatingIconConfig[] = [
-  { id: 'mk-1', kind: 'candlestick', leftPercent: 42, topPercent: 20, sizePx: 18, duration: 2.9, delay: 0.1 },
-  { id: 'mk-2', kind: 'trending-up', leftPercent: 56, topPercent: 26, sizePx: 19, duration: 3.2, delay: 0.6 },
-  { id: 'mk-3', kind: 'coins', leftPercent: 48, topPercent: 72, sizePx: 16, duration: 2.7, delay: 1.2 },
-  { id: 'mk-4', kind: 'bar-chart', leftPercent: 64, topPercent: 68, sizePx: 17, duration: 3.1, delay: 0.4 },
-  { id: 'mk-5', kind: 'dollar', leftPercent: 71, topPercent: 18, sizePx: 16, duration: 2.6, delay: 1.5 },
-  { id: 'mk-6', kind: 'pie-chart', leftPercent: 34, topPercent: 76, sizePx: 15, duration: 3.3, delay: 0.9 },
-  { id: 'mk-7', kind: 'line-chart', leftPercent: 88, topPercent: 18, sizePx: 17, duration: 2.8, delay: 0.3 },
-  { id: 'mk-8', kind: 'activity', leftPercent: 61, topPercent: 46, sizePx: 16, duration: 3.0, delay: 1.7 },
-  { id: 'mk-9', kind: 'candlestick', leftPercent: 76, topPercent: 76, sizePx: 17, duration: 2.7, delay: 1.0 },
-  { id: 'mk-10', kind: 'swap', leftPercent: 26, topPercent: 16, sizePx: 15, duration: 3.4, delay: 1.3 },
-];
-
-function renderMarketFloatingGlyph(kind: MarketFloatingIconKind, sizePx: number) {
-  switch (kind) {
-    case 'candlestick':
-      return (
-        <svg
-          width={sizePx}
-          height={sizePx}
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.1"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <line x1="7" y1="3" x2="7" y2="21" />
-          <rect x="4.5" y="7" width="5" height="9" rx="1" fill="currentColor" />
-          <line x1="17" y1="4" x2="17" y2="20" />
-          <rect x="14.5" y="9" width="5" height="7" rx="1" fill="currentColor" />
-        </svg>
-      );
-    case 'trending-up':
-      return <TrendingUp style={{ width: sizePx, height: sizePx }} strokeWidth={2.3} />;
-    case 'bar-chart':
-      return <BarChart3 style={{ width: sizePx, height: sizePx }} strokeWidth={2.2} />;
-    case 'coins':
-      return <Coins style={{ width: sizePx, height: sizePx }} strokeWidth={2.2} />;
-    case 'dollar':
-      return <DollarSign style={{ width: sizePx, height: sizePx }} strokeWidth={2.4} />;
-    case 'pie-chart':
-      return <PieChart style={{ width: sizePx, height: sizePx }} strokeWidth={2.2} />;
-    case 'line-chart':
-      return <LineChart style={{ width: sizePx, height: sizePx }} strokeWidth={2.2} />;
-    case 'activity':
-      return <Activity style={{ width: sizePx, height: sizePx }} strokeWidth={2.2} />;
-    case 'swap':
-      return <ArrowLeftRight style={{ width: sizePx, height: sizePx }} strokeWidth={2.2} />;
-  }
-}
 
 interface MarketViewProps {
   tokens: LiveTokenMarketData[];
@@ -276,54 +197,17 @@ export const MarketView: React.FC<MarketViewProps> = ({
 
   return (
     <section aria-label="Cryptocurrency Market" className="space-y-4">
-      {/* Header Banner: Telegram-Blue Frame with Side Transparent Illustration */}
-      <div className="pt-4">
-        <div className="relative rounded-3xl p-5 pr-32 sm:pr-40 min-h-[112px] sm:min-h-[124px] flex flex-col justify-center overflow-visible">
-          {/* Clipped Telegram-Blue Background Layer */}
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 z-0 rounded-3xl overflow-hidden bg-gradient-to-r from-[#2AABEE] via-[#1C96D9] to-[#007AB8] border border-white/20 shadow-[0_12px_30px_rgba(42,171,238,0.28)]"
-          >
-            <div className="absolute inset-0 bg-[radial-gradient(circle_at_85%_50%,rgba(255,255,255,0.24),transparent_55%)]" />
-
-            {/* White Market-Related Icons Appearing & Disappearing Layer */}
-            <div className="pointer-events-none absolute inset-0 overflow-hidden">
-              {MARKET_FLOATING_ICONS.map((icon) => (
-                <motion.div
-                  key={icon.id}
-                  style={{
-                    left: `${icon.leftPercent}%`,
-                    top: `${icon.topPercent}%`,
-                  }}
-                  initial={{ opacity: 0, scale: 0.4, y: 4 }}
-                  animate={{
-                    opacity: [0, 0.88, 0.35, 0.92, 0],
-                    scale: [0.4, 1.08, 0.86, 1.04, 0.4],
-                    y: [4, -2, 1, -3, 4],
-                  }}
-                  transition={{
-                    duration: icon.duration,
-                    delay: icon.delay,
-                    repeat: Infinity,
-                    ease: 'easeInOut',
-                  }}
-                  className="absolute -translate-x-1/2 -translate-y-1/2 text-white drop-shadow-[0_0_8px_rgba(255,255,255,0.75)]"
-                >
-                  {renderMarketFloatingGlyph(icon.kind, icon.sizePx)}
-                </motion.div>
-              ))}
-            </div>
-          </div>
-
-          {/* Left Content: Page Title "Market" + Live Status + Subtitle */}
-          <div className="relative z-10 space-y-2">
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.2)]">
+      {/* Header Banner: Page title "Market" + Live Market Status */}
+      <div className="rounded-3xl bg-gradient-to-b from-[#0E1522] to-[#090D14] border border-white/[0.08] p-4 sm:p-5 space-y-3 shadow-[0_14px_34px_rgba(0,0,0,0.45)]">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2.5">
+              <h1 className="text-xl font-bold tracking-tight text-white">
                 Market
               </h1>
               {/* LIVE Connection Indicator */}
               {status === 'live' && (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-black/25 backdrop-blur-md border border-white/25 text-[11px] font-semibold text-emerald-300">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-emerald-500/12 border border-emerald-500/30 text-[11px] font-semibold text-emerald-400">
                   <span className="relative flex h-2 w-2">
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
                     <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400" />
@@ -332,52 +216,42 @@ export const MarketView: React.FC<MarketViewProps> = ({
                 </span>
               )}
               {status === 'connecting' && (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-black/25 backdrop-blur-md border border-white/25 text-[11px] font-semibold text-white">
-                  <span className="h-2 w-2 rounded-full bg-white animate-pulse" />
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-[#0EA5E9]/15 border border-[#0EA5E9]/30 text-[11px] font-semibold text-[#38BDF8]">
+                  <span className="h-2 w-2 rounded-full bg-[#38BDF8] animate-pulse" />
                   SYNCING
                 </span>
               )}
               {status === 'reconnecting' && (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-black/25 backdrop-blur-md border border-amber-300/40 text-[11px] font-semibold text-amber-200">
-                  <span className="h-2 w-2 rounded-full bg-amber-300 animate-pulse" />
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-amber-500/15 border border-amber-500/30 text-[11px] font-semibold text-amber-300">
+                  <span className="h-2 w-2 rounded-full bg-amber-400 animate-pulse" />
                   RECONNECTING
                 </span>
               )}
               {status === 'error' && (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-black/30 backdrop-blur-md border border-rose-300/40 text-[11px] font-semibold text-rose-200">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-rose-500/15 border border-rose-500/30 text-[11px] font-semibold text-rose-400">
                   <WifiOff className="w-3 h-3" />
                   OFFLINE
                 </span>
               )}
             </div>
-            <p className="text-xs sm:text-sm font-medium text-white/90">
+            <p className="text-xs text-slate-400 mt-1">
               Verified TON Blockchain Assets
             </p>
-
-            {errorMessage && (
-              <div className="rounded-xl bg-black/25 backdrop-blur-md border border-white/20 px-3 py-1.5 text-xs text-white flex items-center justify-between gap-2">
-                <span>{errorMessage}</span>
-                <button
-                  type="button"
-                  onClick={onRefresh}
-                  className="underline font-semibold shrink-0"
-                >
-                  Retry
-                </button>
-              </div>
-            )}
-          </div>
-
-          {/* Right Side Transparent Image */}
-          <div className="absolute right-2.5 sm:right-5 bottom-0 z-20 pointer-events-none flex items-end justify-end">
-            <img
-              src="https://i.ibb.co/XxqV2V7V/file-000000008e8481f4aed6321fdc63eb95.png"
-              alt="Market"
-              referrerPolicy="no-referrer"
-              className="h-[126px] sm:h-[144px] w-auto max-w-[140px] sm:max-w-[165px] object-contain object-bottom select-none drop-shadow-[0_12px_20px_rgba(0,0,0,0.38)]"
-            />
           </div>
         </div>
+
+        {errorMessage && (
+          <div className="rounded-xl bg-amber-500/10 border border-amber-500/25 px-3 py-2 text-xs text-amber-300 flex items-center justify-between gap-2">
+            <span>{errorMessage}</span>
+            <button
+              type="button"
+              onClick={onRefresh}
+              className="underline font-medium shrink-0"
+            >
+              Retry
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Search bar for the 5 supported tokens */}

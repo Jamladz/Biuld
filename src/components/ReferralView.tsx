@@ -169,6 +169,7 @@ export const ReferralView: React.FC<ReferralViewProps> = ({
               type="button"
               onClick={handleCopyReferralLink}
               aria-label="Copy Referral Link"
+              title={referralLink}
               className={`w-12 h-12 rounded-2xl border flex items-center justify-center shrink-0 transition-all active:scale-95 ${
                 copied
                   ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-300'
@@ -181,6 +182,13 @@ export const ReferralView: React.FC<ReferralViewProps> = ({
                 <Copy className="w-5 h-5" />
               )}
             </button>
+          </div>
+
+          {/* Unique Referral Link Preview Pill */}
+          <div className="mt-2.5 px-3 py-1.5 rounded-xl bg-black/25 border border-white/10 max-w-full">
+            <p className="font-mono-num text-[11px] text-sky-200/85 truncate">
+              {copied ? 'Referral link copied to clipboard!' : referralLink}
+            </p>
           </div>
         </div>
       </div>
