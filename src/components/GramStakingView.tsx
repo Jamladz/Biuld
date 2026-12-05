@@ -45,25 +45,25 @@ const GRAM_STAKING_BENEFITS = [
     id: 'gram-apy',
     title: '5.20% Steady APY on GRAM',
     iconUrl:
-      'https://i.ibb.co/zh4ZnkC2/file-000000005dfc81f48d9a41f517c093d8.png',
+      'https://i.ibb.co/Xf7Wq74m/file-000000005dfc81f48d9a41f517c093d8.webp',
   },
   {
     id: 'daily-payout',
     title: 'Credited to Your Account Daily',
     iconUrl:
-      'https://i.ibb.co/Pvs2nC5y/file-00000000740081f4951729441e57bf4a.png',
+      'https://i.ibb.co/bMNGHwSg/file-00000000740081f4951729441e57bf4a.webp',
   },
   {
     id: 'zero-fees',
     title: 'Zero Staking or Unstaking Fees',
     iconUrl:
-      'https://i.ibb.co/xrCThYP/file-000000004d9481f4bb912c8a7e76cb17.png',
+      'https://i.ibb.co/svj1zmtg/file-000000004d9481f4bb912c8a7e76cb17.webp',
   },
   {
     id: 'airdrop-unlock',
     title: 'Unlocked at the End of the Airdrop',
     iconUrl:
-      'https://i.ibb.co/v6zCqXYx/file-00000000eacc81f4a88cf88ed731a008.png',
+      'https://i.ibb.co/HfP4KKBL/file-00000000eacc81f4a88cf88ed731a008.webp',
   },
 ] as const;
 
@@ -167,6 +167,8 @@ export const GramStakingView: React.FC<GramStakingViewProps> = ({
             <img
               src={GRAM_STAKING_HERO_LOGO_URL}
               alt="Earn Up to 5.20% APY on GRAM"
+              loading="eager"
+              decoding="async"
               referrerPolicy="no-referrer"
               className="relative w-32 h-32 sm:w-36 sm:h-36 object-contain select-none drop-shadow-[0_14px_28px_rgba(0,0,0,0.4)]"
             />

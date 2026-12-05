@@ -45,25 +45,25 @@ const APY_BENEFITS = [
     id: 'build-apy',
     title: '9% APY in BUILD Token',
     iconUrl:
-      'https://i.ibb.co/zh4ZnkC2/file-000000005dfc81f48d9a41f517c093d8.png',
+      'https://i.ibb.co/Xf7Wq74m/file-000000005dfc81f48d9a41f517c093d8.webp',
   },
   {
     id: 'daily-payout',
     title: 'Credited to Your Account Daily',
     iconUrl:
-      'https://i.ibb.co/Pvs2nC5y/file-00000000740081f4951729441e57bf4a.png',
+      'https://i.ibb.co/bMNGHwSg/file-00000000740081f4951729441e57bf4a.webp',
   },
   {
     id: 'zero-fees',
     title: 'Zero Fees',
     iconUrl:
-      'https://i.ibb.co/xrCThYP/file-000000004d9481f4bb912c8a7e76cb17.png',
+      'https://i.ibb.co/svj1zmtg/file-000000004d9481f4bb912c8a7e76cb17.webp',
   },
   {
     id: 'airdrop-unlock',
     title: 'Unlocked at the End of the Airdrop',
     iconUrl:
-      'https://i.ibb.co/v6zCqXYx/file-00000000eacc81f4a88cf88ed731a008.png',
+      'https://i.ibb.co/HfP4KKBL/file-00000000eacc81f4a88cf88ed731a008.webp',
   },
 ] as const;
 
@@ -167,6 +167,9 @@ export const UsdApyView: React.FC<UsdApyViewProps> = ({
             <img
               src={APY_HERO_LOGO_URL}
               alt="Earn Up to 9% APY on USD"
+              loading="eager"
+              decoding="async"
+              referrerPolicy="no-referrer"
               className="relative w-32 h-32 sm:w-36 sm:h-36 object-contain select-none drop-shadow-[0_14px_28px_rgba(0,0,0,0.4)]"
             />
           </div>
@@ -188,6 +191,7 @@ export const UsdApyView: React.FC<UsdApyViewProps> = ({
               <img
                 src={item.iconUrl}
                 alt={item.title}
+                referrerPolicy="no-referrer"
                 className="w-10 h-10 sm:w-11 sm:h-11 object-contain shrink-0 select-none"
               />
 
