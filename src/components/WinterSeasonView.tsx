@@ -9,7 +9,7 @@ import {
 import { motion } from 'motion/react';
 
 const WINTER_SEASON_LOGO_URL =
-  'https://i.ibb.co/nHH1w24/file-000000008990821098b47b983ca8050c.png';
+  'https://i.ibb.co/zWPC2LVb/file-000000008990821098b47b983ca8050c.webp';
 
 interface WinterSeasonViewProps {
   onBack: () => void;

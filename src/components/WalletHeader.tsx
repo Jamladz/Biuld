@@ -5,8 +5,10 @@ import { TelegramUserAvatar } from './TelegramUserAvatar';
 
 const APP_LOGO_URL =
   'https://i.ibb.co/hJcmb7Z3/file-000000006a7c82109fc8a6bc177c988d.webp';
-const SLOT_ONE_ICON_URL = 'https://i.ibb.co/m5SBqKTy/file-00000000e1908210b3c32f17f41ce58a.png';
-const ANALYTICS_ICON_URL = 'https://i.ibb.co/MzZhH6F/file-00000000b5e08210a16152eaa5f0255b.png';
+const SLOT_ONE_ICON_URL =
+  'https://i.ibb.co/fVZ5s7YP/file-00000000e1908210b3c32f17f41ce58a.webp';
+const ANALYTICS_ICON_URL =
+  'https://i.ibb.co/1tLPBw01/file-00000000b5e08210a16152eaa5f0255b.webp';
 
 interface WalletHeaderProps {
   user: TelegramUserInfo;
