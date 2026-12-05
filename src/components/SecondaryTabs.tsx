@@ -714,68 +714,45 @@ export const RewardsView: React.FC<RewardsViewProps> = ({
       className="min-h-screen w-full flex flex-col bg-gradient-to-b from-[#2AABEE] via-[#0284C7] to-[#131722]"
     >
       {/* Compact Top Telegram-Blue Section with Airdrop Logo, Title & 20M BUILD Subtitle */}
-      <div className="relative pt-7 pb-16 px-5 flex flex-col items-center justify-center overflow-hidden">
+      <div className="relative pt-7 pb-16 px-5 flex flex-col items-center justify-center overflow-hidden [contain:layout_paint]">
         {/* Soft radial highlight */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(255,255,255,0.22),transparent_68%)]"
         />
 
-        {/* Dense Smooth Falling Coin Shower + Multi-Layered Coin Pile at Bottom of Blue Section */}
+        {/* Dense Smooth Falling Coin Shower + Multi-Layered Coin Pile at Bottom of Blue Section (GPU Composited) */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 overflow-hidden z-10"
         >
           {/* Continuous Falling Coins that land onto the bottom pile */}
           {AIRDROP_RAIN_ITEMS.map((drop) => (
-            <motion.img
+            <img
               key={drop.id}
               src={drop.iconUrl}
               alt=""
+              decoding="async"
               referrerPolicy="no-referrer"
               style={{
                 left: `${drop.leftPercent}%`,
                 top: '-34px',
                 width: `${drop.sizePx}px`,
                 height: `${drop.sizePx}px`,
+                animationDuration: `${drop.duration}s`,
+                animationDelay: `${drop.delay}s`,
               }}
-              initial={{
-                y: 0,
-                x: 0,
-                opacity: 0,
-                scale: 0.85,
-                rotate: drop.rotateStart,
-              }}
-              animate={{
-                y: [0, drop.landY, drop.landY - 7, drop.landY, drop.landY + 2],
-                x: [0, drop.driftX, drop.driftX * 0.8, drop.driftX, drop.driftX],
-                opacity: [0, 0.96, 1, 0.98, 0],
-                scale: [0.85, 1, 1.04, 1, 0.92],
-                rotate: [
-                  drop.rotateStart,
-                  drop.rotateLand,
-                  drop.rotateLand * 0.7,
-                  drop.rotateLand,
-                  drop.rotateLand,
-                ],
-              }}
-              transition={{
-                duration: drop.duration,
-                delay: drop.delay,
-                times: [0, 0.72, 0.79, 0.9, 1],
-                repeat: Infinity,
-                ease: ['easeIn', 'easeOut', 'easeInOut', 'easeOut'],
-              }}
-              className="absolute -translate-x-1/2 object-contain select-none drop-shadow-[0_6px_12px_rgba(0,0,0,0.28)]"
+              className="airdrop-coin-fall absolute object-contain select-none"
             />
           ))}
 
           {/* Accumulated Coin Stack at the bottom edge of the blue section */}
           {AIRDROP_STACKED_COINS_PILE.map((coin) => (
-            <motion.img
+            <img
               key={coin.id}
               src={coin.iconUrl}
               alt=""
+              decoding="async"
               referrerPolicy="no-referrer"
               style={{
                 left: `${coin.leftPercent}%`,
@@ -783,47 +760,22 @@ export const RewardsView: React.FC<RewardsViewProps> = ({
                 width: `${coin.sizePx}px`,
                 height: `${coin.sizePx}px`,
                 zIndex: coin.layer,
+                transform: `translate3d(-50%, 0, 0) rotate(${coin.rotateDeg}deg)`,
               }}
-              initial={{
-                y: 0,
-                scale: 1,
-                rotate: coin.rotateDeg,
-              }}
-              animate={{
-                y: [0, -2.5, 0],
-                scale: [1, 1.05, 1],
-                rotate: [coin.rotateDeg, coin.rotateDeg + 2.5, coin.rotateDeg],
-              }}
-              transition={{
-                duration: 2.2,
-                delay: coin.pulseDelay,
-                repeat: Infinity,
-                ease: 'easeInOut',
-              }}
-              className="absolute -translate-x-1/2 object-contain select-none drop-shadow-[0_4px_10px_rgba(0,0,0,0.42)]"
+              className="absolute object-contain select-none"
             />
           ))}
 
           {AIRDROP_STARS.map((star) => (
-            <motion.div
+            <div
               key={star.id}
               style={{
                 left: `${star.leftPercent}%`,
                 top: `${star.topPercent}%`,
+                animationDuration: `${star.duration}s`,
+                animationDelay: `${star.delay}s`,
               }}
-              initial={{ opacity: 0, scale: 0.35, rotate: -15 }}
-              animate={{
-                opacity: [0, 0.9, 0.38, 0.95, 0],
-                scale: [0.35, 1.1, 0.85, 1.05, 0.35],
-                rotate: [-15, 0, 12, 0, -15],
-              }}
-              transition={{
-                duration: star.duration,
-                delay: star.delay,
-                repeat: Infinity,
-                ease: 'easeInOut',
-              }}
-              className="absolute -translate-x-1/2 -translate-y-1/2 text-white drop-shadow-[0_0_9px_rgba(255,255,255,0.85)]"
+              className="airdrop-star-twinkle absolute text-white"
             >
               <svg
                 width={star.sizePx}
@@ -833,27 +785,28 @@ export const RewardsView: React.FC<RewardsViewProps> = ({
               >
                 <path d="M12 1.5L14.6 9.4L22.5 12L14.6 14.6L12 22.5L9.4 14.6L1.5 12L9.4 9.4L12 1.5Z" />
               </svg>
-            </motion.div>
+            </div>
           ))}
         </div>
 
         {/* Centered Airdrop Logo, Title & 20M BUILD Distribution Text */}
         <div className="relative z-20 flex flex-col items-center justify-center text-center max-w-md mx-auto">
           <div className="relative flex items-center justify-center mb-3.5">
-            <div className="absolute w-44 h-44 rounded-full bg-white/25 blur-2xl pointer-events-none" />
+            <div className="absolute w-48 h-48 rounded-full bg-[radial-gradient(circle,rgba(255,255,255,0.34)_0%,transparent_70%)] pointer-events-none" />
             <img
               src={AIRDROP_LOGO_URL}
               alt="Airdrop"
+              decoding="async"
               referrerPolicy="no-referrer"
-              className="relative w-36 h-36 sm:w-44 sm:h-44 object-contain select-none drop-shadow-[0_16px_32px_rgba(0,0,0,0.42)]"
+              className="relative w-36 h-36 sm:w-44 sm:h-44 object-contain select-none"
             />
           </div>
 
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.3)] leading-snug">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white leading-snug">
             Airdrop
           </h1>
 
-          <p className="mt-1.5 text-xs sm:text-sm font-medium text-sky-50/95 max-w-xs sm:max-w-sm leading-relaxed drop-shadow-[0_1px_3px_rgba(0,0,0,0.22)]">
+          <p className="mt-1.5 text-xs sm:text-sm font-medium text-sky-50/95 max-w-xs sm:max-w-sm leading-relaxed">
             20,000,000 BUILD tokens will be distributed
           </p>
         </div>

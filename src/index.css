@@ -40,3 +40,58 @@
 .pb-safe {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
+
+@keyframes airdropCoinFall {
+  0% {
+    transform: translate3d(-50%, 0px, 0) scale(0.86) rotate(-14deg);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.96;
+  }
+  74% {
+    transform: translate3d(-50%, 286px, 0) scale(1) rotate(16deg);
+    opacity: 1;
+  }
+  82% {
+    transform: translate3d(-50%, 279px, 0) scale(1.03) rotate(11deg);
+    opacity: 1;
+  }
+  92% {
+    transform: translate3d(-50%, 286px, 0) scale(1) rotate(16deg);
+    opacity: 0.95;
+  }
+  100% {
+    transform: translate3d(-50%, 288px, 0) scale(0.92) rotate(16deg);
+    opacity: 0;
+  }
+}
+
+@keyframes airdropStarTwinkle {
+  0%,
+  100% {
+    transform: translate3d(-50%, -50%, 0) scale(0.45);
+    opacity: 0.15;
+  }
+  50% {
+    transform: translate3d(-50%, -50%, 0) scale(1.05);
+    opacity: 0.92;
+  }
+}
+
+.airdrop-coin-fall {
+  will-change: transform, opacity;
+  animation-name: airdropCoinFall;
+  animation-timing-function: cubic-bezier(0.32, 0, 0.58, 1);
+  animation-iteration-count: infinite;
+  backface-visibility: hidden;
+}
+
+.airdrop-star-twinkle {
+  will-change: transform, opacity;
+  animation-name: airdropStarTwinkle;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  backface-visibility: hidden;
+}
+
