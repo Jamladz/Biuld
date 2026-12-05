@@ -61,7 +61,7 @@ const INITIAL_ASSETS: CryptoAsset[] = [
     network: 'TON',
     address: 'EQCxE6mUtQJKFnGfaROTKOt1lZbDiiX1kCixRv7Nw2Id_sDs',
     contractAddress: 'EQCxE6mUtQJKFnGfaROTKOt1lZbDiiX1kCixRv7Nw2Id_sDs',
-    iconUrl: 'https://i.ibb.co/WWNT2PZt/file-00000000104c81f49d16e88dea54836c.png',
+    iconUrl: 'https://i.ibb.co/m5yDJYKh/Screenshot-20261204-225956.webp',
   },
   {
     id: 'build',
@@ -130,7 +130,7 @@ const INITIAL_SLIDER_FRAMES: SliderFrame[] = [
     accentHue: 'azure',
     variant: 'telegram-blue',
     hasStars: true,
-    imageUrl: 'https://i.ibb.co/QjPfZMxb/file-00000000774c820a985aabe5bcab5281.png',
+    imageUrl: 'https://i.ibb.co/WvMW4q72/file-00000000774c820a985aabe5bcab5281.webp',
   },
   {
     id: 'slide-2',
@@ -140,7 +140,7 @@ const INITIAL_SLIDER_FRAMES: SliderFrame[] = [
     accentHue: 'steel',
     variant: 'grass-green',
     hasStars: true,
-    imageUrl: 'https://i.ibb.co/mC5fb3mp/file-000000001ee081f49c731a6090727940.png',
+    imageUrl: 'https://i.ibb.co/9HQmFnqY/file-000000001ee081f49c731a6090727940.webp',
   },
   {
     id: 'slide-3',
@@ -150,7 +150,7 @@ const INITIAL_SLIDER_FRAMES: SliderFrame[] = [
     accentHue: 'midnight',
     variant: 'light-blue',
     hasStars: true,
-    imageUrl: 'https://i.ibb.co/bgQ7wGDB/file-00000000c5c882108522c9b1fb1b79fd.png',
+    imageUrl: 'https://i.ibb.co/MywYmLnW/file-00000000c5c882108522c9b1fb1b79fd.webp',
   },
   {
     id: 'slide-4',
@@ -160,7 +160,7 @@ const INITIAL_SLIDER_FRAMES: SliderFrame[] = [
     accentHue: 'azure',
     variant: 'green-blue-blend',
     hasStars: true,
-    imageUrl: 'https://i.ibb.co/RkDrvWVh/file-000000006c6082439067489ee6980e71.png',
+    imageUrl: 'https://i.ibb.co/NdMb7Bgy/file-000000006c6082439067489ee6980e71.webp',
   },
   {
     id: 'slide-5',
@@ -170,7 +170,7 @@ const INITIAL_SLIDER_FRAMES: SliderFrame[] = [
     accentHue: 'steel',
     variant: 'light-purple',
     hasStars: true,
-    imageUrl: 'https://i.ibb.co/LX3bB3yF/file-00000000449c81f48a1090fb312a97d1.png',
+    imageUrl: 'https://i.ibb.co/JRYL1fqX/file-00000000449c81f48a1090fb312a97d1.webp',
     href: 'https://t.me/builders',
   },
 ];

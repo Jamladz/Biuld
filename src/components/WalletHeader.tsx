@@ -3,7 +3,8 @@ import { BarChart3, LogOut, ScanLine, Wallet } from 'lucide-react';
 import { TelegramUserInfo } from '../types/wallet';
 import { TelegramUserAvatar } from './TelegramUserAvatar';
 
-const APP_LOGO_URL = 'https://i.ibb.co/sJcj1cHH/IMG-20261201-215544-224.jpg';
+const APP_LOGO_URL =
+  'https://i.ibb.co/hJcmb7Z3/file-000000006a7c82109fc8a6bc177c988d.webp';
 const SLOT_ONE_ICON_URL = 'https://i.ibb.co/m5SBqKTy/file-00000000e1908210b3c32f17f41ce58a.png';
 const ANALYTICS_ICON_URL = 'https://i.ibb.co/MzZhH6F/file-00000000b5e08210a16152eaa5f0255b.png';
 
@@ -39,23 +40,19 @@ export const WalletHeader: React.FC<WalletHeaderProps> = ({
       {/* Top Telegram Mini App Bar */}
       <header className="sticky top-0 z-40 h-12 bg-[#131722]/95 backdrop-blur-xl">
         <div className="max-w-5xl mx-auto h-full px-4 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-7 h-7 rounded-lg overflow-hidden bg-gradient-to-br from-[#2AABEE] to-[#0284C7] border border-white/10 flex items-center justify-center shrink-0">
-              {!logoError ? (
-                <img
-                  src={APP_LOGO_URL}
-                  alt="Build Logo"
-                  referrerPolicy="no-referrer"
-                  onError={() => setLogoError(true)}
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <span className="font-display text-xs font-bold text-white leading-none">B</span>
-              )}
-            </div>
+          <div className="flex items-center gap-2 min-w-0">
             <span className="font-display text-base font-bold tracking-tight text-white whitespace-nowrap">
               Build
             </span>
+            {!logoError && (
+              <img
+                src={APP_LOGO_URL}
+                alt="Build Logo"
+                referrerPolicy="no-referrer"
+                onError={() => setLogoError(true)}
+                className="w-7 h-7 object-contain shrink-0 select-none"
+              />
+            )}
           </div>
 
           {isTonWalletConnected ? (

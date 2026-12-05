@@ -10,7 +10,7 @@ import {
 import { TelegramUserAvatar } from './TelegramUserAvatar';
 
 const REFERRAL_HERO_LOGO_URL =
-  'https://i.ibb.co/xRXjzqZ/file-000000009ae481f4b609dd33710404d8.png';
+  'https://i.ibb.co/bR72zbp0/file-000000009ae481f4b609dd33710404d8.webp';
 const BUILD_TOKEN_ICON_URL = 'https://i.ibb.co/TD22kfBv/image.png';
 
 interface ReferralViewProps {

@@ -4,7 +4,7 @@ import { motion } from 'motion/react';
 import { StakingPoolPage } from './StakingPoolPage';
 
 const BUILD_POOL_HERO_LOGO_URL =
-  'https://i.ibb.co/vvC8Hjbj/file-0000000004d081f48e309ea693b4d671.png';
+  'https://i.ibb.co/fYtG8L2j/file-0000000004d081f48e309ea693b4d671.webp';
 const BUILD_TOKEN_ICON_URL = 'https://i.ibb.co/TD22kfBv/image.png';
 
 interface BuildPoolViewProps {

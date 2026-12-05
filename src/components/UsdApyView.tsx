@@ -4,9 +4,9 @@ import { motion } from 'motion/react';
 import { StakingPoolPage } from './StakingPoolPage';
 
 const APY_HERO_LOGO_URL =
-  'https://i.ibb.co/jPSmHfpd/file-00000000a9dc81f4baf314176d8bbc99.png';
+  'https://i.ibb.co/0ycPd6JD/file-00000000a9dc81f4baf314176d8bbc99.webp';
 const USDT_TOKEN_ICON_URL =
-  'https://i.ibb.co/WWNT2PZt/file-00000000104c81f49d16e88dea54836c.png';
+  'https://i.ibb.co/m5yDJYKh/Screenshot-20261204-225956.webp';
 
 interface UsdApyViewProps {
   availableBalance: number;

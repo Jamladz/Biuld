@@ -89,7 +89,7 @@ export const SUPPORTED_MARKET_TOKENS: readonly SupportedMarketToken[] = [
     defaultPoolAddress: 'EQCGScrZe1xbyWqWDvdI6mzP-GAcAWFv6ZXuaJOuSqemxku4',
     ohlcvTokenRole: 'base',
     decimals: 6,
-    iconUrl: 'https://i.ibb.co/WWNT2PZt/file-00000000104c81f49d16e88dea54836c.png',
+    iconUrl: 'https://i.ibb.co/m5yDJYKh/Screenshot-20261204-225956.webp',
     description:
       'Official USD-pegged Tether stablecoin issued natively on the TON blockchain (Jetton Master).',
     explorerUrl:

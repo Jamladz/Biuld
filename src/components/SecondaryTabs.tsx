@@ -106,7 +106,7 @@ export const TradeView: React.FC<SecondaryTabProps> = ({ assets }) => {
           {/* Right Side Large Transparent Illustration Protruding Slightly Above the Top Border */}
           <div className="absolute right-2 sm:right-4 bottom-0 z-20 pointer-events-none flex items-end justify-end">
             <img
-              src="https://i.ibb.co/zWx7zGbZ/file-0000000037488210a9918c703f5595b3.png"
+              src="https://i.ibb.co/1Jr0Cknf/file-0000000037488210a9918c703f5595b3.webp"
               alt="Spot Markets"
               referrerPolicy="no-referrer"
               className="h-[138px] sm:h-[158px] w-auto max-w-[156px] sm:max-w-[182px] object-contain object-bottom select-none drop-shadow-[0_12px_20px_rgba(0,0,0,0.42)]"
@@ -224,7 +224,7 @@ export const EarnView: React.FC<{
       name: 'Flexible USDT',
       apy: '9.00%',
       term: 'Unlocks at Airdrop end',
-      iconUrl: 'https://i.ibb.co/WWNT2PZt/file-00000000104c81f49d16e88dea54836c.png',
+      iconUrl: 'https://i.ibb.co/m5yDJYKh/Screenshot-20261204-225956.webp',
     },
     {
       id: 'build-pool',
@@ -292,7 +292,7 @@ export const EarnView: React.FC<{
           {/* Right Side 9% APY Card Transparent Illustration */}
           <div className="absolute right-2.5 sm:right-5 bottom-0 z-20 pointer-events-none flex items-end justify-end">
             <img
-              src="https://i.ibb.co/RkDrvWVh/file-000000006c6082439067489ee6980e71.png"
+              src="https://i.ibb.co/NdMb7Bgy/file-000000006c6082439067489ee6980e71.webp"
               alt="Earn & Yield"
               referrerPolicy="no-referrer"
               className="h-[130px] sm:h-[148px] w-auto max-w-[148px] sm:max-w-[172px] object-contain object-bottom select-none drop-shadow-[0_12px_20px_rgba(0,0,0,0.4)]"
@@ -353,15 +353,15 @@ export const EarnView: React.FC<{
 };
 
 const AIRDROP_LOGO_URL =
-  'https://i.ibb.co/zhhjf7Th/file-00000000ab9482108e6bbf1afa322d9d.png';
+  'https://i.ibb.co/DHxjyF3n/file-00000000ab9482108e6bbf1afa322d9d.webp';
 const AIRDROP_DAILY_CHECKIN_ICON_URL =
-  'https://i.ibb.co/Pvs2nC5y/file-00000000740081f4951729441e57bf4a.png';
+  'https://i.ibb.co/bMNGHwSg/file-00000000740081f4951729441e57bf4a.webp';
 const AIRDROP_REFERRAL_TASK_ICON_URL =
-  'https://i.ibb.co/nMf62Ldv/file-00000000f0f881f4b6f39011d92a0ac8.png';
+  'https://i.ibb.co/G3f4ZRR4/file-00000000f0f881f4b6f39011d92a0ac8.webp';
 const AIRDROP_TELEGRAM_TASK_ICON_URL =
-  'https://i.ibb.co/G4Kz7GzN/file-0000000034188210814838e7667a815d.png';
+  'https://i.ibb.co/XkY8d7XX/file-0000000034188210814838e7667a815d.webp';
 const AIRDROP_DEPOSIT_GRAM_ICON_URL =
-  'https://i.ibb.co/spjm2ttM/file-00000000b7c081f4821ef7eaa55ffbeb.png';
+  'https://i.ibb.co/Vp3VCCph/file-00000000b7c081f4821ef7eaa55ffbeb.webp';
 const BUILD_TOKEN_LOGO_URL = 'https://i.ibb.co/TD22kfBv/image.png';
 
 export interface DailyCheckinSlot {
@@ -402,6 +402,110 @@ const TELEGRAM_CHANNEL_MISSIONS: readonly TelegramChannelMissionConfig[] = [
     channelUsername: '@BuildAirdropnews',
     rewardBuild: 20,
   },
+];
+
+const AIRDROP_RAIN_ICON_ONE_URL =
+  'https://i.ibb.co/fYtG8L2j/file-0000000004d081f48e309ea693b4d671.webp';
+const AIRDROP_RAIN_ICON_TWO_URL =
+  'https://i.ibb.co/hJcmb7Z3/file-000000006a7c82109fc8a6bc177c988d.webp';
+
+interface AirdropRainItemConfig {
+  id: string;
+  iconUrl: string;
+  leftPercent: number;
+  sizePx: number;
+  duration: number;
+  delay: number;
+  rotateStart: number;
+  rotateLand: number;
+  driftX: number;
+  landY: number;
+}
+
+const AIRDROP_RAIN_ITEMS: readonly AirdropRainItemConfig[] = [
+  { id: 'rain-1', iconUrl: AIRDROP_RAIN_ICON_ONE_URL, leftPercent: 4, sizePx: 25, duration: 2.7, delay: 0.0, rotateStart: -22, rotateLand: 14, driftX: 5, landY: 286 },
+  { id: 'rain-2', iconUrl: AIRDROP_RAIN_ICON_TWO_URL, leftPercent: 8, sizePx: 22, duration: 2.9, delay: 0.6, rotateStart: 18, rotateLand: -16, driftX: -4, landY: 292 },
+  { id: 'rain-3', iconUrl: AIRDROP_RAIN_ICON_ONE_URL, leftPercent: 12, sizePx: 28, duration: 2.5, delay: 1.3, rotateStart: -14, rotateLand: 22, driftX: 6, landY: 284 },
+  { id: 'rain-4', iconUrl: AIRDROP_RAIN_ICON_TWO_URL, leftPercent: 16, sizePx: 21, duration: 3.1, delay: 0.3, rotateStart: 25, rotateLand: -12, driftX: -5, landY: 290 },
+  { id: 'rain-5', iconUrl: AIRDROP_RAIN_ICON_ONE_URL, leftPercent: 20, sizePx: 26, duration: 2.8, delay: 1.8, rotateStart: -18, rotateLand: 18, driftX: 4, landY: 282 },
+  { id: 'rain-6', iconUrl: AIRDROP_RAIN_ICON_TWO_URL, leftPercent: 24, sizePx: 24, duration: 2.6, delay: 0.9, rotateStart: 12, rotateLand: -20, driftX: -6, landY: 288 },
+  { id: 'rain-7', iconUrl: AIRDROP_RAIN_ICON_ONE_URL, leftPercent: 28, sizePx: 29, duration: 3.0, delay: 2.2, rotateStart: -24, rotateLand: 15, driftX: 5, landY: 285 },
+  { id: 'rain-8', iconUrl: AIRDROP_RAIN_ICON_TWO_URL, leftPercent: 32, sizePx: 22, duration: 2.7, delay: 0.4, rotateStart: 16, rotateLand: -18, driftX: -4, landY: 292 },
+  { id: 'rain-9', iconUrl: AIRDROP_RAIN_ICON_ONE_URL, leftPercent: 36, sizePx: 25, duration: 2.9, delay: 1.5, rotateStart: -15, rotateLand: 20, driftX: 6, landY: 286 },
+  { id: 'rain-10', iconUrl: AIRDROP_RAIN_ICON_TWO_URL, leftPercent: 40, sizePx: 21, duration: 2.6, delay: 2.5, rotateStart: 20, rotateLand: -14, driftX: -5, landY: 291 },
+  { id: 'rain-11', iconUrl: AIRDROP_RAIN_ICON_ONE_URL, leftPercent: 44, sizePx: 27, duration: 2.8, delay: 0.7, rotateStart: -20, rotateLand: 12, driftX: 4, landY: 287 },
+  { id: 'rain-12', iconUrl: AIRDROP_RAIN_ICON_TWO_URL, leftPercent: 48, sizePx: 23, duration: 3.0, delay: 1.9, rotateStart: 14, rotateLand: -22, driftX: -4, landY: 293 },
+  { id: 'rain-13', iconUrl: AIRDROP_RAIN_ICON_ONE_URL, leftPercent: 52, sizePx: 26, duration: 2.7, delay: 1.1, rotateStart: -16, rotateLand: 19, driftX: 5, landY: 289 },
+  { id: 'rain-14', iconUrl: AIRDROP_RAIN_ICON_TWO_URL, leftPercent: 56, sizePx: 22, duration: 2.9, delay: 0.2, rotateStart: 22, rotateLand: -15, driftX: -5, landY: 291 },
+  { id: 'rain-15', iconUrl: AIRDROP_RAIN_ICON_ONE_URL, leftPercent: 60, sizePx: 28, duration: 2.5, delay: 1.6, rotateStart: -12, rotateLand: 24, driftX: 6, landY: 285 },
+  { id: 'rain-16', iconUrl: AIRDROP_RAIN_ICON_TWO_URL, leftPercent: 64, sizePx: 21, duration: 3.1, delay: 2.4, rotateStart: 19, rotateLand: -17, driftX: -4, landY: 290 },
+  { id: 'rain-17', iconUrl: AIRDROP_RAIN_ICON_ONE_URL, leftPercent: 68, sizePx: 25, duration: 2.8, delay: 0.5, rotateStart: -22, rotateLand: 16, driftX: 5, landY: 284 },
+  { id: 'rain-18', iconUrl: AIRDROP_RAIN_ICON_TWO_URL, leftPercent: 72, sizePx: 24, duration: 2.6, delay: 1.4, rotateStart: 15, rotateLand: -21, driftX: -6, landY: 288 },
+  { id: 'rain-19', iconUrl: AIRDROP_RAIN_ICON_ONE_URL, leftPercent: 76, sizePx: 29, duration: 2.9, delay: 2.1, rotateStart: -18, rotateLand: 14, driftX: 4, landY: 283 },
+  { id: 'rain-20', iconUrl: AIRDROP_RAIN_ICON_TWO_URL, leftPercent: 80, sizePx: 22, duration: 2.7, delay: 0.8, rotateStart: 24, rotateLand: -13, driftX: -5, landY: 291 },
+  { id: 'rain-21', iconUrl: AIRDROP_RAIN_ICON_ONE_URL, leftPercent: 84, sizePx: 27, duration: 3.0, delay: 1.7, rotateStart: -14, rotateLand: 21, driftX: 6, landY: 285 },
+  { id: 'rain-22', iconUrl: AIRDROP_RAIN_ICON_TWO_URL, leftPercent: 88, sizePx: 23, duration: 2.6, delay: 0.1, rotateStart: 17, rotateLand: -19, driftX: -4, landY: 289 },
+  { id: 'rain-23', iconUrl: AIRDROP_RAIN_ICON_ONE_URL, leftPercent: 92, sizePx: 26, duration: 2.8, delay: 1.2, rotateStart: -21, rotateLand: 17, driftX: 5, landY: 284 },
+  { id: 'rain-24', iconUrl: AIRDROP_RAIN_ICON_TWO_URL, leftPercent: 96, sizePx: 24, duration: 2.9, delay: 2.0, rotateStart: 13, rotateLand: -15, driftX: -5, landY: 288 },
+];
+
+interface StackedCoinItemConfig {
+  id: string;
+  iconUrl: string;
+  leftPercent: number;
+  bottomPx: number;
+  sizePx: number;
+  rotateDeg: number;
+  pulseDelay: number;
+  layer: 1 | 2 | 3;
+}
+
+// Multi-layered coin pile accumulated along the bottom edge of the blue hero section
+const AIRDROP_STACKED_COINS_PILE: readonly StackedCoinItemConfig[] = [
+  // Layer 1 (Back / Upper stacked coins)
+  { id: 'pile-b1', iconUrl: AIRDROP_RAIN_ICON_ONE_URL, leftPercent: 4, bottomPx: 34, sizePx: 26, rotateDeg: -24, pulseDelay: 0.2, layer: 1 },
+  { id: 'pile-b2', iconUrl: AIRDROP_RAIN_ICON_TWO_URL, leftPercent: 11, bottomPx: 32, sizePx: 25, rotateDeg: 18, pulseDelay: 0.9, layer: 1 },
+  { id: 'pile-b3', iconUrl: AIRDROP_RAIN_ICON_ONE_URL, leftPercent: 19, bottomPx: 35, sizePx: 27, rotateDeg: -15, pulseDelay: 1.4, layer: 1 },
+  { id: 'pile-b4', iconUrl: AIRDROP_RAIN_ICON_TWO_URL, leftPercent: 27, bottomPx: 31, sizePx: 24, rotateDeg: 22, pulseDelay: 0.5, layer: 1 },
+  { id: 'pile-b5', iconUrl: AIRDROP_RAIN_ICON_ONE_URL, leftPercent: 35, bottomPx: 30, sizePx: 25, rotateDeg: -19, pulseDelay: 1.8, layer: 1 },
+  { id: 'pile-b6', iconUrl: AIRDROP_RAIN_ICON_TWO_URL, leftPercent: 43, bottomPx: 29, sizePx: 24, rotateDeg: 14, pulseDelay: 0.7, layer: 1 },
+  { id: 'pile-b7', iconUrl: AIRDROP_RAIN_ICON_ONE_URL, leftPercent: 51, bottomPx: 30, sizePx: 25, rotateDeg: -12, pulseDelay: 1.1, layer: 1 },
+  { id: 'pile-b8', iconUrl: AIRDROP_RAIN_ICON_TWO_URL, leftPercent: 59, bottomPx: 29, sizePx: 24, rotateDeg: 20, pulseDelay: 1.6, layer: 1 },
+  { id: 'pile-b9', iconUrl: AIRDROP_RAIN_ICON_ONE_URL, leftPercent: 67, bottomPx: 31, sizePx: 26, rotateDeg: -22, pulseDelay: 0.3, layer: 1 },
+  { id: 'pile-b10', iconUrl: AIRDROP_RAIN_ICON_TWO_URL, leftPercent: 75, bottomPx: 34, sizePx: 25, rotateDeg: 16, pulseDelay: 1.2, layer: 1 },
+  { id: 'pile-b11', iconUrl: AIRDROP_RAIN_ICON_ONE_URL, leftPercent: 83, bottomPx: 33, sizePx: 27, rotateDeg: -17, pulseDelay: 0.6, layer: 1 },
+  { id: 'pile-b12', iconUrl: AIRDROP_RAIN_ICON_TWO_URL, leftPercent: 91, bottomPx: 35, sizePx: 25, rotateDeg: 25, pulseDelay: 1.5, layer: 1 },
+  { id: 'pile-b13', iconUrl: AIRDROP_RAIN_ICON_ONE_URL, leftPercent: 96, bottomPx: 33, sizePx: 26, rotateDeg: -20, pulseDelay: 0.8, layer: 1 },
+
+  // Layer 2 (Middle overlapping coin stack)
+  { id: 'pile-m1', iconUrl: AIRDROP_RAIN_ICON_TWO_URL, leftPercent: 2, bottomPx: 24, sizePx: 28, rotateDeg: 15, pulseDelay: 0.4, layer: 2 },
+  { id: 'pile-m2', iconUrl: AIRDROP_RAIN_ICON_ONE_URL, leftPercent: 8, bottomPx: 23, sizePx: 29, rotateDeg: -18, pulseDelay: 1.1, layer: 2 },
+  { id: 'pile-m3', iconUrl: AIRDROP_RAIN_ICON_TWO_URL, leftPercent: 15, bottomPx: 25, sizePx: 27, rotateDeg: 24, pulseDelay: 0.1, layer: 2 },
+  { id: 'pile-m4', iconUrl: AIRDROP_RAIN_ICON_ONE_URL, leftPercent: 22, bottomPx: 22, sizePx: 28, rotateDeg: -14, pulseDelay: 1.7, layer: 2 },
+  { id: 'pile-m5', iconUrl: AIRDROP_RAIN_ICON_TWO_URL, leftPercent: 30, bottomPx: 23, sizePx: 26, rotateDeg: 19, pulseDelay: 0.9, layer: 2 },
+  { id: 'pile-m6', iconUrl: AIRDROP_RAIN_ICON_ONE_URL, leftPercent: 38, bottomPx: 21, sizePx: 28, rotateDeg: -21, pulseDelay: 0.3, layer: 2 },
+  { id: 'pile-m7', iconUrl: AIRDROP_RAIN_ICON_TWO_URL, leftPercent: 46, bottomPx: 22, sizePx: 27, rotateDeg: 12, pulseDelay: 1.3, layer: 2 },
+  { id: 'pile-m8', iconUrl: AIRDROP_RAIN_ICON_ONE_URL, leftPercent: 54, bottomPx: 21, sizePx: 28, rotateDeg: -16, pulseDelay: 0.6, layer: 2 },
+  { id: 'pile-m9', iconUrl: AIRDROP_RAIN_ICON_TWO_URL, leftPercent: 62, bottomPx: 23, sizePx: 27, rotateDeg: 23, pulseDelay: 1.9, layer: 2 },
+  { id: 'pile-m10', iconUrl: AIRDROP_RAIN_ICON_ONE_URL, leftPercent: 70, bottomPx: 22, sizePx: 29, rotateDeg: -13, pulseDelay: 0.8, layer: 2 },
+  { id: 'pile-m11', iconUrl: AIRDROP_RAIN_ICON_TWO_URL, leftPercent: 78, bottomPx: 24, sizePx: 27, rotateDeg: 17, pulseDelay: 1.4, layer: 2 },
+  { id: 'pile-m12', iconUrl: AIRDROP_RAIN_ICON_ONE_URL, leftPercent: 86, bottomPx: 23, sizePx: 29, rotateDeg: -25, pulseDelay: 0.2, layer: 2 },
+  { id: 'pile-m13', iconUrl: AIRDROP_RAIN_ICON_TWO_URL, leftPercent: 94, bottomPx: 24, sizePx: 28, rotateDeg: 14, pulseDelay: 1.0, layer: 2 },
+
+  // Layer 3 (Front foreground coins resting directly on the bottom edge of the blue section)
+  { id: 'pile-f1', iconUrl: AIRDROP_RAIN_ICON_ONE_URL, leftPercent: 5, bottomPx: 14, sizePx: 30, rotateDeg: -10, pulseDelay: 0.7, layer: 3 },
+  { id: 'pile-f2', iconUrl: AIRDROP_RAIN_ICON_TWO_URL, leftPercent: 12, bottomPx: 13, sizePx: 29, rotateDeg: 16, pulseDelay: 1.5, layer: 3 },
+  { id: 'pile-f3', iconUrl: AIRDROP_RAIN_ICON_ONE_URL, leftPercent: 19, bottomPx: 15, sizePx: 31, rotateDeg: -22, pulseDelay: 0.3, layer: 3 },
+  { id: 'pile-f4', iconUrl: AIRDROP_RAIN_ICON_TWO_URL, leftPercent: 26, bottomPx: 13, sizePx: 28, rotateDeg: 11, pulseDelay: 1.2, layer: 3 },
+  { id: 'pile-f5', iconUrl: AIRDROP_RAIN_ICON_ONE_URL, leftPercent: 34, bottomPx: 14, sizePx: 30, rotateDeg: -15, pulseDelay: 0.5, layer: 3 },
+  { id: 'pile-f6', iconUrl: AIRDROP_RAIN_ICON_TWO_URL, leftPercent: 42, bottomPx: 12, sizePx: 29, rotateDeg: 19, pulseDelay: 1.8, layer: 3 },
+  { id: 'pile-f7', iconUrl: AIRDROP_RAIN_ICON_ONE_URL, leftPercent: 50, bottomPx: 13, sizePx: 31, rotateDeg: -8, pulseDelay: 0.9, layer: 3 },
+  { id: 'pile-f8', iconUrl: AIRDROP_RAIN_ICON_TWO_URL, leftPercent: 58, bottomPx: 12, sizePx: 29, rotateDeg: 14, pulseDelay: 0.2, layer: 3 },
+  { id: 'pile-f9', iconUrl: AIRDROP_RAIN_ICON_ONE_URL, leftPercent: 66, bottomPx: 14, sizePx: 30, rotateDeg: -19, pulseDelay: 1.6, layer: 3 },
+  { id: 'pile-f10', iconUrl: AIRDROP_RAIN_ICON_TWO_URL, leftPercent: 74, bottomPx: 13, sizePx: 28, rotateDeg: 21, pulseDelay: 0.4, layer: 3 },
+  { id: 'pile-f11', iconUrl: AIRDROP_RAIN_ICON_ONE_URL, leftPercent: 82, bottomPx: 15, sizePx: 31, rotateDeg: -12, pulseDelay: 1.1, layer: 3 },
+  { id: 'pile-f12', iconUrl: AIRDROP_RAIN_ICON_TWO_URL, leftPercent: 89, bottomPx: 13, sizePx: 29, rotateDeg: 17, pulseDelay: 0.6, layer: 3 },
+  { id: 'pile-f13', iconUrl: AIRDROP_RAIN_ICON_ONE_URL, leftPercent: 96, bottomPx: 14, sizePx: 30, rotateDeg: -16, pulseDelay: 1.3, layer: 3 },
 ];
 
 const AIRDROP_STARS: readonly SpotStarConfig[] = [
@@ -610,18 +714,96 @@ export const RewardsView: React.FC<RewardsViewProps> = ({
       className="min-h-screen w-full flex flex-col bg-gradient-to-b from-[#2AABEE] via-[#0284C7] to-[#131722]"
     >
       {/* Compact Top Telegram-Blue Section with Airdrop Logo, Title & 20M BUILD Subtitle */}
-      <div className="relative pt-7 pb-12 px-5 flex flex-col items-center justify-center overflow-hidden">
+      <div className="relative pt-7 pb-16 px-5 flex flex-col items-center justify-center overflow-hidden">
         {/* Soft radial highlight */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(255,255,255,0.22),transparent_68%)]"
         />
 
-        {/* Subtle Twinkling Stars Layer */}
+        {/* Dense Smooth Falling Coin Shower + Multi-Layered Coin Pile at Bottom of Blue Section */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 overflow-hidden z-10"
         >
+          {/* Continuous Falling Coins that land onto the bottom pile */}
+          {AIRDROP_RAIN_ITEMS.map((drop) => (
+            <motion.img
+              key={drop.id}
+              src={drop.iconUrl}
+              alt=""
+              referrerPolicy="no-referrer"
+              style={{
+                left: `${drop.leftPercent}%`,
+                top: '-34px',
+                width: `${drop.sizePx}px`,
+                height: `${drop.sizePx}px`,
+              }}
+              initial={{
+                y: 0,
+                x: 0,
+                opacity: 0,
+                scale: 0.85,
+                rotate: drop.rotateStart,
+              }}
+              animate={{
+                y: [0, drop.landY, drop.landY - 7, drop.landY, drop.landY + 2],
+                x: [0, drop.driftX, drop.driftX * 0.8, drop.driftX, drop.driftX],
+                opacity: [0, 0.96, 1, 0.98, 0],
+                scale: [0.85, 1, 1.04, 1, 0.92],
+                rotate: [
+                  drop.rotateStart,
+                  drop.rotateLand,
+                  drop.rotateLand * 0.7,
+                  drop.rotateLand,
+                  drop.rotateLand,
+                ],
+              }}
+              transition={{
+                duration: drop.duration,
+                delay: drop.delay,
+                times: [0, 0.72, 0.79, 0.9, 1],
+                repeat: Infinity,
+                ease: ['easeIn', 'easeOut', 'easeInOut', 'easeOut'],
+              }}
+              className="absolute -translate-x-1/2 object-contain select-none drop-shadow-[0_6px_12px_rgba(0,0,0,0.28)]"
+            />
+          ))}
+
+          {/* Accumulated Coin Stack at the bottom edge of the blue section */}
+          {AIRDROP_STACKED_COINS_PILE.map((coin) => (
+            <motion.img
+              key={coin.id}
+              src={coin.iconUrl}
+              alt=""
+              referrerPolicy="no-referrer"
+              style={{
+                left: `${coin.leftPercent}%`,
+                bottom: `${coin.bottomPx}px`,
+                width: `${coin.sizePx}px`,
+                height: `${coin.sizePx}px`,
+                zIndex: coin.layer,
+              }}
+              initial={{
+                y: 0,
+                scale: 1,
+                rotate: coin.rotateDeg,
+              }}
+              animate={{
+                y: [0, -2.5, 0],
+                scale: [1, 1.05, 1],
+                rotate: [coin.rotateDeg, coin.rotateDeg + 2.5, coin.rotateDeg],
+              }}
+              transition={{
+                duration: 2.2,
+                delay: coin.pulseDelay,
+                repeat: Infinity,
+                ease: 'easeInOut',
+              }}
+              className="absolute -translate-x-1/2 object-contain select-none drop-shadow-[0_4px_10px_rgba(0,0,0,0.42)]"
+            />
+          ))}
+
           {AIRDROP_STARS.map((star) => (
             <motion.div
               key={star.id}

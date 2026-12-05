@@ -4,7 +4,7 @@ import { motion } from 'motion/react';
 import { StakingPoolPage } from './StakingPoolPage';
 
 const GRAM_STAKING_HERO_LOGO_URL =
-  'https://i.ibb.co/zWx7zGbZ/file-0000000037488210a9918c703f5595b3.png';
+  'https://i.ibb.co/1Jr0Cknf/file-0000000037488210a9918c703f5595b3.webp';
 const GRAM_TOKEN_ICON_URL =
   'https://i.ibb.co/3HX9tHM/IMG-20261203-133230-052.jpg';
 
