@@ -9,7 +9,12 @@ import { PromoSlider } from './components/PromoSlider';
 import { AssetList } from './components/AssetList';
 import { BottomNav } from './components/BottomNav';
 import { ActionSheet, SheetState } from './components/ActionSheet';
-import { TradeView, EarnView, RewardsView } from './components/SecondaryTabs';
+import {
+  DAILY_CHECKIN_SLOTS,
+  TradeView,
+  EarnView,
+  RewardsView,
+} from './components/SecondaryTabs';
 import { PortfolioAnalyticsView } from './components/PortfolioAnalyticsView';
 import { MarketView } from './components/MarketView';
 import { WinterSeasonView } from './components/WinterSeasonView';
@@ -1218,7 +1223,34 @@ export default function App() {
         )}
 
       {activeTab === 'winter_season' ? (
-        <WinterSeasonView onBack={() => setActiveTab('walt')} />
+        <WinterSeasonView
+          telegramId={telegramUser.id}
+          stakedUsdt={stakedBalances.usdt}
+          stakedBuild={stakedBalances.build}
+          stakedGram={stakedBalances.gram}
+          referralsCount={referrals.length}
+          airdropDailyClaimedDaysCount={dailyCheckin.claimedDaysCount}
+          isAirdropDailyClaimedToday={
+            dailyCheckin.lastClaimDate === getTodayDateKey()
+          }
+          onClaimAirdropDaily={() => {
+            if (
+              dailyCheckin.lastClaimDate !== getTodayDateKey() &&
+              dailyCheckin.claimedDaysCount < DAILY_CHECKIN_SLOTS.length
+            ) {
+              const nextSlot =
+                DAILY_CHECKIN_SLOTS[dailyCheckin.claimedDaysCount];
+              if (nextSlot) {
+                handleClaimDailyCheckin(nextSlot.rewardBuild, nextSlot.day);
+              }
+            }
+          }}
+          onOpenUsdStaking={() => setActiveTab('usd_apy')}
+          onOpenBuildStaking={() => setActiveTab('build_pool')}
+          onOpenGramStaking={() => setActiveTab('gram_staking')}
+          onOpenReferrals={() => setActiveTab('referrals')}
+          onBack={() => setActiveTab('walt')}
+        />
       ) : activeTab === 'usd_apy' ? (
         <UsdApyView
           availableBalance={assets.find((a) => a.id === 'usdt')?.balance ?? 0}
