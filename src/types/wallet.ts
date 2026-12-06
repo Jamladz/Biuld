@@ -9,7 +9,8 @@ export type WalletTab =
   | 'usd_apy'
   | 'gram_staking'
   | 'build_pool'
-  | 'referrals';
+  | 'referrals'
+  | 'profile';
 
 export type WalletAction = 'swap' | 'withdraw' | 'deposit' | 'transfer';
 

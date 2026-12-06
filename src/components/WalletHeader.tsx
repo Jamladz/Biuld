@@ -18,6 +18,7 @@ interface WalletHeaderProps {
   tonShortAddress?: string;
   onConnectTonWallet?: () => void;
   onDisconnectTonWallet?: () => void;
+  onOpenProfile?: () => void;
   onOpenSlotOne?: () => void;
   onOpenAnalytics: () => void;
 }
@@ -30,6 +31,7 @@ export const WalletHeader: React.FC<WalletHeaderProps> = ({
   tonShortAddress = '',
   onConnectTonWallet,
   onDisconnectTonWallet,
+  onOpenProfile,
   onOpenSlotOne,
   onOpenAnalytics,
 }) => {
@@ -86,29 +88,34 @@ export const WalletHeader: React.FC<WalletHeaderProps> = ({
       {/* Sub-header Row: Telegram Official Profile Picture Avatar + 2 Action Icons (Walt page only) */}
       {showWalletControls && (
         <div className="max-w-5xl mx-auto px-4 pt-4 pb-2 flex items-center justify-between gap-4">
-        <div className="flex items-center gap-3 min-h-[44px] text-left py-1 pr-2">
-          <TelegramUserAvatar
-            telegramId={user.isTelegramEnv ? user.id : undefined}
-            username={user.username}
-            photoUrl={user.photoUrl}
-            initials={user.initials}
-            gradientClass={user.gradientClass}
-            alt={`${user.firstName}${user.lastName ? ` ${user.lastName}` : ''}`}
-            sizeClassName="w-11 h-11"
-            textClassName="text-sm"
-            ringClassName="ring-2 ring-[#2AABEE]/40 shadow-[0_0_20px_rgba(42,171,238,0.24)]"
-          />
+          <button
+            type="button"
+            onClick={onOpenProfile}
+            aria-label="Open Profile"
+            className="flex items-center gap-3 min-h-[44px] text-left py-1 pr-2 rounded-2xl transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5E9]"
+          >
+            <TelegramUserAvatar
+              telegramId={user.isTelegramEnv ? user.id : undefined}
+              username={user.username}
+              photoUrl={user.photoUrl}
+              initials={user.initials}
+              gradientClass={user.gradientClass}
+              alt={`${user.firstName}${user.lastName ? ` ${user.lastName}` : ''}`}
+              sizeClassName="w-11 h-11"
+              textClassName="text-sm"
+              ringClassName="ring-2 ring-[#2AABEE]/40 shadow-[0_0_20px_rgba(42,171,238,0.24)]"
+            />
 
-          <div className="flex flex-col items-start min-w-0">
-            <span className="text-sm font-semibold text-white truncate max-w-[140px]">
-              {user.firstName}
-              {user.lastName ? ` ${user.lastName}` : ''}
-            </span>
-            <span className="text-xs text-slate-400 font-mono-num truncate max-w-[150px]">
-              @{user.username}
-            </span>
-          </div>
-        </div>
+            <div className="flex flex-col items-start min-w-0">
+              <span className="text-sm font-semibold text-white truncate max-w-[140px]">
+                {user.firstName}
+                {user.lastName ? ` ${user.lastName}` : ''}
+              </span>
+              <span className="text-xs text-slate-400 font-mono-num truncate max-w-[150px]">
+                @{user.username}
+              </span>
+            </div>
+          </button>
 
         {/* Two dedicated action icons: Slot 1 + Portfolio Analytics Icon */}
         <div className="flex items-center gap-2 shrink-0">

@@ -39,6 +39,9 @@ const STONFI_SWAP_URLS: Record<string, string> = {
   NOT: 'https://app.ston.fi/swap?chartVisible=false&tt=GRAM&ft=NOT',
 };
 
+const SPOT_MARKETS_HERO_LOGO_URL =
+  'https://i.ibb.co/1Jr0Cknf/file-0000000037488210a9918c703f5595b3.webp';
+
 export const TradeView: React.FC<SecondaryTabProps> = ({ assets }) => {
   const [filter, setFilter] = useState<'all' | 'gainers'>('all');
 
@@ -46,166 +49,166 @@ export const TradeView: React.FC<SecondaryTabProps> = ({ assets }) => {
     filter === 'gainers' ? assets.filter((a) => a.change24h > 0) : assets;
 
   return (
-    <section className="space-y-4">
-      {/* Header Banner: Half Red & Half Green Fading in the Middle with Harmonious Twinkling White Stars & Protruding Side Image */}
-      <div className="pt-5">
-        <div className="relative rounded-3xl p-5 pr-36 sm:pr-44 min-h-[112px] sm:min-h-[124px] flex flex-col justify-center overflow-visible">
-          {/* Clipped Half Red & Half Green Background Fading Smoothly in the Middle */}
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 z-0 rounded-3xl overflow-hidden bg-[linear-gradient(90deg,#DC2626_0%,#B91C1C_28%,#1E2433_50%,#15803D_72%,#16A34A_100%)] border border-white/20 shadow-[0_12px_30px_rgba(0,0,0,0.35)]"
-          >
-            {/* Subtle Center Fade & Ambient Glows */}
-            <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,rgba(255,255,255,0.14),transparent_60%)]" />
+    <section
+      aria-label="Spot Markets"
+      className="min-h-screen w-full flex flex-col bg-[#131722]"
+    >
+      {/* Top Hero Section: Stake-Style Half-Red & Half-Green Fading in the Middle with Centered Logo, Twinkling Stars & Professional Typography */}
+      <div className="relative pt-7 pb-14 px-5 flex flex-col items-center justify-center overflow-hidden bg-[linear-gradient(90deg,#DC2626_0%,#B91C1C_26%,#1E2433_50%,#15803D_74%,#16A34A_100%)] [contain:layout_paint]">
+        {/* Soft radial highlight */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(255,255,255,0.22),transparent_68%)]"
+        />
 
-            {/* Harmonious Twinkling White Stars Layer */}
-            <div className="pointer-events-none absolute inset-0 overflow-hidden">
-              {SPOT_MARKET_STARS.map((star) => (
-                <motion.div
-                  key={star.id}
-                  style={{
-                    left: `${star.leftPercent}%`,
-                    top: `${star.topPercent}%`,
-                  }}
-                  initial={{ opacity: 0, scale: 0.35, rotate: -15 }}
-                  animate={{
-                    opacity: [0, 0.95, 0.38, 1, 0],
-                    scale: [0.35, 1.12, 0.85, 1.05, 0.35],
-                    rotate: [-15, 0, 12, 0, -15],
-                  }}
-                  transition={{
-                    duration: star.duration,
-                    delay: star.delay,
-                    repeat: Infinity,
-                    ease: 'easeInOut',
-                  }}
-                  className="absolute -translate-x-1/2 -translate-y-1/2 text-white drop-shadow-[0_0_9px_rgba(255,255,255,0.85)]"
-                >
-                  <svg
-                    width={star.sizePx}
-                    height={star.sizePx}
-                    viewBox="0 0 24 24"
-                    fill="currentColor"
-                  >
-                    <path d="M12 1.5L14.6 9.4L22.5 12L14.6 14.6L12 22.5L9.4 14.6L1.5 12L9.4 9.4L12 1.5Z" />
-                  </svg>
-                </motion.div>
-              ))}
+        {/* Harmonious Twinkling White Stars Layer (GPU Composited) */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 overflow-hidden z-10"
+        >
+          {SPOT_MARKET_STARS.map((star) => (
+            <div
+              key={star.id}
+              style={{
+                left: `${star.leftPercent}%`,
+                top: `${star.topPercent}%`,
+                animationDuration: `${star.duration}s`,
+                animationDelay: `${star.delay}s`,
+              }}
+              className="airdrop-star-twinkle absolute text-white"
+            >
+              <svg
+                width={star.sizePx}
+                height={star.sizePx}
+                viewBox="0 0 24 24"
+                fill="currentColor"
+              >
+                <path d="M12 1.5L14.6 9.4L22.5 12L14.6 14.6L12 22.5L9.4 14.6L1.5 12L9.4 9.4L12 1.5Z" />
+              </svg>
             </div>
-          </div>
+          ))}
+        </div>
 
-          <div className="relative z-10 space-y-1.5">
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.3)]">
-              Spot Markets
-            </h1>
-            <p className="text-xs sm:text-sm font-medium text-white/95 leading-snug drop-shadow-[0_1px_2px_rgba(0,0,0,0.25)]">
-              Live prices and instant zero-slippage swaps on Build
-            </p>
-          </div>
-
-          {/* Right Side Large Transparent Illustration Protruding Slightly Above the Top Border */}
-          <div className="absolute right-2 sm:right-4 bottom-0 z-20 pointer-events-none flex items-end justify-end">
+        {/* Centered Spot Markets Hero Logo, Title & Subtitle */}
+        <div className="relative z-20 flex flex-col items-center justify-center text-center max-w-md mx-auto">
+          <div className="relative flex items-center justify-center mb-3.5">
+            <div className="absolute w-44 h-44 rounded-full bg-[radial-gradient(circle,rgba(255,255,255,0.34)_0%,transparent_70%)] pointer-events-none" />
             <img
-              src="https://i.ibb.co/1Jr0Cknf/file-0000000037488210a9918c703f5595b3.webp"
+              src={SPOT_MARKETS_HERO_LOGO_URL}
               alt="Spot Markets"
+              loading="eager"
+              decoding="async"
               referrerPolicy="no-referrer"
-              className="h-[138px] sm:h-[158px] w-auto max-w-[156px] sm:max-w-[182px] object-contain object-bottom select-none drop-shadow-[0_12px_20px_rgba(0,0,0,0.42)]"
+              className="relative w-32 h-32 sm:w-36 sm:h-36 object-contain select-none drop-shadow-[0_14px_28px_rgba(0,0,0,0.42)]"
             />
           </div>
+
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.3)] leading-snug">
+            Spot Markets
+          </h1>
+
+          <p className="mt-1.5 text-xs sm:text-sm font-medium text-white/95 max-w-xs sm:max-w-sm leading-relaxed">
+            Live prices and instant zero-slippage swaps on Build
+          </p>
         </div>
       </div>
 
-      <div className="flex items-center gap-1.5 p-1 rounded-xl bg-[#1C2230] border border-white/[0.07] w-fit">
-        <button
-          type="button"
-          onClick={() => setFilter('all')}
-          className={`px-3.5 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-            filter === 'all'
-              ? 'bg-[#0EA5E9] text-white'
-              : 'text-slate-400 hover:text-white'
-          }`}
-        >
-          All Pairs
-        </button>
-        <button
-          type="button"
-          onClick={() => setFilter('gainers')}
-          className={`px-3.5 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-            filter === 'gainers'
-              ? 'bg-[#0EA5E9] text-white'
-              : 'text-slate-400 hover:text-white'
-          }`}
-        >
-          Top Gainers
-        </button>
-      </div>
-
-      <div className="space-y-2.5">
-        {visibleAssets.map((asset) => {
-          const hasLivePrice =
-            asset.isPriceAvailable !== false &&
-            Number.isFinite(asset.priceUsd) &&
-            asset.priceUsd > 0;
-          const isPositive = asset.change24h >= 0;
-          const priceStr = !hasLivePrice
-            ? 'Price unavailable'
-            : asset.priceUsd < 0.0001
-            ? `$${asset.priceUsd.toLocaleString('en-US', { minimumFractionDigits: 6, maximumFractionDigits: 7 })}`
-            : asset.priceUsd < 0.01
-            ? `$${asset.priceUsd.toLocaleString('en-US', { minimumFractionDigits: 4, maximumFractionDigits: 6 })}`
-            : `$${asset.priceUsd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 })}`;
-          const swapUrl =
-            STONFI_SWAP_URLS[asset.symbol.toUpperCase()] ||
-            `https://app.ston.fi/swap?chartVisible=false&tt=GRAM&ft=${encodeURIComponent(
-              asset.symbol
-            )}`;
-
-          return (
-            <div
-              key={asset.id}
-              className="rounded-2xl bg-[#1C2230] border border-white/[0.07] p-4 flex items-center justify-between gap-3"
+      {/* Bottom Rounded Sheet in App Color (#131722) */}
+      <div className="relative z-20 flex-1 -mt-6 rounded-t-[34px] bg-[#131722] border-t border-white/[0.08] px-4 sm:px-6 pt-7 pb-10 shadow-[0_-16px_40px_rgba(0,0,0,0.65)]">
+        <div className="max-w-3xl w-full mx-auto space-y-4">
+          <div className="flex items-center gap-1.5 p-1 rounded-xl bg-[#1C2230] border border-white/[0.07] w-fit">
+            <button
+              type="button"
+              onClick={() => setFilter('all')}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+                filter === 'all'
+                  ? 'bg-[#0EA5E9] text-white'
+                  : 'text-slate-400 hover:text-white'
+              }`}
             >
-              <div className="flex items-center gap-3 min-w-0">
-                <CryptoIcon symbol={asset.symbol} iconUrl={asset.iconUrl} className="w-10 h-10" />
-                <div>
-                  <p className="text-sm font-semibold text-white">
-                    {asset.symbol} / {asset.symbol === 'GRAM' ? 'USDT' : 'GRAM'}
-                  </p>
-                  <p className="text-xs text-slate-400">{asset.nameEn}</p>
-                </div>
-              </div>
+              All Pairs
+            </button>
+            <button
+              type="button"
+              onClick={() => setFilter('gainers')}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+                filter === 'gainers'
+                  ? 'bg-[#0EA5E9] text-white'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              Top Gainers
+            </button>
+          </div>
 
-              <div className="flex items-center gap-3">
-                <div className="text-right">
-                  <p className="font-mono-num text-sm font-semibold text-white">
-                    {priceStr}
-                  </p>
-                  {hasLivePrice ? (
-                    <p
-                      className={`font-mono-num text-xs ${
-                        isPositive ? 'text-emerald-400' : 'text-rose-400'
-                      }`}
-                    >
-                      {isPositive ? '+' : ''}
-                      {asset.change24h.toFixed(2)}%
-                    </p>
-                  ) : (
-                    <p className="font-mono-num text-xs text-slate-500">N/A</p>
-                  )}
-                </div>
+          <div className="space-y-2.5">
+            {visibleAssets.map((asset) => {
+              const hasLivePrice =
+                asset.isPriceAvailable !== false &&
+                Number.isFinite(asset.priceUsd) &&
+                asset.priceUsd > 0;
+              const isPositive = asset.change24h >= 0;
+              const priceStr = !hasLivePrice
+                ? 'Price unavailable'
+                : asset.priceUsd < 0.0001
+                ? `$${asset.priceUsd.toLocaleString('en-US', { minimumFractionDigits: 6, maximumFractionDigits: 7 })}`
+                : asset.priceUsd < 0.01
+                ? `$${asset.priceUsd.toLocaleString('en-US', { minimumFractionDigits: 4, maximumFractionDigits: 6 })}`
+                : `$${asset.priceUsd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 })}`;
+              const swapUrl =
+                STONFI_SWAP_URLS[asset.symbol.toUpperCase()] ||
+                `https://app.ston.fi/swap?chartVisible=false&tt=GRAM&ft=${encodeURIComponent(
+                  asset.symbol
+                )}`;
 
-                <a
-                  href={swapUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-3.5 py-2 rounded-xl bg-[#121926] border border-white/[0.08] hover:border-[#0EA5E9]/50 text-xs font-medium text-[#38BDF8] transition-colors whitespace-nowrap"
+              return (
+                <div
+                  key={asset.id}
+                  className="rounded-2xl bg-[#1C2230] border border-white/[0.07] p-4 flex items-center justify-between gap-3"
                 >
-                  Swap
-                </a>
-              </div>
-            </div>
-          );
-        })}
+                  <div className="flex items-center gap-3 min-w-0">
+                    <CryptoIcon symbol={asset.symbol} iconUrl={asset.iconUrl} className="w-10 h-10" />
+                    <div>
+                      <p className="text-sm font-semibold text-white">
+                        {asset.symbol} / {asset.symbol === 'GRAM' ? 'USDT' : 'GRAM'}
+                      </p>
+                      <p className="text-xs text-slate-400">{asset.nameEn}</p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-3">
+                    <div className="text-right">
+                      <p className="font-mono-num text-sm font-semibold text-white">
+                        {priceStr}
+                      </p>
+                      {hasLivePrice ? (
+                        <p
+                          className={`font-mono-num text-xs ${
+                            isPositive ? 'text-emerald-400' : 'text-rose-400'
+                          }`}
+                        >
+                          {isPositive ? '+' : ''}
+                          {asset.change24h.toFixed(2)}%
+                        </p>
+                      ) : (
+                        <p className="font-mono-num text-xs text-slate-500">N/A</p>
+                      )}
+                    </div>
+
+                    <a
+                      href={swapUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-3.5 py-2 rounded-xl bg-[#121926] border border-white/[0.08] hover:border-[#0EA5E9]/50 text-xs font-medium text-[#38BDF8] transition-colors whitespace-nowrap"
+                    >
+                      Swap
+                    </a>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
       </div>
     </section>
   );

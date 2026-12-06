@@ -17,6 +17,7 @@ import { UsdApyView } from './components/UsdApyView';
 import { GramStakingView } from './components/GramStakingView';
 import { BuildPoolView } from './components/BuildPoolView';
 import { ReferralView } from './components/ReferralView';
+import { ProfileView } from './components/ProfileView';
 import {
   CryptoAsset,
   ReferralRecord,
@@ -125,16 +126,6 @@ const INITIAL_SLIDER_FRAMES: SliderFrame[] = [
   {
     id: 'slide-1',
     indexLabel: '01',
-    title: 'Say Hello to Build App',
-    subtitle: 'Download App',
-    accentHue: 'azure',
-    variant: 'telegram-blue',
-    hasStars: true,
-    imageUrl: 'https://i.ibb.co/WvMW4q72/file-00000000774c820a985aabe5bcab5281.webp',
-  },
-  {
-    id: 'slide-2',
-    indexLabel: '02',
     title: '$50,000 Awaits You in Winter Season',
     subtitle: 'Join Winter Season',
     accentHue: 'steel',
@@ -143,14 +134,24 @@ const INITIAL_SLIDER_FRAMES: SliderFrame[] = [
     imageUrl: 'https://i.ibb.co/9HQmFnqY/file-000000001ee081f49c731a6090727940.webp',
   },
   {
-    id: 'slide-3',
-    indexLabel: '03',
+    id: 'slide-2',
+    indexLabel: '02',
     title: 'Invite Friends & Earn $1,000',
     subtitle: 'Invite Friends',
     accentHue: 'midnight',
     variant: 'light-blue',
     hasStars: true,
     imageUrl: 'https://i.ibb.co/MywYmLnW/file-00000000c5c882108522c9b1fb1b79fd.webp',
+  },
+  {
+    id: 'slide-3',
+    indexLabel: '03',
+    title: 'Say Hello to Build App',
+    subtitle: 'Download App',
+    accentHue: 'azure',
+    variant: 'telegram-blue',
+    hasStars: true,
+    imageUrl: 'https://i.ibb.co/WvMW4q72/file-00000000774c820a985aabe5bcab5281.webp',
   },
   {
     id: 'slide-4',
@@ -1144,7 +1145,8 @@ export default function App() {
     activeTab === 'usd_apy' ||
     activeTab === 'gram_staking' ||
     activeTab === 'build_pool' ||
-    activeTab === 'referrals';
+    activeTab === 'referrals' ||
+    activeTab === 'profile';
 
   return (
     <div
@@ -1204,6 +1206,7 @@ export default function App() {
           tonShortAddress={tonShortAddress}
           onConnectTonWallet={() => void handleConnectTonWallet()}
           onDisconnectTonWallet={() => void handleDisconnectTonWallet()}
+          onOpenProfile={() => setActiveTab('profile')}
           onOpenSlotOne={() => setActiveTab('referrals')}
           onOpenAnalytics={() =>
             setActiveTab((prev) => (prev === 'analytics' ? 'walt' : 'analytics'))
@@ -1261,6 +1264,11 @@ export default function App() {
           referrals={referrals}
           onBack={() => setActiveTab('walt')}
         />
+      ) : activeTab === 'profile' ? (
+        <ProfileView
+          user={telegramUser}
+          onBack={() => setActiveTab('walt')}
+        />
       ) : activeTab === 'rewards' ? (
         <RewardsView
           telegramId={telegramUser.id}
@@ -1304,9 +1312,9 @@ export default function App() {
 
                 <PromoSlider
                   frames={INITIAL_SLIDER_FRAMES}
-                  onClickFirstSlide={() => setSheet({ kind: 'play_store' })}
-                  onClickSecondSlide={() => setActiveTab('winter_season')}
-                  onClickThirdSlide={() => setActiveTab('referrals')}
+                  onClickFirstSlide={() => setActiveTab('winter_season')}
+                  onClickSecondSlide={() => setActiveTab('referrals')}
+                  onClickThirdSlide={() => setSheet({ kind: 'play_store' })}
                   onClickFourthSlide={() => setActiveTab('usd_apy')}
                 />
               </div>

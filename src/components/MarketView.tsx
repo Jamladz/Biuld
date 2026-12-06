@@ -56,16 +56,16 @@ interface MarketFloatingIconConfig {
 }
 
 const MARKET_FLOATING_ICONS: readonly MarketFloatingIconConfig[] = [
-  { id: 'mk-1', kind: 'candlestick', leftPercent: 42, topPercent: 20, sizePx: 18, duration: 2.9, delay: 0.1 },
-  { id: 'mk-2', kind: 'trending-up', leftPercent: 56, topPercent: 26, sizePx: 19, duration: 3.2, delay: 0.6 },
-  { id: 'mk-3', kind: 'coins', leftPercent: 48, topPercent: 72, sizePx: 16, duration: 2.7, delay: 1.2 },
-  { id: 'mk-4', kind: 'bar-chart', leftPercent: 64, topPercent: 68, sizePx: 17, duration: 3.1, delay: 0.4 },
-  { id: 'mk-5', kind: 'dollar', leftPercent: 71, topPercent: 18, sizePx: 16, duration: 2.6, delay: 1.5 },
-  { id: 'mk-6', kind: 'pie-chart', leftPercent: 34, topPercent: 76, sizePx: 15, duration: 3.3, delay: 0.9 },
-  { id: 'mk-7', kind: 'line-chart', leftPercent: 88, topPercent: 18, sizePx: 17, duration: 2.8, delay: 0.3 },
-  { id: 'mk-8', kind: 'activity', leftPercent: 61, topPercent: 46, sizePx: 16, duration: 3.0, delay: 1.7 },
-  { id: 'mk-9', kind: 'candlestick', leftPercent: 76, topPercent: 76, sizePx: 17, duration: 2.7, delay: 1.0 },
-  { id: 'mk-10', kind: 'swap', leftPercent: 26, topPercent: 16, sizePx: 15, duration: 3.4, delay: 1.3 },
+  { id: 'mk-1', kind: 'candlestick', leftPercent: 12, topPercent: 22, sizePx: 18, duration: 2.9, delay: 0.1 },
+  { id: 'mk-2', kind: 'trending-up', leftPercent: 24, topPercent: 36, sizePx: 19, duration: 3.2, delay: 0.6 },
+  { id: 'mk-3', kind: 'coins', leftPercent: 18, topPercent: 68, sizePx: 16, duration: 2.7, delay: 1.2 },
+  { id: 'mk-4', kind: 'bar-chart', leftPercent: 34, topPercent: 18, sizePx: 17, duration: 3.1, delay: 0.4 },
+  { id: 'mk-5', kind: 'dollar', leftPercent: 66, topPercent: 18, sizePx: 16, duration: 2.6, delay: 1.5 },
+  { id: 'mk-6', kind: 'pie-chart', leftPercent: 31, topPercent: 72, sizePx: 15, duration: 3.3, delay: 0.9 },
+  { id: 'mk-7', kind: 'line-chart', leftPercent: 86, topPercent: 22, sizePx: 17, duration: 2.8, delay: 0.3 },
+  { id: 'mk-8', kind: 'activity', leftPercent: 76, topPercent: 38, sizePx: 16, duration: 3.0, delay: 1.7 },
+  { id: 'mk-9', kind: 'candlestick', leftPercent: 82, topPercent: 70, sizePx: 17, duration: 2.7, delay: 1.0 },
+  { id: 'mk-10', kind: 'swap', leftPercent: 68, topPercent: 72, sizePx: 15, duration: 3.4, delay: 1.3 },
 ];
 
 function renderMarketFloatingGlyph(kind: MarketFloatingIconKind, sizePx: number) {
@@ -186,6 +186,9 @@ function formatTimeOnly(iso: string | null): string {
   }
 }
 
+const MARKET_HERO_LOGO_URL =
+  'https://i.ibb.co/XxqV2V7V/file-000000008e8481f4aed6321fdc63eb95.png';
+
 export const MarketView: React.FC<MarketViewProps> = ({
   tokens,
   status,
@@ -258,258 +261,268 @@ export const MarketView: React.FC<MarketViewProps> = ({
 
   if (selectedToken) {
     return (
-      <TokenMarketDetailView
-        token={selectedToken}
-        status={status}
-        lastUpdatedAt={lastUpdatedAt}
-        isRefreshing={isRefreshing}
-        onRefresh={onRefresh}
-        onBack={() => setSelectedContractAddress(null)}
-        onOpenSwap={
-          onOpenSwapForToken
-            ? () => onOpenSwapForToken(selectedToken.id)
-            : undefined
-        }
-      />
+      <div className="max-w-3xl w-full mx-auto px-4 pt-4 pb-10">
+        <TokenMarketDetailView
+          token={selectedToken}
+          status={status}
+          lastUpdatedAt={lastUpdatedAt}
+          isRefreshing={isRefreshing}
+          onRefresh={onRefresh}
+          onBack={() => setSelectedContractAddress(null)}
+          onOpenSwap={
+            onOpenSwapForToken
+              ? () => onOpenSwapForToken(selectedToken.id)
+              : undefined
+          }
+        />
+      </div>
     );
   }
 
   return (
-    <section aria-label="Cryptocurrency Market" className="space-y-4">
-      {/* Header Banner: Telegram-Blue Frame with Side Transparent Illustration */}
-      <div className="pt-4">
-        <div className="relative rounded-3xl p-5 pr-32 sm:pr-40 min-h-[112px] sm:min-h-[124px] flex flex-col justify-center overflow-visible">
-          {/* Clipped Telegram-Blue Background Layer */}
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 z-0 rounded-3xl overflow-hidden bg-gradient-to-r from-[#2AABEE] via-[#1C96D9] to-[#007AB8] border border-white/20 shadow-[0_12px_30px_rgba(42,171,238,0.28)]"
-          >
-            <div className="absolute inset-0 bg-[radial-gradient(circle_at_85%_50%,rgba(255,255,255,0.24),transparent_55%)]" />
+    <section
+      aria-label="Cryptocurrency Market"
+      className="min-h-screen w-full flex flex-col bg-gradient-to-b from-[#2AABEE] via-[#0284C7] to-[#131722]"
+    >
+      {/* Top Hero Section: Stake-Style Telegram-Blue Header with Centered Logo, Floating Market Icons & Professional Typography */}
+      <div className="relative pt-7 pb-14 px-5 flex flex-col items-center justify-center overflow-hidden [contain:layout_paint]">
+        {/* Soft radial highlight */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(255,255,255,0.24),transparent_68%)]"
+        />
 
-            {/* White Market-Related Icons Appearing & Disappearing Layer */}
-            <div className="pointer-events-none absolute inset-0 overflow-hidden">
-              {MARKET_FLOATING_ICONS.map((icon) => (
-                <motion.div
-                  key={icon.id}
-                  style={{
-                    left: `${icon.leftPercent}%`,
-                    top: `${icon.topPercent}%`,
-                  }}
-                  initial={{ opacity: 0, scale: 0.4, y: 4 }}
-                  animate={{
-                    opacity: [0, 0.88, 0.35, 0.92, 0],
-                    scale: [0.4, 1.08, 0.86, 1.04, 0.4],
-                    y: [4, -2, 1, -3, 4],
-                  }}
-                  transition={{
-                    duration: icon.duration,
-                    delay: icon.delay,
-                    repeat: Infinity,
-                    ease: 'easeInOut',
-                  }}
-                  className="absolute -translate-x-1/2 -translate-y-1/2 text-white drop-shadow-[0_0_8px_rgba(255,255,255,0.75)]"
-                >
-                  {renderMarketFloatingGlyph(icon.kind, icon.sizePx)}
-                </motion.div>
-              ))}
-            </div>
+        {/* White Market-Related Icons Appearing & Disappearing Layer */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 overflow-hidden z-10"
+        >
+          {MARKET_FLOATING_ICONS.map((icon) => (
+            <motion.div
+              key={icon.id}
+              style={{
+                left: `${icon.leftPercent}%`,
+                top: `${icon.topPercent}%`,
+              }}
+              initial={{ opacity: 0, scale: 0.4, y: 4 }}
+              animate={{
+                opacity: [0, 0.88, 0.35, 0.92, 0],
+                scale: [0.4, 1.08, 0.86, 1.04, 0.4],
+                y: [4, -2, 1, -3, 4],
+              }}
+              transition={{
+                duration: icon.duration,
+                delay: icon.delay,
+                repeat: Infinity,
+                ease: 'easeInOut',
+              }}
+              className="absolute -translate-x-1/2 -translate-y-1/2 text-white"
+            >
+              {renderMarketFloatingGlyph(icon.kind, icon.sizePx)}
+            </motion.div>
+          ))}
+        </div>
+
+        {/* Centered Market Hero Logo, Title, Live Status & Subtitle */}
+        <div className="relative z-20 flex flex-col items-center justify-center text-center max-w-md mx-auto">
+          <div className="relative flex items-center justify-center mb-3.5">
+            <div className="absolute w-44 h-44 rounded-full bg-[radial-gradient(circle,rgba(255,255,255,0.34)_0%,transparent_70%)] pointer-events-none" />
+            <img
+              src={MARKET_HERO_LOGO_URL}
+              alt="Market"
+              loading="eager"
+              decoding="async"
+              referrerPolicy="no-referrer"
+              className="relative w-32 h-32 sm:w-36 sm:h-36 object-contain select-none drop-shadow-[0_14px_28px_rgba(0,0,0,0.4)]"
+            />
           </div>
 
-          {/* Left Content: Page Title "Market" + Live Status + Subtitle */}
-          <div className="relative z-10 space-y-2">
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.2)]">
-                Market
-              </h1>
-              {/* LIVE Connection Indicator */}
-              {status === 'live' && (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-black/25 backdrop-blur-md border border-white/25 text-[11px] font-semibold text-emerald-300">
-                  <span className="relative flex h-2 w-2">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                    <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400" />
-                  </span>
-                  LIVE
-                </span>
-              )}
-              {status === 'connecting' && (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-black/25 backdrop-blur-md border border-white/25 text-[11px] font-semibold text-white">
-                  <span className="h-2 w-2 rounded-full bg-white animate-pulse" />
-                  SYNCING
-                </span>
-              )}
-              {status === 'reconnecting' && (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-black/25 backdrop-blur-md border border-amber-300/40 text-[11px] font-semibold text-amber-200">
-                  <span className="h-2 w-2 rounded-full bg-amber-300 animate-pulse" />
-                  RECONNECTING
-                </span>
-              )}
-              {status === 'error' && (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-black/30 backdrop-blur-md border border-rose-300/40 text-[11px] font-semibold text-rose-200">
-                  <WifiOff className="w-3 h-3" />
-                  OFFLINE
-                </span>
-              )}
-            </div>
-            <p className="text-xs sm:text-sm font-medium text-white/90">
-              Verified TON Blockchain Assets
-            </p>
+          <div className="flex items-center justify-center gap-2.5 flex-wrap">
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.3)] leading-snug">
+              Market
+            </h1>
 
-            {errorMessage && (
-              <div className="rounded-xl bg-black/25 backdrop-blur-md border border-white/20 px-3 py-1.5 text-xs text-white flex items-center justify-between gap-2">
-                <span>{errorMessage}</span>
-                <button
-                  type="button"
-                  onClick={onRefresh}
-                  className="underline font-semibold shrink-0"
-                >
-                  Retry
-                </button>
-              </div>
+            {status === 'live' && (
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-200">
+                <span className="relative flex h-2 w-2">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-300 opacity-75" />
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-300" />
+                </span>
+                <span>LIVE</span>
+              </span>
+            )}
+            {status === 'connecting' && (
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-white/90">
+                <span className="h-2 w-2 rounded-full bg-white animate-pulse" />
+                <span>SYNCING</span>
+              </span>
+            )}
+            {status === 'reconnecting' && (
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-200">
+                <span className="h-2 w-2 rounded-full bg-amber-300 animate-pulse" />
+                <span>RECONNECTING</span>
+              </span>
+            )}
+            {status === 'error' && (
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-rose-200">
+                <WifiOff className="w-3.5 h-3.5" />
+                <span>OFFLINE</span>
+              </span>
             )}
           </div>
 
-          {/* Right Side Transparent Image */}
-          <div className="absolute right-2.5 sm:right-5 bottom-0 z-20 pointer-events-none flex items-end justify-end">
-            <img
-              src="https://i.ibb.co/XxqV2V7V/file-000000008e8481f4aed6321fdc63eb95.png"
-              alt="Market"
-              referrerPolicy="no-referrer"
-              className="h-[126px] sm:h-[144px] w-auto max-w-[140px] sm:max-w-[165px] object-contain object-bottom select-none drop-shadow-[0_12px_20px_rgba(0,0,0,0.38)]"
-            />
-          </div>
-        </div>
-      </div>
-
-      {/* Search bar for the 5 supported tokens */}
-      <div className="relative">
-        <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-        <input
-          type="text"
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Search GRAM, DOGS, NOT, BUILD, USDT or contract address..."
-          aria-label="Search supported TON cryptocurrencies"
-          className="w-full h-11 pl-10 pr-9 rounded-2xl bg-[#1C2230] border border-white/[0.08] focus:border-[#0EA5E9] focus:outline-none text-xs sm:text-sm text-white placeholder:text-slate-500 transition-colors"
-        />
-        {searchQuery && (
-          <button
-            type="button"
-            onClick={() => setSearchQuery('')}
-            aria-label="Clear search"
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white p-1"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        )}
-      </div>
-
-      {/* Five Cryptocurrency Cards */}
-      {filteredTokens.length === 0 ? (
-        <div className="rounded-2xl bg-[#1C2230] border border-white/[0.07] p-8 text-center space-y-2">
-          <p className="text-sm font-medium text-slate-300">
-            No matching TON asset found
+          <p className="mt-1.5 text-xs sm:text-sm font-medium text-sky-50/95 max-w-xs sm:max-w-sm leading-relaxed">
+            Verified TON blockchain assets with real-time prices & liquidity
           </p>
-          <p className="text-xs text-slate-500">
-            BUILD Wallet Market exclusively supports verified GRAM, DOGS, NOT,
-            BUILD, and USDT tokens on TON.
-          </p>
-        </div>
-      ) : (
-        <div className="space-y-2.5">
-          {filteredTokens.map((token) => {
-            const hasPrice =
-              token.priceUsd !== null && Number.isFinite(token.priceUsd);
-            const hasChange =
-              token.change24h !== null && Number.isFinite(token.change24h);
-            const isPositive = (token.change24h ?? 0) >= 0;
 
-            return (
+          {errorMessage && (
+            <div className="mt-3 rounded-xl bg-black/25 backdrop-blur-md border border-white/20 px-3.5 py-2 text-xs text-white flex items-center justify-between gap-2.5">
+              <span>{errorMessage}</span>
               <button
-                key={token.contractAddress}
                 type="button"
-                onClick={() =>
-                  setSelectedContractAddress(token.contractAddress)
-                }
-                className="w-full rounded-2xl bg-[#1C2230] border border-white/[0.07] hover:border-[#0EA5E9]/45 hover:bg-[#111723] p-4 flex items-center justify-between gap-3 transition-all active:scale-[0.99] text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5E9]"
+                onClick={onRefresh}
+                className="underline font-semibold shrink-0"
               >
-                {/* Left: Token Logo + Name + Symbol + Verified Contract + 24h Volume */}
-                <div className="flex items-center gap-3.5 min-w-0">
-                  <CryptoIcon
-                    symbol={token.symbol}
-                    iconUrl={token.iconUrl}
-                    className="w-11 h-11 shrink-0"
-                  />
-
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-semibold text-white truncate">
-                        {token.name}
-                      </span>
-                      <span className="font-display text-xs font-semibold text-[#38BDF8]">
-                        {token.symbol}
-                      </span>
-                      <span className="hidden sm:inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-white/[0.04] border border-white/[0.06] font-mono-num text-[10px] text-slate-400">
-                        {shortenTonContract(token.contractAddress)}
-                      </span>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-slate-400 font-mono-num">
-                      <span>
-                        Vol 24h:{' '}
-                        <strong className="text-slate-300 font-medium">
-                          {formatCompactUsdMetric(token.volume24h)}
-                        </strong>
-                      </span>
-                      <span aria-hidden="true" className="text-slate-600">
-                        ·
-                      </span>
-                      <span>
-                        Liq:{' '}
-                        <strong className="text-slate-300 font-medium">
-                          {formatCompactUsdMetric(token.liquidityUsd)}
-                        </strong>
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Right: Current USD Price + 24h Change Indicator */}
-                <div className="flex flex-col items-end shrink-0 gap-1">
-                  <span
-                    className={`font-mono-num text-sm font-semibold ${
-                      hasPrice ? 'text-white' : 'text-slate-400 text-xs'
-                    }`}
-                  >
-                    {formatVerifiedUsdPrice(token.priceUsd)}
-                  </span>
-
-                  {hasChange ? (
-                    <span
-                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg font-mono-num text-xs font-medium ${
-                        isPositive
-                          ? 'bg-emerald-500/12 text-emerald-400 border border-emerald-500/25'
-                          : 'bg-rose-500/12 text-rose-400 border border-rose-500/25'
-                      }`}
-                    >
-                      {isPositive ? (
-                        <TrendingUp className="w-3 h-3" />
-                      ) : (
-                        <TrendingDown className="w-3 h-3" />
-                      )}
-                      {isPositive ? '+' : ''}
-                      {token.change24h!.toFixed(2)}%
-                    </span>
-                  ) : (
-                    <span className="font-mono-num text-[11px] text-slate-500">
-                      24h N/A
-                    </span>
-                  )}
-                </div>
+                Retry
               </button>
-            );
-          })}
+            </div>
+          )}
         </div>
-      )}
+      </div>
+
+      {/* Bottom Rounded Sheet in App Color (#131722) */}
+      <div className="relative z-20 flex-1 -mt-6 rounded-t-[34px] bg-[#131722] border-t border-white/[0.08] px-4 sm:px-6 pt-7 pb-10 shadow-[0_-16px_40px_rgba(0,0,0,0.65)]">
+        <div className="max-w-3xl w-full mx-auto space-y-4">
+          {/* Search bar for the 5 supported tokens */}
+          <div className="relative">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search GRAM, DOGS, NOT, BUILD, USDT or contract address..."
+              aria-label="Search supported TON cryptocurrencies"
+              className="w-full h-11 pl-10 pr-9 rounded-2xl bg-[#1C2230] border border-white/[0.08] focus:border-[#0EA5E9] focus:outline-none text-xs sm:text-sm text-white placeholder:text-slate-500 transition-colors"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label="Clear search"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white p-1"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+
+          {/* Five Cryptocurrency Cards */}
+          {filteredTokens.length === 0 ? (
+            <div className="rounded-2xl bg-[#1C2230] border border-white/[0.07] p-8 text-center space-y-2">
+              <p className="text-sm font-medium text-slate-300">
+                No matching TON asset found
+              </p>
+              <p className="text-xs text-slate-500">
+                BUILD Wallet Market exclusively supports verified GRAM, DOGS, NOT,
+                BUILD, and USDT tokens on TON.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {filteredTokens.map((token) => {
+                const hasPrice =
+                  token.priceUsd !== null && Number.isFinite(token.priceUsd);
+                const hasChange =
+                  token.change24h !== null && Number.isFinite(token.change24h);
+                const isPositive = (token.change24h ?? 0) >= 0;
+
+                return (
+                  <button
+                    key={token.contractAddress}
+                    type="button"
+                    onClick={() =>
+                      setSelectedContractAddress(token.contractAddress)
+                    }
+                    className="w-full rounded-2xl bg-[#1C2230] border border-white/[0.07] hover:border-[#0EA5E9]/45 hover:bg-[#111723] p-4 flex items-center justify-between gap-3 transition-all active:scale-[0.99] text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0EA5E9]"
+                  >
+                    {/* Left: Token Logo + Name + Symbol + Verified Contract + 24h Volume */}
+                    <div className="flex items-center gap-3.5 min-w-0">
+                      <CryptoIcon
+                        symbol={token.symbol}
+                        iconUrl={token.iconUrl}
+                        className="w-11 h-11 shrink-0"
+                      />
+
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm font-semibold text-white truncate">
+                            {token.name}
+                          </span>
+                          <span className="font-display text-xs font-semibold text-[#38BDF8]">
+                            {token.symbol}
+                          </span>
+                          <span className="hidden sm:inline-flex items-center font-mono-num text-[10px] text-slate-400">
+                            · {shortenTonContract(token.contractAddress)}
+                          </span>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-slate-400 font-mono-num">
+                          <span>
+                            Vol 24h:{' '}
+                            <strong className="text-slate-300 font-medium">
+                              {formatCompactUsdMetric(token.volume24h)}
+                            </strong>
+                          </span>
+                          <span aria-hidden="true" className="text-slate-600">
+                            ·
+                          </span>
+                          <span>
+                            Liq:{' '}
+                            <strong className="text-slate-300 font-medium">
+                              {formatCompactUsdMetric(token.liquidityUsd)}
+                            </strong>
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Right: Current USD Price + 24h Change Indicator */}
+                    <div className="flex flex-col items-end shrink-0 gap-1">
+                      <span
+                        className={`font-mono-num text-sm font-semibold ${
+                          hasPrice ? 'text-white' : 'text-slate-400 text-xs'
+                        }`}
+                      >
+                        {formatVerifiedUsdPrice(token.priceUsd)}
+                      </span>
+
+                      {hasChange ? (
+                        <span
+                          className={`inline-flex items-center gap-1 font-mono-num text-xs font-semibold ${
+                            isPositive ? 'text-emerald-400' : 'text-rose-400'
+                          }`}
+                        >
+                          {isPositive ? (
+                            <TrendingUp className="w-3 h-3" />
+                          ) : (
+                            <TrendingDown className="w-3 h-3" />
+                          )}
+                          {isPositive ? '+' : ''}
+                          {token.change24h!.toFixed(2)}%
+                        </span>
+                      ) : (
+                        <span className="font-mono-num text-[11px] text-slate-500">
+                          24h N/A
+                        </span>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
     </section>
   );
 };
