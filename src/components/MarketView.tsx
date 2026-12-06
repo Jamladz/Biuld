@@ -259,9 +259,21 @@ export const MarketView: React.FC<MarketViewProps> = ({
     );
   }, [orderedTokens, selectedContractAddress]);
 
+  const total24hVolumeUsd = useMemo(() => {
+    let sum = 0;
+    let count = 0;
+    for (const t of orderedTokens) {
+      if (t.volume24h !== null && Number.isFinite(t.volume24h)) {
+        sum += t.volume24h;
+        count++;
+      }
+    }
+    return count > 0 ? sum : null;
+  }, [orderedTokens]);
+
   if (selectedToken) {
     return (
-      <div className="max-w-3xl w-full mx-auto px-4 pt-4 pb-10">
+      <div className="max-w-xl w-full mx-auto px-4 pt-4 pb-10">
         <TokenMarketDetailView
           token={selectedToken}
           status={status}
@@ -284,12 +296,11 @@ export const MarketView: React.FC<MarketViewProps> = ({
       aria-label="Cryptocurrency Market"
       className="min-h-screen w-full flex flex-col bg-gradient-to-b from-[#2AABEE] via-[#0284C7] to-[#131722]"
     >
-      {/* Top Hero Section: Stake-Style Telegram-Blue Header with Centered Logo, Floating Market Icons & Professional Typography */}
-      <div className="relative pt-7 pb-14 px-5 flex flex-col items-center justify-center overflow-hidden [contain:layout_paint]">
-        {/* Soft radial highlight */}
+      {/* Top Compact Header Section (Matching GRAM Staking Pool / Active Yield Pool Layout) */}
+      <div className="relative px-5 pt-6 pb-11 flex flex-col justify-between overflow-hidden [contain:layout_paint]">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(255,255,255,0.24),transparent_68%)]"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(255,255,255,0.22),transparent_68%)]"
         />
 
         {/* White Market-Related Icons Appearing & Disappearing Layer */}
@@ -323,76 +334,114 @@ export const MarketView: React.FC<MarketViewProps> = ({
           ))}
         </div>
 
-        {/* Centered Market Hero Logo, Title, Live Status & Subtitle */}
-        <div className="relative z-20 flex flex-col items-center justify-center text-center max-w-md mx-auto">
-          <div className="relative flex items-center justify-center mb-3.5">
-            <div className="absolute w-44 h-44 rounded-full bg-[radial-gradient(circle,rgba(255,255,255,0.34)_0%,transparent_70%)] pointer-events-none" />
-            <img
-              src={MARKET_HERO_LOGO_URL}
-              alt="Market"
-              loading="eager"
-              decoding="async"
-              referrerPolicy="no-referrer"
-              className="relative w-32 h-32 sm:w-36 sm:h-36 object-contain select-none drop-shadow-[0_14px_28px_rgba(0,0,0,0.4)]"
-            />
-          </div>
+        {/* Hero Summary (Left Kicker + Title + Subtitle, Right 3D Hero Logo) */}
+        <div className="relative z-20 flex items-center justify-between gap-4 max-w-xl w-full mx-auto mt-1">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-white/90">
+                <Activity className="w-3.5 h-3.5" />
+                <span>Active TON Market</span>
+              </span>
 
-          <div className="flex items-center justify-center gap-2.5 flex-wrap">
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.3)] leading-snug">
+              {status === 'live' && (
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-200">
+                  <span className="relative flex h-2 w-2">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-300 opacity-75" />
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-300" />
+                  </span>
+                  <span>LIVE</span>
+                </span>
+              )}
+              {status === 'connecting' && (
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-white/90">
+                  <span className="h-2 w-2 rounded-full bg-white animate-pulse" />
+                  <span>SYNCING</span>
+                </span>
+              )}
+              {status === 'reconnecting' && (
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-amber-200">
+                  <span className="h-2 w-2 rounded-full bg-amber-300 animate-pulse" />
+                  <span>RECONNECTING</span>
+                </span>
+              )}
+              {status === 'error' && (
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-rose-200">
+                  <WifiOff className="w-3.5 h-3.5" />
+                  <span>OFFLINE</span>
+                </span>
+              )}
+            </div>
+
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.3)]">
               Market
             </h1>
 
-            {status === 'live' && (
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-200">
-                <span className="relative flex h-2 w-2">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-300 opacity-75" />
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-300" />
-                </span>
-                <span>LIVE</span>
-              </span>
-            )}
-            {status === 'connecting' && (
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-white/90">
-                <span className="h-2 w-2 rounded-full bg-white animate-pulse" />
-                <span>SYNCING</span>
-              </span>
-            )}
-            {status === 'reconnecting' && (
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-200">
-                <span className="h-2 w-2 rounded-full bg-amber-300 animate-pulse" />
-                <span>RECONNECTING</span>
-              </span>
-            )}
-            {status === 'error' && (
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-rose-200">
-                <WifiOff className="w-3.5 h-3.5" />
-                <span>OFFLINE</span>
-              </span>
-            )}
+            <p className="text-xs sm:text-sm font-medium text-white/90">
+              Verified TON blockchain assets & live liquidity pools
+            </p>
           </div>
 
-          <p className="mt-1.5 text-xs sm:text-sm font-medium text-sky-50/95 max-w-xs sm:max-w-sm leading-relaxed">
-            Verified TON blockchain assets with real-time prices & liquidity
-          </p>
+          <img
+            src={MARKET_HERO_LOGO_URL}
+            alt="Market"
+            loading="eager"
+            decoding="async"
+            referrerPolicy="no-referrer"
+            className="w-20 h-20 sm:w-24 sm:h-24 object-contain shrink-0 select-none drop-shadow-[0_12px_24px_rgba(0,0,0,0.4)]"
+          />
+        </div>
 
-          {errorMessage && (
-            <div className="mt-3 rounded-xl bg-black/25 backdrop-blur-md border border-white/20 px-3.5 py-2 text-xs text-white flex items-center justify-between gap-2.5">
-              <span>{errorMessage}</span>
+        {errorMessage && (
+          <div className="relative z-20 max-w-xl w-full mx-auto mt-3 rounded-xl bg-black/25 backdrop-blur-md border border-white/20 px-3.5 py-2 text-xs text-white flex items-center justify-between gap-2.5">
+            <span>{errorMessage}</span>
+            <button
+              type="button"
+              onClick={onRefresh}
+              className="underline font-semibold shrink-0"
+            >
+              Retry
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Bottom Rounded Sheet in App Background (#131722) */}
+      <div className="relative z-20 flex-1 -mt-6 rounded-t-[34px] bg-[#131722] border-t border-white/[0.08] px-5 sm:px-6 pt-7 pb-10 shadow-[0_-16px_40px_rgba(0,0,0,0.65)]">
+        <div className="max-w-xl w-full mx-auto space-y-5">
+          {/* Summary Row (Matching GRAM Staking Pool 2-column summary cards) */}
+          <div className="grid grid-cols-2 gap-3">
+            <div className="rounded-2xl bg-[#1C2230] border border-white/[0.07] p-4 space-y-1">
+              <div className="flex items-center justify-between text-xs text-slate-400">
+                <span>Verified Assets</span>
+                <ShieldCheck className="w-3.5 h-3.5 text-[#38BDF8]" />
+              </div>
+              <p className="font-mono-num text-base sm:text-lg font-bold text-white pt-0.5">
+                {orderedTokens.length}{' '}
+                <span className="text-xs font-semibold text-slate-400">TON Tokens</span>
+              </p>
+              <p className="text-[11px] text-[#38BDF8] font-medium truncate">
+                GRAM · DOGS · NOT · BUILD · USDT
+              </p>
+            </div>
+
+            <div className="rounded-2xl bg-[#1C2230] border border-white/[0.07] p-4 space-y-1">
+              <div className="flex items-center justify-between text-xs text-slate-400">
+                <span>24h DEX Volume</span>
+                <BarChart3 className="w-3.5 h-3.5 text-emerald-400" />
+              </div>
+              <p className="font-mono-num text-base sm:text-lg font-bold text-white pt-0.5 truncate">
+                {formatCompactUsdMetric(total24hVolumeUsd)}
+              </p>
               <button
                 type="button"
                 onClick={onRefresh}
-                className="underline font-semibold shrink-0"
+                className="text-[11px] font-semibold text-emerald-400 hover:underline text-left"
               >
-                Retry
+                {isRefreshing ? 'Refreshing feed...' : 'Live TON DEX feed'}
               </button>
             </div>
-          )}
-        </div>
-      </div>
+          </div>
 
-      {/* Bottom Rounded Sheet in App Color (#131722) */}
-      <div className="relative z-20 flex-1 -mt-6 rounded-t-[34px] bg-[#131722] border-t border-white/[0.08] px-4 sm:px-6 pt-7 pb-10 shadow-[0_-16px_40px_rgba(0,0,0,0.65)]">
-        <div className="max-w-3xl w-full mx-auto space-y-4">
           {/* Search bar for the 5 supported tokens */}
           <div className="relative">
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />

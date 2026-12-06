@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { CheckCircle2, X } from 'lucide-react';
+import { CandlestickChart, CheckCircle2, Sparkles, TrendingUp, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { CryptoAsset } from '../types/wallet';
 import { CryptoIcon } from './CryptoIcons';
@@ -48,17 +48,22 @@ export const TradeView: React.FC<SecondaryTabProps> = ({ assets }) => {
   const visibleAssets =
     filter === 'gainers' ? assets.filter((a) => a.change24h > 0) : assets;
 
+  const topMover = assets.reduce<CryptoAsset | null>((best, curr) => {
+    if (!best) return curr;
+    return curr.change24h > best.change24h ? curr : best;
+  }, null);
+
   return (
     <section
       aria-label="Spot Markets"
       className="min-h-screen w-full flex flex-col bg-[#131722]"
     >
-      {/* Top Hero Section: Stake-Style Half-Red & Half-Green Fading in the Middle with Centered Logo, Twinkling Stars & Professional Typography */}
-      <div className="relative pt-7 pb-14 px-5 flex flex-col items-center justify-center overflow-hidden bg-[linear-gradient(90deg,#DC2626_0%,#B91C1C_26%,#1E2433_50%,#15803D_74%,#16A34A_100%)] [contain:layout_paint]">
+      {/* Top Compact Header Section (Matching GRAM Staking Pool / Active Yield Pool Layout) */}
+      <div className="relative px-5 pt-6 pb-11 flex flex-col justify-between overflow-hidden bg-[linear-gradient(90deg,#DC2626_0%,#B91C1C_26%,#1E2433_50%,#15803D_74%,#16A34A_100%)] [contain:layout_paint]">
         {/* Soft radial highlight */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(255,255,255,0.22),transparent_68%)]"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(255,255,255,0.22),transparent_68%)]"
         />
 
         {/* Harmonious Twinkling White Stars Layer (GPU Composited) */}
@@ -89,33 +94,85 @@ export const TradeView: React.FC<SecondaryTabProps> = ({ assets }) => {
           ))}
         </div>
 
-        {/* Centered Spot Markets Hero Logo, Title & Subtitle */}
-        <div className="relative z-20 flex flex-col items-center justify-center text-center max-w-md mx-auto">
-          <div className="relative flex items-center justify-center mb-3.5">
-            <div className="absolute w-44 h-44 rounded-full bg-[radial-gradient(circle,rgba(255,255,255,0.34)_0%,transparent_70%)] pointer-events-none" />
-            <img
-              src={SPOT_MARKETS_HERO_LOGO_URL}
-              alt="Spot Markets"
-              loading="eager"
-              decoding="async"
-              referrerPolicy="no-referrer"
-              className="relative w-32 h-32 sm:w-36 sm:h-36 object-contain select-none drop-shadow-[0_14px_28px_rgba(0,0,0,0.42)]"
-            />
+        {/* Hero Summary (Left Kicker + Title + Subtitle, Right 3D Hero Logo) */}
+        <div className="relative z-20 flex items-center justify-between gap-4 max-w-xl w-full mx-auto mt-1">
+          <div className="space-y-1">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-white/90">
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Active Spot DEX</span>
+            </span>
+
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.3)]">
+              Spot Markets
+            </h1>
+
+            <p className="text-xs sm:text-sm font-medium text-white/90">
+              Live prices and instant zero-slippage swaps on Build
+            </p>
           </div>
 
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.3)] leading-snug">
-            Spot Markets
-          </h1>
-
-          <p className="mt-1.5 text-xs sm:text-sm font-medium text-white/95 max-w-xs sm:max-w-sm leading-relaxed">
-            Live prices and instant zero-slippage swaps on Build
-          </p>
+          <img
+            src={SPOT_MARKETS_HERO_LOGO_URL}
+            alt="Spot Markets"
+            loading="eager"
+            decoding="async"
+            referrerPolicy="no-referrer"
+            className="w-20 h-20 sm:w-24 sm:h-24 object-contain shrink-0 select-none drop-shadow-[0_12px_24px_rgba(0,0,0,0.4)]"
+          />
         </div>
       </div>
 
-      {/* Bottom Rounded Sheet in App Color (#131722) */}
-      <div className="relative z-20 flex-1 -mt-6 rounded-t-[34px] bg-[#131722] border-t border-white/[0.08] px-4 sm:px-6 pt-7 pb-10 shadow-[0_-16px_40px_rgba(0,0,0,0.65)]">
-        <div className="max-w-3xl w-full mx-auto space-y-4">
+      {/* Bottom Rounded Sheet in App Background (#131722) */}
+      <div className="relative z-20 flex-1 -mt-6 rounded-t-[34px] bg-[#131722] border-t border-white/[0.08] px-5 sm:px-6 pt-7 pb-10 shadow-[0_-16px_40px_rgba(0,0,0,0.65)]">
+        <div className="max-w-xl w-full mx-auto space-y-5">
+          {/* Summary Row (Matching GRAM Staking Pool 2-column summary cards) */}
+          <div className="grid grid-cols-2 gap-3">
+            <div className="rounded-2xl bg-[#1C2230] border border-white/[0.07] p-4 space-y-1">
+              <div className="flex items-center justify-between text-xs text-slate-400">
+                <span>Active Spot Pairs</span>
+                <CandlestickChart className="w-3.5 h-3.5 text-[#38BDF8]" />
+              </div>
+              <p className="font-mono-num text-base sm:text-lg font-bold text-white pt-0.5">
+                {assets.length}{' '}
+                <span className="text-xs font-semibold text-slate-400">TON Pairs</span>
+              </p>
+              <p className="text-[11px] text-[#38BDF8] font-medium truncate">
+                Direct STON.fi DEX routing
+              </p>
+            </div>
+
+            <div className="rounded-2xl bg-[#1C2230] border border-white/[0.07] p-4 space-y-1">
+              <div className="flex items-center justify-between text-xs text-slate-400">
+                <span>Top 24h Mover</span>
+                <TrendingUp className="w-3.5 h-3.5 text-emerald-400" />
+              </div>
+              {topMover ? (
+                <>
+                  <div className="flex items-center gap-2 pt-0.5">
+                    <CryptoIcon
+                      symbol={topMover.symbol}
+                      iconUrl={topMover.iconUrl}
+                      className="w-5 h-5"
+                    />
+                    <p className="font-mono-num text-base sm:text-lg font-bold text-white truncate">
+                      {topMover.symbol}
+                    </p>
+                  </div>
+                  <p
+                    className={`font-mono-num text-[11px] font-semibold ${
+                      topMover.change24h >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                    }`}
+                  >
+                    {topMover.change24h >= 0 ? '+' : ''}
+                    {topMover.change24h.toFixed(2)}% in 24h
+                  </p>
+                </>
+              ) : (
+                <p className="font-mono-num text-sm text-slate-400 pt-1">Syncing...</p>
+              )}
+            </div>
+          </div>
+
           <div className="flex items-center gap-1.5 p-1 rounded-xl bg-[#1C2230] border border-white/[0.07] w-fit">
             <button
               type="button"

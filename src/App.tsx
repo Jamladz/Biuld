@@ -1197,22 +1197,25 @@ export default function App() {
         )}
       </AnimatePresence>
 
-      {!isFullPageStandalone && activeTab !== 'rewards' && (
-        <WalletHeader
-          user={telegramUser}
-          showWalletControls={activeTab === 'walt'}
-          isAnalyticsActive={activeTab === 'analytics'}
-          isTonWalletConnected={isTonWalletConnected}
-          tonShortAddress={tonShortAddress}
-          onConnectTonWallet={() => void handleConnectTonWallet()}
-          onDisconnectTonWallet={() => void handleDisconnectTonWallet()}
-          onOpenProfile={() => setActiveTab('profile')}
-          onOpenSlotOne={() => setActiveTab('referrals')}
-          onOpenAnalytics={() =>
-            setActiveTab((prev) => (prev === 'analytics' ? 'walt' : 'analytics'))
-          }
-        />
-      )}
+      {!isFullPageStandalone &&
+        activeTab !== 'rewards' &&
+        activeTab !== 'market' &&
+        activeTab !== 'trade' && (
+          <WalletHeader
+            user={telegramUser}
+            showWalletControls={activeTab === 'walt'}
+            isAnalyticsActive={activeTab === 'analytics'}
+            isTonWalletConnected={isTonWalletConnected}
+            tonShortAddress={tonShortAddress}
+            onConnectTonWallet={() => void handleConnectTonWallet()}
+            onDisconnectTonWallet={() => void handleDisconnectTonWallet()}
+            onOpenProfile={() => setActiveTab('profile')}
+            onOpenSlotOne={() => setActiveTab('referrals')}
+            onOpenAnalytics={() =>
+              setActiveTab((prev) => (prev === 'analytics' ? 'walt' : 'analytics'))
+            }
+          />
+        )}
 
       {activeTab === 'winter_season' ? (
         <WinterSeasonView onBack={() => setActiveTab('walt')} />
@@ -1268,6 +1271,31 @@ export default function App() {
         <ProfileView
           user={telegramUser}
           onBack={() => setActiveTab('walt')}
+        />
+      ) : activeTab === 'market' ? (
+        <MarketView
+          tokens={liveMarketTokens}
+          status={marketStatus}
+          provider={marketProvider}
+          lastUpdatedAt={marketLastUpdatedAt}
+          isRefreshing={isMarketRefreshing}
+          errorMessage={marketErrorMessage}
+          secondsUntilNextPoll={secondsUntilNextPoll}
+          onRefresh={refreshMarketNow}
+          onOpenSwapForToken={(tokenId) =>
+            setSheet({
+              kind: 'action',
+              action: 'swap',
+              preselectedAssetId: tokenId,
+            })
+          }
+        />
+      ) : activeTab === 'trade' ? (
+        <TradeView
+          assets={assets}
+          onQuickSwap={(assetId) =>
+            setSheet({ kind: 'action', action: 'swap', preselectedAssetId: assetId })
+          }
         />
       ) : activeTab === 'rewards' ? (
         <RewardsView
@@ -1327,35 +1355,6 @@ export default function App() {
                 />
               </div>
             </div>
-          )}
-
-          {activeTab === 'market' && (
-            <MarketView
-              tokens={liveMarketTokens}
-              status={marketStatus}
-              provider={marketProvider}
-              lastUpdatedAt={marketLastUpdatedAt}
-              isRefreshing={isMarketRefreshing}
-              errorMessage={marketErrorMessage}
-              secondsUntilNextPoll={secondsUntilNextPoll}
-              onRefresh={refreshMarketNow}
-              onOpenSwapForToken={(tokenId) =>
-                setSheet({
-                  kind: 'action',
-                  action: 'swap',
-                  preselectedAssetId: tokenId,
-                })
-              }
-            />
-          )}
-
-          {activeTab === 'trade' && (
-            <TradeView
-              assets={assets}
-              onQuickSwap={(assetId) =>
-                setSheet({ kind: 'action', action: 'swap', preselectedAssetId: assetId })
-              }
-            />
           )}
 
           {activeTab === 'earn' && (
