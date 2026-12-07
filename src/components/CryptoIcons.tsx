@@ -21,6 +21,9 @@ export const CryptoIcon: React.FC<CryptoIconProps> = ({
         <img
           src={iconUrl}
           alt={`${symbol} logo`}
+          loading="eager"
+          decoding="async"
+          fetchPriority="high"
           referrerPolicy="no-referrer"
           onError={() => setImgError(true)}
           className="w-full h-full object-cover"

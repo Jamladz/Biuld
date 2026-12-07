@@ -11,6 +11,7 @@ import { BottomNav } from './components/BottomNav';
 import { ActionSheet, SheetState } from './components/ActionSheet';
 import {
   DAILY_CHECKIN_SLOTS,
+  ReferralMilestoneId,
   TradeView,
   EarnView,
   RewardsView,
@@ -76,7 +77,7 @@ const INITIAL_ASSETS: CryptoAsset[] = [
     network: 'TON',
     address: 'EQCxE6mUtQJKFnGfaROTKOt1lZbDiiX1kCixRv7Nw2Id_sDs',
     contractAddress: 'EQCxE6mUtQJKFnGfaROTKOt1lZbDiiX1kCixRv7Nw2Id_sDs',
-    iconUrl: 'https://i.ibb.co/m5yDJYKh/Screenshot-20261204-225956.webp',
+    iconUrl: '/images/token-usdt.webp',
   },
   {
     id: 'build',
@@ -90,7 +91,7 @@ const INITIAL_ASSETS: CryptoAsset[] = [
     network: 'TON',
     address: 'EQBYnUrIlwBrWqp_rl-VxeSBvTR2VmTfC4ManQ657n_BUILD',
     contractAddress: 'EQBYnUrIlwBrWqp_rl-VxeSBvTR2VmTfC4ManQ657n_BUILD',
-    iconUrl: 'https://i.ibb.co/TD22kfBv/image.png',
+    iconUrl: '/images/token-build.png',
   },
   {
     id: 'gram',
@@ -104,7 +105,7 @@ const INITIAL_ASSETS: CryptoAsset[] = [
     network: 'TON',
     address: 'EQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAM9c',
     contractAddress: 'EQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAM9c',
-    iconUrl: 'https://i.ibb.co/3HX9tHM/IMG-20261203-133230-052.jpg',
+    iconUrl: '/images/token-gram.jpg',
   },
   {
     id: 'dogs',
@@ -118,7 +119,7 @@ const INITIAL_ASSETS: CryptoAsset[] = [
     network: 'TON',
     address: 'EQCvxJy4eG8hyHBFsZ7eePxrRsUQSFE_jpptRAYBmcG_DOGS',
     contractAddress: 'EQCvxJy4eG8hyHBFsZ7eePxrRsUQSFE_jpptRAYBmcG_DOGS',
-    iconUrl: 'https://i.ibb.co/6R1kdKy4/IMG-20261203-133247-554.jpg',
+    iconUrl: '/images/token-dogs.jpg',
   },
   {
     id: 'not',
@@ -132,7 +133,7 @@ const INITIAL_ASSETS: CryptoAsset[] = [
     network: 'TON',
     address: 'EQAvlWFDxGF2lXm67y4yzC17wYKD9A0guwPkMs1gOsM__NOT',
     contractAddress: 'EQAvlWFDxGF2lXm67y4yzC17wYKD9A0guwPkMs1gOsM__NOT',
-    iconUrl: 'https://i.ibb.co/b5x31Tq5/IMG-20261203-133304-317.jpg',
+    iconUrl: '/images/token-not.jpg',
   },
 ];
 
@@ -145,7 +146,7 @@ const INITIAL_SLIDER_FRAMES: SliderFrame[] = [
     accentHue: 'steel',
     variant: 'grass-green',
     hasStars: true,
-    imageUrl: 'https://i.ibb.co/9HQmFnqY/file-000000001ee081f49c731a6090727940.webp',
+    imageUrl: '/images/slider-winter-season.webp',
   },
   {
     id: 'slide-2',
@@ -155,7 +156,7 @@ const INITIAL_SLIDER_FRAMES: SliderFrame[] = [
     accentHue: 'midnight',
     variant: 'light-blue',
     hasStars: true,
-    imageUrl: 'https://i.ibb.co/MywYmLnW/file-00000000c5c882108522c9b1fb1b79fd.webp',
+    imageUrl: '/images/slider-referrals.webp',
   },
   {
     id: 'slide-3',
@@ -165,7 +166,7 @@ const INITIAL_SLIDER_FRAMES: SliderFrame[] = [
     accentHue: 'azure',
     variant: 'telegram-blue',
     hasStars: true,
-    imageUrl: 'https://i.ibb.co/WvMW4q72/file-00000000774c820a985aabe5bcab5281.webp',
+    imageUrl: '/images/slider-google-play.webp',
   },
   {
     id: 'slide-4',
@@ -175,7 +176,7 @@ const INITIAL_SLIDER_FRAMES: SliderFrame[] = [
     accentHue: 'azure',
     variant: 'green-blue-blend',
     hasStars: true,
-    imageUrl: 'https://i.ibb.co/NdMb7Bgy/file-000000006c6082439067489ee6980e71.webp',
+    imageUrl: '/images/slider-usd-apy.webp',
   },
   {
     id: 'slide-5',
@@ -185,7 +186,7 @@ const INITIAL_SLIDER_FRAMES: SliderFrame[] = [
     accentHue: 'steel',
     variant: 'light-purple',
     hasStars: true,
-    imageUrl: 'https://i.ibb.co/JRYL1fqX/file-00000000449c81f48a1090fb312a97d1.webp',
+    imageUrl: '/images/slider-community.webp',
     href: 'https://t.me/builders',
   },
 ];
@@ -502,6 +503,27 @@ export default function App() {
         return false;
       }
     });
+  const [claimedReferralMilestones, setClaimedReferralMilestones] = useState<
+    Record<ReferralMilestoneId, boolean>
+  >(() => {
+    const initialId = initTelegramMiniApp().id;
+    const readFlag = (id: ReferralMilestoneId) => {
+      try {
+        return Boolean(
+          localStorage.getItem(
+            `build_airdrop_ref_milestone_${id}_${initialId}`
+          )
+        );
+      } catch {
+        return false;
+      }
+    };
+    return {
+      ref_3: readFlag('ref_3'),
+      ref_5: readFlag('ref_5'),
+      ref_10: readFlag('ref_10'),
+    };
+  });
   const [totalDepositedGram, setTotalDepositedGram] = useState<number>(() => {
     try {
       const raw = localStorage.getItem(
@@ -594,6 +616,23 @@ export default function App() {
           )
         )
       );
+      setClaimedReferralMilestones({
+        ref_3: Boolean(
+          localStorage.getItem(
+            `build_airdrop_ref_milestone_ref_3_${telegramUser.id}`
+          )
+        ),
+        ref_5: Boolean(
+          localStorage.getItem(
+            `build_airdrop_ref_milestone_ref_5_${telegramUser.id}`
+          )
+        ),
+        ref_10: Boolean(
+          localStorage.getItem(
+            `build_airdrop_ref_milestone_ref_10_${telegramUser.id}`
+          )
+        ),
+      });
       const rawGramDep = localStorage.getItem(
         `build_gram_total_deposited_${telegramUser.id}`
       );
@@ -605,6 +644,11 @@ export default function App() {
       setIsChannelRewardClaimed(false);
       setIsAirdropNewsRewardClaimed(false);
       setIsFirstGramDepositClaimed(false);
+      setClaimedReferralMilestones({
+        ref_3: false,
+        ref_5: false,
+        ref_10: false,
+      });
       setTotalDepositedGram(0);
     }
     setDailyCheckin(readDailyCheckinState(telegramUser.id));
@@ -692,6 +736,35 @@ export default function App() {
     setIsFirstGramDepositClaimed(true);
     creditBuildTokens(1000, 1000);
   }, [creditBuildTokens, telegramUser.id]);
+
+  const handleClaimReferralMilestone = useCallback(
+    (
+      milestoneId: ReferralMilestoneId,
+      rewardBuild: number,
+      requiredReferrals: number
+    ) => {
+      if (referrals.length < requiredReferrals) return;
+      const claimKey = `build_airdrop_ref_milestone_${milestoneId}_${telegramUser.id}`;
+      try {
+        if (localStorage.getItem(claimKey)) {
+          setClaimedReferralMilestones((prev) => ({
+            ...prev,
+            [milestoneId]: true,
+          }));
+          return;
+        }
+        localStorage.setItem(claimKey, '1');
+      } catch {
+        // Ignore storage error
+      }
+      setClaimedReferralMilestones((prev) => ({
+        ...prev,
+        [milestoneId]: true,
+      }));
+      creditBuildTokens(rewardBuild, rewardBuild);
+    },
+    [creditBuildTokens, referrals.length, telegramUser.id]
+  );
 
   const handleClaimDailyCheckin = useCallback(
     (rewardBuild: number, nextClaimedDaysCount: number) => {
@@ -1505,7 +1578,7 @@ export default function App() {
             <div className="rounded-2xl bg-gradient-to-r from-[#0B1D3A]/95 via-[#0F2952]/95 to-[#0B1D3A]/95 backdrop-blur-xl border border-[#38BDF8]/40 px-4 py-3.5 shadow-[0_16px_40px_rgba(14,165,233,0.32)] flex items-center gap-3.5">
               <div className="relative w-11 h-11 rounded-2xl bg-[#2AABEE]/20 border border-[#38BDF8]/40 flex items-center justify-center shrink-0">
                 <img
-                  src="https://i.ibb.co/TD22kfBv/image.png"
+                  src="/images/token-build.png"
                   alt="BUILD"
                   referrerPolicy="no-referrer"
                   className="w-7 h-7 rounded-full object-cover"
@@ -1689,6 +1762,7 @@ export default function App() {
                 stakedBalances.gram
             ) >= 10
           }
+          claimedReferralMilestones={claimedReferralMilestones}
           onOpenReferrals={() => setActiveTab('referrals')}
           onOpenDepositGram={() =>
             setSheet({
@@ -1698,6 +1772,7 @@ export default function App() {
             })
           }
           onClaimFirstGramDeposit={handleClaimFirstGramDeposit}
+          onClaimReferralMilestone={handleClaimReferralMilestone}
           onClaimDailyCheckin={handleClaimDailyCheckin}
           onClaimChannelReward={handleClaimChannelReward}
           onClaimAirdropNewsReward={handleClaimAirdropNewsReward}

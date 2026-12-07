@@ -39,8 +39,7 @@ const STONFI_SWAP_URLS: Record<string, string> = {
   NOT: 'https://app.ston.fi/swap?chartVisible=false&tt=GRAM&ft=NOT',
 };
 
-const SPOT_MARKETS_HERO_LOGO_URL =
-  'https://i.ibb.co/1Jr0Cknf/file-0000000037488210a9918c703f5595b3.webp';
+const SPOT_MARKETS_HERO_LOGO_URL = '/images/pool-gram-logo.webp';
 
 export const TradeView: React.FC<SecondaryTabProps> = ({ assets }) => {
   const [filter, setFilter] = useState<'all' | 'gainers'>('all');
@@ -284,7 +283,7 @@ export const EarnView: React.FC<{
       name: 'Flexible USDT',
       apy: '9.00%',
       term: 'Unlocks at Airdrop end',
-      iconUrl: 'https://i.ibb.co/m5yDJYKh/Screenshot-20261204-225956.webp',
+      iconUrl: '/images/token-usdt.webp',
     },
     {
       id: 'build-pool',
@@ -292,7 +291,7 @@ export const EarnView: React.FC<{
       name: 'BUILD Pool',
       apy: '6.50%',
       term: 'Unlocks at Airdrop end',
-      iconUrl: 'https://i.ibb.co/TD22kfBv/image.png',
+      iconUrl: '/images/token-build.png',
     },
     {
       id: 'gram-yield',
@@ -300,7 +299,7 @@ export const EarnView: React.FC<{
       name: 'GRAM Staking',
       apy: '5.20%',
       term: 'Unlocks at Airdrop end',
-      iconUrl: 'https://i.ibb.co/3HX9tHM/IMG-20261203-133230-052.jpg',
+      iconUrl: '/images/token-gram.jpg',
     },
   ];
 
@@ -352,7 +351,7 @@ export const EarnView: React.FC<{
           {/* Right Side 9% APY Card Transparent Illustration */}
           <div className="absolute right-2.5 sm:right-5 bottom-0 z-20 pointer-events-none flex items-end justify-end">
             <img
-              src="https://i.ibb.co/NdMb7Bgy/file-000000006c6082439067489ee6980e71.webp"
+              src="/images/slider-usd-apy.webp"
               alt="Earn & Yield"
               referrerPolicy="no-referrer"
               className="h-[130px] sm:h-[148px] w-auto max-w-[148px] sm:max-w-[172px] object-contain object-bottom select-none drop-shadow-[0_12px_20px_rgba(0,0,0,0.4)]"
@@ -412,17 +411,12 @@ export const EarnView: React.FC<{
   );
 };
 
-const AIRDROP_LOGO_URL =
-  'https://i.ibb.co/DHxjyF3n/file-00000000ab9482108e6bbf1afa322d9d.webp';
-const AIRDROP_DAILY_CHECKIN_ICON_URL =
-  'https://i.ibb.co/bMNGHwSg/file-00000000740081f4951729441e57bf4a.webp';
-const AIRDROP_REFERRAL_TASK_ICON_URL =
-  'https://i.ibb.co/G3f4ZRR4/file-00000000f0f881f4b6f39011d92a0ac8.webp';
-const AIRDROP_TELEGRAM_TASK_ICON_URL =
-  'https://i.ibb.co/XkY8d7XX/file-0000000034188210814838e7667a815d.webp';
-const AIRDROP_DEPOSIT_GRAM_ICON_URL =
-  'https://i.ibb.co/Vp3VCCph/file-00000000b7c081f4821ef7eaa55ffbeb.webp';
-const BUILD_TOKEN_LOGO_URL = 'https://i.ibb.co/TD22kfBv/image.png';
+const AIRDROP_LOGO_URL = '/images/hero-airdrop.webp';
+const AIRDROP_DAILY_CHECKIN_ICON_URL = '/images/feature-daily-credit.webp';
+const AIRDROP_REFERRAL_TASK_ICON_URL = '/images/task-invite-friends.webp';
+const AIRDROP_TELEGRAM_TASK_ICON_URL = '/images/task-telegram-channel.webp';
+const AIRDROP_DEPOSIT_GRAM_ICON_URL = '/images/task-deposit-gram.webp';
+const BUILD_TOKEN_LOGO_URL = '/images/token-build.png';
 
 export interface DailyCheckinSlot {
   day: number;
@@ -464,10 +458,8 @@ const TELEGRAM_CHANNEL_MISSIONS: readonly TelegramChannelMissionConfig[] = [
   },
 ];
 
-const AIRDROP_RAIN_ICON_ONE_URL =
-  'https://i.ibb.co/fYtG8L2j/file-0000000004d081f48e309ea693b4d671.webp';
-const AIRDROP_RAIN_ICON_TWO_URL =
-  'https://i.ibb.co/hJcmb7Z3/file-000000006a7c82109fc8a6bc177c988d.webp';
+const AIRDROP_RAIN_ICON_ONE_URL = '/images/pool-build-logo.webp';
+const AIRDROP_RAIN_ICON_TWO_URL = '/images/app-logo.webp';
 
 interface AirdropRainItemConfig {
   id: string;
@@ -579,6 +571,37 @@ const AIRDROP_STARS: readonly SpotStarConfig[] = [
   { id: 'ad-8', leftPercent: 80, topPercent: 66, sizePx: 15, duration: 3.0, delay: 0.8 },
 ];
 
+export type ReferralMilestoneId = 'ref_3' | 'ref_5' | 'ref_10';
+
+export interface ReferralMilestoneMissionConfig {
+  id: ReferralMilestoneId;
+  requiredReferrals: 3 | 5 | 10;
+  title: string;
+  rewardBuild: number;
+}
+
+export const REFERRAL_MILESTONE_MISSIONS: readonly ReferralMilestoneMissionConfig[] =
+  [
+    {
+      id: 'ref_3',
+      requiredReferrals: 3,
+      title: 'Invite 3 Friends',
+      rewardBuild: 1000,
+    },
+    {
+      id: 'ref_5',
+      requiredReferrals: 5,
+      title: 'Invite 5 Friends',
+      rewardBuild: 1500,
+    },
+    {
+      id: 'ref_10',
+      requiredReferrals: 10,
+      title: 'Invite 10 Friends',
+      rewardBuild: 4000,
+    },
+  ];
+
 export interface RewardsViewProps {
   telegramId: string | number;
   referralsCount?: number;
@@ -588,9 +611,15 @@ export interface RewardsViewProps {
   isAirdropNewsRewardClaimed: boolean;
   isFirstGramDepositClaimed: boolean;
   canClaimFirstGramDeposit: boolean;
+  claimedReferralMilestones?: Record<ReferralMilestoneId, boolean>;
   onOpenReferrals: () => void;
   onOpenDepositGram: () => void;
   onClaimFirstGramDeposit: () => void;
+  onClaimReferralMilestone?: (
+    milestoneId: ReferralMilestoneId,
+    rewardBuild: number,
+    requiredReferrals: number
+  ) => void;
   onClaimDailyCheckin: (rewardBuild: number, nextClaimedDaysCount: number) => void;
   onClaimChannelReward: () => void;
   onClaimAirdropNewsReward: () => void;
@@ -605,9 +634,15 @@ export const RewardsView: React.FC<RewardsViewProps> = ({
   isAirdropNewsRewardClaimed,
   isFirstGramDepositClaimed,
   canClaimFirstGramDeposit,
+  claimedReferralMilestones = {
+    ref_3: false,
+    ref_5: false,
+    ref_10: false,
+  },
   onOpenReferrals,
   onOpenDepositGram,
   onClaimFirstGramDeposit,
+  onClaimReferralMilestone,
   onClaimDailyCheckin,
   onClaimChannelReward,
   onClaimAirdropNewsReward,
@@ -1005,6 +1040,115 @@ export const RewardsView: React.FC<RewardsViewProps> = ({
               Invite
             </button>
           </div>
+
+          {/* Referral Milestone Tasks: 3 Referrals (+1,000 BUILD), 5 Referrals (+1,500 BUILD), 10 Referrals (+4,000 BUILD) */}
+          {REFERRAL_MILESTONE_MISSIONS.map((milestone) => {
+            const isClaimed = Boolean(
+              claimedReferralMilestones[milestone.id]
+            );
+            const canClaim =
+              !isClaimed && referralsCount >= milestone.requiredReferrals;
+            const currentProgress = Math.min(
+              referralsCount,
+              milestone.requiredReferrals
+            );
+
+            const handleRowClick = () => {
+              if (isClaimed) return;
+              if (canClaim) {
+                onClaimReferralMilestone?.(
+                  milestone.id,
+                  milestone.rewardBuild,
+                  milestone.requiredReferrals
+                );
+              } else {
+                onOpenReferrals();
+              }
+            };
+
+            return (
+              <div
+                key={milestone.id}
+                onClick={handleRowClick}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    handleRowClick();
+                  }
+                }}
+                className="flex items-center justify-between gap-3.5 py-1 cursor-pointer group transition-opacity active:opacity-80"
+              >
+                <div className="flex items-center gap-3.5 min-w-0 flex-1">
+                  <img
+                    src={AIRDROP_REFERRAL_TASK_ICON_URL}
+                    alt={milestone.title}
+                    referrerPolicy="no-referrer"
+                    className="w-11 h-11 sm:w-12 sm:h-12 object-contain shrink-0 select-none"
+                  />
+
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="flex items-center gap-1.5">
+                      <p className="text-[15px] sm:text-[17px] font-semibold text-white leading-snug tracking-tight truncate">
+                        {milestone.title}
+                      </p>
+                      <span className="font-mono-num text-xs font-semibold text-[#38BDF8] shrink-0">
+                        ({currentProgress}/{milestone.requiredReferrals})
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 text-xs sm:text-[13px] leading-snug">
+                      <span className="inline-flex items-center gap-1 font-mono-num font-bold text-emerald-400">
+                        <img
+                          src={BUILD_TOKEN_LOGO_URL}
+                          alt="BUILD"
+                          referrerPolicy="no-referrer"
+                          className="w-4 h-4 rounded-full object-cover shrink-0"
+                        />
+                        <span>
+                          +{milestone.rewardBuild.toLocaleString('en-US')} BUILD
+                        </span>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {isClaimed ? (
+                  <div className="min-w-[78px] text-emerald-400 text-xs sm:text-sm font-semibold flex items-center justify-end gap-1.5 shrink-0">
+                    <CheckCircle2 className="w-4 h-4 shrink-0" />
+                    <span>Claimed</span>
+                  </div>
+                ) : canClaim ? (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onClaimReferralMilestone?.(
+                        milestone.id,
+                        milestone.rewardBuild,
+                        milestone.requiredReferrals
+                      );
+                    }}
+                    className="min-w-[78px] px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-semibold text-center shrink-0 shadow-[0_6px_16px_rgba(16,185,129,0.28)] transition-all active:scale-95"
+                  >
+                    Claim
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onOpenReferrals();
+                    }}
+                    className="min-w-[78px] px-4 py-2 rounded-xl bg-gradient-to-r from-[#2AABEE] to-[#0284C7] hover:brightness-110 text-xs font-semibold text-white text-center shrink-0 shadow-[0_6px_16px_rgba(42,171,238,0.28)] transition-all active:scale-95"
+                  >
+                    Invite
+                  </button>
+                )}
+              </div>
+            );
+          })}
 
           {/* Task 3: Deposit First 10 GRAM (+1,000 BUILD Reward, Frameless Row) */}
           <div

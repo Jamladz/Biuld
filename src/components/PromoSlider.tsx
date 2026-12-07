@@ -192,6 +192,9 @@ export const PromoSlider: React.FC<PromoSliderProps> = ({
                       <img
                         src={frame.imageUrl}
                         alt={frame.title}
+                        loading="eager"
+                        decoding="async"
+                        fetchPriority={index <= 1 ? 'high' : 'auto'}
                         referrerPolicy="no-referrer"
                         onError={() =>
                           setBrokenImages((prev) => ({ ...prev, [frame.id]: true }))

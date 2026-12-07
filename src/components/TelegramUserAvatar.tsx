@@ -69,6 +69,9 @@ export const TelegramUserAvatar: React.FC<TelegramUserAvatarProps> = ({
           key={activeSrc}
           src={activeSrc}
           alt={alt}
+          loading="eager"
+          decoding="async"
+          fetchPriority="high"
           referrerPolicy="no-referrer"
           onLoad={(e) => {
             const img = e.currentTarget;
@@ -80,7 +83,7 @@ export const TelegramUserAvatar: React.FC<TelegramUserAvatarProps> = ({
             setIsImageValid(true);
           }}
           onError={advanceCandidate}
-          className={`absolute inset-0 w-full h-full object-cover rounded-full transition-opacity duration-200 ${
+          className={`absolute inset-0 w-full h-full object-cover rounded-full transition-opacity duration-150 ${
             isImageValid ? 'opacity-100' : 'opacity-0 pointer-events-none'
           }`}
         />

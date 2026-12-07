@@ -29,7 +29,7 @@ export const SUPPORTED_MARKET_TOKENS: readonly SupportedMarketToken[] = [
     defaultPoolAddress: 'EQCGScrZe1xbyWqWDvdI6mzP-GAcAWFv6ZXuaJOuSqemxku4',
     ohlcvTokenRole: 'quote',
     decimals: 9,
-    iconUrl: 'https://i.ibb.co/3HX9tHM/IMG-20261203-133230-052.jpg',
+    iconUrl: '/images/token-gram.jpg',
     description:
       'Native layer-1 coin of the TON (Gram) blockchain powering network transactions, validator staking, smart contracts, and on-chain liquidity.',
     explorerUrl:
@@ -44,7 +44,7 @@ export const SUPPORTED_MARKET_TOKENS: readonly SupportedMarketToken[] = [
     defaultPoolAddress: 'EQD7AY9ov7urTou069yON36pH0Okd-bpd1hxYxA5-Sp54Cza',
     ohlcvTokenRole: 'base',
     decimals: 9,
-    iconUrl: 'https://i.ibb.co/6R1kdKy4/IMG-20261203-133247-554.jpg',
+    iconUrl: '/images/token-dogs.jpg',
     description:
       'Telegram-native community meme token inspired by Spotty, built natively on the TON Jetton standard.',
     explorerUrl:
@@ -59,7 +59,7 @@ export const SUPPORTED_MARKET_TOKENS: readonly SupportedMarketToken[] = [
     defaultPoolAddress: 'EQCaY8Ifl2S6lRBMBJeY35LIuMXPc8JfItWG4tl7lBGrSoR2',
     ohlcvTokenRole: 'base',
     decimals: 9,
-    iconUrl: 'https://i.ibb.co/b5x31Tq5/IMG-20261203-133304-317.jpg',
+    iconUrl: '/images/token-not.jpg',
     description:
       'Flagship Web3 gaming and community token in the Telegram Mini App ecosystem on the TON blockchain.',
     explorerUrl:
@@ -74,7 +74,7 @@ export const SUPPORTED_MARKET_TOKENS: readonly SupportedMarketToken[] = [
     defaultPoolAddress: 'EQBka2QNtPb0sTQexdn9c6eMFK6ueZtzqEMcYLanm5LRpHyd',
     ohlcvTokenRole: 'base',
     decimals: 9,
-    iconUrl: 'https://i.ibb.co/TD22kfBv/image.png',
+    iconUrl: '/images/token-build.png',
     description:
       'Official ecosystem utility token on TON powering community builders, rewards, and mini-app integrations.',
     explorerUrl:
@@ -89,7 +89,7 @@ export const SUPPORTED_MARKET_TOKENS: readonly SupportedMarketToken[] = [
     defaultPoolAddress: 'EQCGScrZe1xbyWqWDvdI6mzP-GAcAWFv6ZXuaJOuSqemxku4',
     ohlcvTokenRole: 'base',
     decimals: 6,
-    iconUrl: 'https://i.ibb.co/m5yDJYKh/Screenshot-20261204-225956.webp',
+    iconUrl: '/images/token-usdt.webp',
     description:
       'Official USD-pegged Tether stablecoin issued natively on the TON blockchain (Jetton Master).',
     explorerUrl:

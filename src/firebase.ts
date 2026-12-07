@@ -4,14 +4,15 @@ import {
   collection,
   doc,
   getDoc,
-  getDocFromServer,
   getDocs,
   getFirestore,
+  initializeFirestore,
   limit,
   onSnapshot,
   query,
   serverTimestamp,
   setDoc,
+  setLogLevel,
   updateDoc,
   where,
 } from 'firebase/firestore';
@@ -23,8 +24,27 @@ import {
   WithdrawalStatus,
 } from './types/wallet';
 
+// Silence internal @firebase/firestore WebChannel 10s offline probe warnings
+// while auto-detecting long-polling for restricted iframe / Telegram WebView networks
+setLogLevel('silent');
+
 const app = initializeApp(firebaseConfig);
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+
+function createFirestoreInstance() {
+  try {
+    return initializeFirestore(
+      app,
+      {
+        experimentalAutoDetectLongPolling: true,
+      },
+      firebaseConfig.firestoreDatabaseId
+    );
+  } catch {
+    return getFirestore(app, firebaseConfig.firestoreDatabaseId);
+  }
+}
+
+export const db = createFirestoreInstance();
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 
@@ -76,7 +96,6 @@ export function handleFirestoreError(
     operationType,
     path,
   };
-  console.error('Firestore Error: ', JSON.stringify(errInfo));
   throw new Error(JSON.stringify(errInfo));
 }
 
@@ -101,18 +120,16 @@ export function clampBalance(val: number): number {
   return Math.min(MAX_TOKEN_BALANCE, val);
 }
 
-// Validate connection to Firestore on startup
+// Warm connection to Firestore on startup without throwing on offline/long-polling fallback
 async function testConnection() {
   try {
-    await getDocFromServer(doc(db, 'test', 'connection'));
-  } catch (error) {
-    if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.error('Please check your Firebase configuration.');
-    }
+    await getDoc(doc(db, 'test', 'connection'));
+  } catch {
+    // Client operates seamlessly with local persistence until connection is established
   }
 }
 
-testConnection();
+void testConnection();
 
 export async function signInWithGooglePopup() {
   return signInWithPopup(auth, googleProvider);

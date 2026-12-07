@@ -3,9 +3,8 @@ import { ArrowLeft } from 'lucide-react';
 import { motion } from 'motion/react';
 import { StakingPoolPage } from './StakingPoolPage';
 
-const BUILD_POOL_HERO_LOGO_URL =
-  'https://i.ibb.co/fYtG8L2j/file-0000000004d081f48e309ea693b4d671.webp';
-const BUILD_TOKEN_ICON_URL = 'https://i.ibb.co/TD22kfBv/image.png';
+const BUILD_POOL_HERO_LOGO_URL = '/images/pool-build-logo.webp';
+const BUILD_TOKEN_ICON_URL = '/images/token-build.png';
 
 interface BuildPoolViewProps {
   availableBalance: number;
@@ -43,26 +42,22 @@ const BUILD_POOL_BENEFITS = [
   {
     id: 'build-apy',
     title: '6.50% APY in BUILD Token',
-    iconUrl:
-      'https://i.ibb.co/Xf7Wq74m/file-000000005dfc81f48d9a41f517c093d8.webp',
+    iconUrl: '/images/feature-apy-token.webp',
   },
   {
     id: 'daily-payout',
     title: 'Credited to Your Account Daily',
-    iconUrl:
-      'https://i.ibb.co/bMNGHwSg/file-00000000740081f4951729441e57bf4a.webp',
+    iconUrl: '/images/feature-daily-credit.webp',
   },
   {
     id: 'zero-fees',
     title: 'Zero Fees',
-    iconUrl:
-      'https://i.ibb.co/svj1zmtg/file-000000004d9481f4bb912c8a7e76cb17.webp',
+    iconUrl: '/images/feature-zero-fees.webp',
   },
   {
     id: 'airdrop-unlock',
     title: 'Unlocked at the End of the Airdrop',
-    iconUrl:
-      'https://i.ibb.co/HfP4KKBL/file-00000000eacc81f4a88cf88ed731a008.webp',
+    iconUrl: '/images/feature-unlocked-airdrop.webp',
   },
 ] as const;
 

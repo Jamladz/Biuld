@@ -1,0 +1,44 @@
+# مجلد صور وأيقونات التطبيق (`public/images`)
+
+ارفع الصور والأيقونات الخاصة بالتطبيق داخل هذا المجلد (`public/images/`) بنفس الأسماء التالية بالضبط:
+
+## 1. الشريط العلوي وشعار التطبيق (Header & App Icons)
+- `app-logo.webp` : شعار التطبيق العلوي بجانب كلمة Build
+- `header-referral-icon.webp` : أيقونة زر الإحالة في الشريط العلوي
+- `header-analytics-icon.webp` : أيقونة زر التحليلات (Portfolio Analytics) في الشريط العلوي
+- `favicon.jpg` : أيقونة المتصفح المصغرة (Favicon)
+- `og-banner.png` : صورة معاينة الرابط عند مشاركته في تلجرام (OpenGraph Banner)
+
+## 2. أيقونات العملات الخمس (Token Icons)
+- `token-usdt.webp` : أيقونة عملة USDT (Tether USD)
+- `token-build.png` : أيقونة عملة BUILD
+- `token-gram.jpg` : أيقونة عملة GRAM
+- `token-dogs.jpg` : أيقونة عملة DOGS
+- `token-not.jpg` : أيقونة عملة NOT (Notcoin)
+
+## 3. بطاقات العرض المتحركة في الصفحة الرئيسية (Home Promo Slider)
+- `slider-winter-season.webp` : صورة البطاقة الأولى (Winter Season)
+- `slider-referrals.webp` : صورة البطاقة الثانية (Friend Referrals)
+- `slider-google-play.webp` : صورة البطاقة الثالثة (Launching Soon on Google Play)
+- `slider-usd-apy.webp` : صورة البطاقة الرابعة (Earn Up to 9% APY on USD + بطاقة صفحة Earn)
+- `slider-community.webp` : صورة البطاقة الخامسة (Join the BUILD Community)
+
+## 4. الشعارات الكبيرة أعلى الصفحات وأحواض التخزين (Hero Logos & Staking Pools)
+- `hero-winter-season.webp` : الشعار الكبير أعلى صفحة Winter Season
+- `hero-referrals.webp` : الشعار الكبير أعلى صفحة الإحالات (Invite Friends)
+- `hero-airdrop.webp` : الشعار الكبير أعلى صفحة Airdrop
+- `hero-market.png` : الشعار الكبير أعلى صفحتي Market و Spot Markets (Trade)
+- `pool-usd-logo.webp` : شعار حوض Earn Up to 9% APY on USD (ومهمة Stake 20 USD)
+- `pool-build-logo.webp` : شعار حوض Earn Up to 6.50% APY on BUILD (ومهمة Stake 10,000 BUILD)
+- `pool-gram-logo.webp` : شعار حوض Earn Up to 5.20% APY on GRAM (ومهمة Stake 30 GRAM)
+
+## 5. أيقونات المميزات والمهام والنوافذ المنبثقة (Features, Tasks & Modals)
+- `feature-apy-token.webp` : أيقونة ميزة نسبة الربح (APY in Token) في صفحات Staking
+- `feature-daily-credit.webp` : أيقونة (Credited Daily) وأيقونة مهمة التسجيل اليومي (Daily Check-in)
+- `feature-zero-fees.webp` : أيقونة ميزة (Zero Fees) في صفحات Staking
+- `feature-unlocked-airdrop.webp` : أيقونة ميزة (Unlocked at the End of the Airdrop) في صفحات Staking
+- `task-invite-friends.webp` : أيقونة مهمة دعوة الأصدقاء (Invite Friends) في صفحتي Airdrop و Winter Season
+- `task-deposit-gram.webp` : أيقونة مهمة إيداع 10 GRAM (Deposit First 10 GRAM) في صفحة Airdrop
+- `task-telegram-channel.webp` : أيقونة مهام الاشتراك في قنوات تلجرام في صفحة Airdrop
+- `modal-coming-soon.png` : صورة نافذة قريباً (Coming Soon)
+- `modal-play-store.png` : صورة نافذة متجر تطبيقات جوجل (Google Play Store)

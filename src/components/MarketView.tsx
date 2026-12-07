@@ -186,8 +186,7 @@ function formatTimeOnly(iso: string | null): string {
   }
 }
 
-const MARKET_HERO_LOGO_URL =
-  'https://i.ibb.co/XxqV2V7V/file-000000008e8481f4aed6321fdc63eb95.png';
+const MARKET_HERO_LOGO_URL = '/images/hero-market.png';
 
 export const MarketView: React.FC<MarketViewProps> = ({
   tokens,

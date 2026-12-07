@@ -3,10 +3,8 @@ import { ArrowLeft } from 'lucide-react';
 import { motion } from 'motion/react';
 import { StakingPoolPage } from './StakingPoolPage';
 
-const GRAM_STAKING_HERO_LOGO_URL =
-  'https://i.ibb.co/1Jr0Cknf/file-0000000037488210a9918c703f5595b3.webp';
-const GRAM_TOKEN_ICON_URL =
-  'https://i.ibb.co/3HX9tHM/IMG-20261203-133230-052.jpg';
+const GRAM_STAKING_HERO_LOGO_URL = '/images/pool-gram-logo.webp';
+const GRAM_TOKEN_ICON_URL = '/images/token-gram.jpg';
 
 interface GramStakingViewProps {
   availableBalance: number;
@@ -44,26 +42,22 @@ const GRAM_STAKING_BENEFITS = [
   {
     id: 'gram-apy',
     title: '5.20% Steady APY on GRAM',
-    iconUrl:
-      'https://i.ibb.co/Xf7Wq74m/file-000000005dfc81f48d9a41f517c093d8.webp',
+    iconUrl: '/images/feature-apy-token.webp',
   },
   {
     id: 'daily-payout',
     title: 'Credited to Your Account Daily',
-    iconUrl:
-      'https://i.ibb.co/bMNGHwSg/file-00000000740081f4951729441e57bf4a.webp',
+    iconUrl: '/images/feature-daily-credit.webp',
   },
   {
     id: 'zero-fees',
     title: 'Zero Staking or Unstaking Fees',
-    iconUrl:
-      'https://i.ibb.co/svj1zmtg/file-000000004d9481f4bb912c8a7e76cb17.webp',
+    iconUrl: '/images/feature-zero-fees.webp',
   },
   {
     id: 'airdrop-unlock',
     title: 'Unlocked at the End of the Airdrop',
-    iconUrl:
-      'https://i.ibb.co/HfP4KKBL/file-00000000eacc81f4a88cf88ed731a008.webp',
+    iconUrl: '/images/feature-unlocked-airdrop.webp',
   },
 ] as const;
 

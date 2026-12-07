@@ -14,11 +14,9 @@ import { CryptoAsset, WalletAction } from '../types/wallet';
 import { CryptoIcon } from './CryptoIcons';
 import { executeTonConnectDeposit } from '../utils/tonConnect';
 
-const COMING_SOON_LOGO_URL =
-  'https://i.ibb.co/jkft7fmg/file-000000006a7c82109fc8a6bc177c988d.png';
+const COMING_SOON_LOGO_URL = '/images/modal-coming-soon.png';
 
-const PLAY_STORE_LOGO_URL =
-  'https://i.ibb.co/ccHf9vwC/ei-1790069735597-removebg-preview.png';
+const PLAY_STORE_LOGO_URL = '/images/modal-play-store.png';
 
 export type SheetState =
   | { kind: 'closed' }

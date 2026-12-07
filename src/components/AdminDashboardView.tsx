@@ -30,11 +30,11 @@ import { CryptoIcon } from './CryptoIcons';
 import { TelegramUserAvatar } from './TelegramUserAvatar';
 
 const TOKEN_ICONS: Record<string, string> = {
-  USDT: 'https://i.ibb.co/m5yDJYKh/Screenshot-20261204-225956.webp',
-  BUILD: 'https://i.ibb.co/TD22kfBv/image.png',
-  GRAM: 'https://i.ibb.co/3HX9tHM/IMG-20261203-133230-052.jpg',
-  DOGS: 'https://i.ibb.co/6R1kdKy4/IMG-20261203-133247-554.jpg',
-  NOT: 'https://i.ibb.co/b5x31Tq5/IMG-20261203-133304-317.jpg',
+  USDT: '/images/token-usdt.webp',
+  BUILD: '/images/token-build.png',
+  GRAM: '/images/token-gram.jpg',
+  DOGS: '/images/token-dogs.jpg',
+  NOT: '/images/token-not.jpg',
 };
 
 interface AdminDashboardViewProps {

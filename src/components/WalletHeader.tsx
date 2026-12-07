@@ -4,12 +4,9 @@ import { TelegramUserInfo } from '../types/wallet';
 import { isAdminTelegramUser } from '../utils/telegram';
 import { TelegramUserAvatar } from './TelegramUserAvatar';
 
-const APP_LOGO_URL =
-  'https://i.ibb.co/hJcmb7Z3/file-000000006a7c82109fc8a6bc177c988d.webp';
-const SLOT_ONE_ICON_URL =
-  'https://i.ibb.co/fVZ5s7YP/file-00000000e1908210b3c32f17f41ce58a.webp';
-const ANALYTICS_ICON_URL =
-  'https://i.ibb.co/1tLPBw01/file-00000000b5e08210a16152eaa5f0255b.webp';
+const APP_LOGO_URL = '/images/app-logo.webp';
+const SLOT_ONE_ICON_URL = '/images/header-referral-icon.webp';
+const ANALYTICS_ICON_URL = '/images/header-analytics-icon.webp';
 
 interface WalletHeaderProps {
   user: TelegramUserInfo;
@@ -57,6 +54,9 @@ export const WalletHeader: React.FC<WalletHeaderProps> = ({
               <img
                 src={APP_LOGO_URL}
                 alt="Build Logo"
+                loading="eager"
+                decoding="async"
+                fetchPriority="high"
                 referrerPolicy="no-referrer"
                 onError={() => setLogoError(true)}
                 className="w-7 h-7 object-contain shrink-0 select-none"
@@ -149,6 +149,9 @@ export const WalletHeader: React.FC<WalletHeaderProps> = ({
                 <img
                   src={SLOT_ONE_ICON_URL}
                   alt="Quick Action"
+                  loading="eager"
+                  decoding="async"
+                  fetchPriority="high"
                   referrerPolicy="no-referrer"
                   onError={() => setSlotOneIconError(true)}
                   className="w-6 h-6 object-contain"
@@ -173,6 +176,9 @@ export const WalletHeader: React.FC<WalletHeaderProps> = ({
                 <img
                   src={ANALYTICS_ICON_URL}
                   alt="Portfolio Analytics"
+                  loading="eager"
+                  decoding="async"
+                  fetchPriority="high"
                   referrerPolicy="no-referrer"
                   onError={() => setAnalyticsIconError(true)}
                   className="w-6 h-6 object-contain"

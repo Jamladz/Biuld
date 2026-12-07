@@ -13,19 +13,13 @@ import {
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 
-const WINTER_SEASON_LOGO_URL =
-  'https://i.ibb.co/zWPC2LVb/file-000000008990821098b47b983ca8050c.webp';
+const WINTER_SEASON_LOGO_URL = '/images/hero-winter-season.webp';
 
-const USD_STAKE_ICON_URL =
-  'https://i.ibb.co/0ycPd6JD/file-00000000a9dc81f4baf314176d8bbc99.webp';
-const BUILD_STAKE_ICON_URL =
-  'https://i.ibb.co/fYtG8L2j/file-0000000004d081f48e309ea693b4d671.webp';
-const GRAM_STAKE_ICON_URL =
-  'https://i.ibb.co/1Jr0Cknf/file-0000000037488210a9918c703f5595b3.webp';
-const REFERRAL_TASK_ICON_URL =
-  'https://i.ibb.co/G3f4ZRR4/file-00000000f0f881f4b6f39011d92a0ac8.webp';
-const DAILY_CHECKIN_ICON_URL =
-  'https://i.ibb.co/bMNGHwSg/file-00000000740081f4951729441e57bf4a.webp';
+const USD_STAKE_ICON_URL = '/images/pool-usd-logo.webp';
+const BUILD_STAKE_ICON_URL = '/images/pool-build-logo.webp';
+const GRAM_STAKE_ICON_URL = '/images/pool-gram-logo.webp';
+const REFERRAL_TASK_ICON_URL = '/images/task-invite-friends.webp';
+const DAILY_CHECKIN_ICON_URL = '/images/feature-daily-credit.webp';
 
 const XP_STAKE_USD_REWARD = 1000;
 const XP_STAKE_BUILD_REWARD = 1000;
