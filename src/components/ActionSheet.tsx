@@ -4,6 +4,7 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   CheckCircle2,
+  ClipboardPaste,
   Loader2,
   Wallet,
   X,
@@ -65,13 +66,18 @@ export const ActionSheet: React.FC<ActionSheetProps> = ({
 }) => {
   const isOpen = sheet.kind !== 'closed';
   const isPlayStore = sheet.kind === 'play_store';
-  const isDepositFlow =
-    sheet.kind === 'action' && sheet.action === 'deposit';
-  const isWithdrawFlow =
-    sheet.kind === 'action' && sheet.action === 'withdraw';
 
+  const isAssetSheet = sheet.kind === 'asset';
+  const isDirectDeposit =
+    sheet.kind === 'action' && sheet.action === 'deposit';
+  const isDirectWithdraw =
+    sheet.kind === 'action' && sheet.action === 'withdraw';
+  const isDepositOrWithdrawSheet =
+    isAssetSheet || isDirectDeposit || isDirectWithdraw;
+
+  const [flowMode, setFlowMode] = useState<'withdraw' | 'deposit'>('withdraw');
   const [selectedAssetId, setSelectedAssetId] = useState<string>('gram');
-  const [amountInput, setAmountInput] = useState<string>('10');
+  const [amountInput, setAmountInput] = useState<string>('');
   const [withdrawAddressInput, setWithdrawAddressInput] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -86,35 +92,75 @@ export const ActionSheet: React.FC<ActionSheetProps> = ({
   } | null>(null);
 
   useEffect(() => {
-    if (sheet.kind === 'action' && sheet.action === 'deposit') {
+    if (sheet.kind === 'asset') {
+      setFlowMode('withdraw');
+      setSelectedAssetId(sheet.asset.id);
+      setAmountInput('');
+      setWithdrawAddressInput('');
+      setIsSubmitting(false);
+      setErrorMessage(null);
+      setDepositSuccess(null);
+      setWithdrawSuccess(null);
+    } else if (sheet.kind === 'action' && sheet.action === 'deposit') {
+      setFlowMode('deposit');
       setSelectedAssetId(sheet.preselectedAssetId || 'gram');
       setAmountInput('10');
+      setWithdrawAddressInput('');
       setIsSubmitting(false);
       setErrorMessage(null);
       setDepositSuccess(null);
       setWithdrawSuccess(null);
     } else if (sheet.kind === 'action' && sheet.action === 'withdraw') {
+      setFlowMode('withdraw');
       const firstWithBalance =
         assets.find((a) => a.balance > 0)?.id ||
         sheet.preselectedAssetId ||
         'build';
       setSelectedAssetId(sheet.preselectedAssetId || firstWithBalance);
       setAmountInput('');
-      setWithdrawAddressInput(tonRawAddress || '');
+      setWithdrawAddressInput('');
       setIsSubmitting(false);
       setErrorMessage(null);
       setDepositSuccess(null);
       setWithdrawSuccess(null);
     }
-  }, [sheet, tonRawAddress]);
+  }, [sheet]);
 
   const selectedAsset =
     assets.find((a) => a.id === selectedAssetId) ||
+    (sheet.kind === 'asset' ? sheet.asset : undefined) ||
     assets.find((a) => a.id === 'gram') ||
     assets[0];
 
   const gramAsset = assets.find((a) => a.id === 'gram');
   const gramPriceUsd = gramAsset?.priceUsd ?? 0;
+
+  const handleSwitchMode = (nextMode: 'withdraw' | 'deposit') => {
+    setFlowMode(nextMode);
+    setErrorMessage(null);
+    setDepositSuccess(null);
+    setWithdrawSuccess(null);
+    if (nextMode === 'deposit' && !amountInput) {
+      setAmountInput('10');
+    } else if (nextMode === 'withdraw') {
+      setAmountInput('');
+      setWithdrawAddressInput('');
+    }
+  };
+
+  const handlePasteWalletAddress = async () => {
+    try {
+      if (navigator.clipboard?.readText) {
+        const text = await navigator.clipboard.readText();
+        if (text && text.trim()) {
+          setWithdrawAddressInput(text.trim());
+          setErrorMessage(null);
+        }
+      }
+    } catch {
+      // Clipboard read permission denied or unavailable; user can paste directly into input
+    }
+  };
 
   const handleConfirmDeposit = async () => {
     if (!selectedAsset) return;
@@ -169,7 +215,7 @@ export const ActionSheet: React.FC<ActionSheetProps> = ({
     const cleanAddress = withdrawAddressInput.trim();
     if (!cleanAddress || cleanAddress.length < 16) {
       setErrorMessage(
-        'Please enter a valid TON network wallet address (e.g. UQ... or EQ...).'
+        'Please enter a valid destination TON wallet address (e.g. UQ... or EQ...).'
       );
       return;
     }
@@ -221,10 +267,10 @@ export const ActionSheet: React.FC<ActionSheetProps> = ({
           role="dialog"
           aria-modal="true"
           aria-label={
-            isDepositFlow
-              ? 'Deposit via TON Connect'
-              : isWithdrawFlow
-              ? 'Withdraw Coins to TON Wallet'
+            isDepositOrWithdrawSheet
+              ? flowMode === 'withdraw'
+                ? 'Withdraw Coins to TON Wallet'
+                : 'Deposit via TON Connect'
               : isPlayStore
               ? 'Launching Soon on Google Play'
               : 'Coming Soon'
@@ -240,8 +286,8 @@ export const ActionSheet: React.FC<ActionSheetProps> = ({
             className="fixed inset-0 bg-black/70 backdrop-blur-sm"
           />
 
-          {isDepositFlow ? (
-            /* Real TON Connect Deposit Sheet */
+          {isDepositOrWithdrawSheet ? (
+            /* Unified Withdraw & Deposit Sheet (Opens on Coin Click, Withdraw Button, or Deposit Button) */
             <motion.div
               initial={{ y: '100%' }}
               animate={{ y: 0 }}
@@ -268,239 +314,246 @@ export const ActionSheet: React.FC<ActionSheetProps> = ({
                 </button>
               </div>
 
-              {!isTonWalletConnected ? (
-                <div className="relative z-10 py-6 flex flex-col items-center text-center space-y-4">
-                  <div className="w-16 h-16 rounded-2xl bg-[#2AABEE]/20 border border-[#7DD3FC]/40 flex items-center justify-center text-white shadow-[0_8px_24px_rgba(42,171,238,0.3)]">
-                    <Wallet className="w-8 h-8" />
-                  </div>
+              {/* Segmented Mode Switcher: Withdraw | Deposit */}
+              <div className="relative z-10 mb-3.5 grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-[#111520]/85 border border-white/15 backdrop-blur-md">
+                <button
+                  type="button"
+                  onClick={() => handleSwitchMode('withdraw')}
+                  className={`h-10 rounded-xl font-display text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all ${
+                    flowMode === 'withdraw'
+                      ? 'bg-gradient-to-r from-[#2AABEE] to-[#0284C7] text-white shadow-[0_6px_16px_rgba(42,171,238,0.35)]'
+                      : 'text-slate-300 hover:text-white'
+                  }`}
+                >
+                  <ArrowUpRight className="w-4 h-4" />
+                  <span>Withdraw</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSwitchMode('deposit')}
+                  className={`h-10 rounded-xl font-display text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all ${
+                    flowMode === 'deposit'
+                      ? 'bg-gradient-to-r from-[#2AABEE] to-[#0284C7] text-white shadow-[0_6px_16px_rgba(42,171,238,0.35)]'
+                      : 'text-slate-300 hover:text-white'
+                  }`}
+                >
+                  <ArrowDownLeft className="w-4 h-4" />
+                  <span>Deposit</span>
+                </button>
+              </div>
 
-                  <div className="space-y-1.5 max-w-sm">
-                    <h3 className="text-xl font-bold text-white">
-                      Connect TON Wallet to Deposit
-                    </h3>
-                    <p className="text-xs sm:text-sm text-slate-200/90 leading-relaxed">
-                      You must connect your external TON wallet via TON Connect
-                      before depositing funds. Once connected, your deposited
-                      tokens are transferred automatically and credited to your
-                      balance.
-                    </p>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => void onConnectTonWallet?.()}
-                    className="w-full h-12 rounded-2xl bg-gradient-to-r from-[#2AABEE] to-[#0284C7] hover:brightness-110 text-white text-sm font-semibold flex items-center justify-center gap-2 shadow-[0_8px_22px_rgba(42,171,238,0.35)] transition-all active:scale-[0.98]"
-                  >
-                    <Wallet className="w-4 h-4" />
-                    <span>Connect Wallet via TON Connect</span>
-                  </button>
-                </div>
-              ) : depositSuccess ? (
-                <div className="relative z-10 py-6 flex flex-col items-center text-center space-y-4">
-                  <div className="w-16 h-16 rounded-2xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-emerald-300 shadow-[0_8px_24px_rgba(16,185,129,0.28)]">
-                    <CheckCircle2 className="w-8 h-8" />
-                  </div>
-
-                  <div className="space-y-1">
-                    <span className="px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-[11px] font-semibold text-emerald-300">
-                      TON Connect Transfer Confirmed
-                    </span>
-                    <h3 className="text-2xl font-bold text-white pt-1 font-mono-num">
-                      +{depositSuccess.amount.toLocaleString('en-US')}{' '}
-                      {depositSuccess.symbol}
-                    </h3>
-                    <p className="text-xs sm:text-sm text-slate-300 max-w-xs">
-                      Your deposit has been sent via TON Connect and credited
-                      directly to your BUILD Wallet balance.
-                    </p>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={onClose}
-                    className="w-full h-12 rounded-2xl bg-gradient-to-r from-[#2AABEE] to-[#0284C7] text-white text-sm font-semibold shadow-[0_8px_22px_rgba(42,171,238,0.3)] hover:brightness-110 transition-all active:scale-[0.98]"
-                  >
-                    Done
-                  </button>
-                </div>
-              ) : (
-                <div className="relative z-10 space-y-4 pt-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <div className="w-9 h-9 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center text-white">
-                        <ArrowDownLeft className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <h3 className="text-base sm:text-lg font-bold text-white leading-tight">
-                          Instant TON Connect Deposit
-                        </h3>
-                        <p className="text-[11px] text-sky-100/85">
-                          Automatic transfer from your connected wallet
-                        </p>
-                      </div>
+              {flowMode === 'deposit' ? (
+                /* DEPOSIT VIEW */
+                !isTonWalletConnected ? (
+                  <div className="relative z-10 py-5 flex flex-col items-center text-center space-y-4">
+                    <div className="w-16 h-16 rounded-2xl bg-[#2AABEE]/20 border border-[#7DD3FC]/40 flex items-center justify-center text-white shadow-[0_8px_24px_rgba(42,171,238,0.3)]">
+                      <Wallet className="w-8 h-8" />
                     </div>
 
-                    <span className="px-2.5 py-1 rounded-xl bg-black/30 backdrop-blur-md border border-white/15 font-mono-num text-[11px] font-semibold text-emerald-300 flex items-center gap-1.5 shrink-0">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                      {tonShortAddress}
-                    </span>
-                  </div>
-
-                  {/* Select Token to Deposit */}
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-medium text-slate-200">
-                      Select Asset
-                    </label>
-                    <div className="grid grid-cols-5 gap-1.5">
-                      {assets.map((asset) => {
-                        const isSelected = asset.id === selectedAsset?.id;
-                        return (
-                          <button
-                            key={asset.id}
-                            type="button"
-                            onClick={() => {
-                              setSelectedAssetId(asset.id);
-                              setErrorMessage(null);
-                            }}
-                            className={`py-2 px-1.5 rounded-xl border flex flex-col items-center justify-center gap-1 transition-all active:scale-95 ${
-                              isSelected
-                                ? 'bg-[#2AABEE]/25 border-[#38BDF8] text-white shadow-[0_4px_12px_rgba(42,171,238,0.25)]'
-                                : 'bg-[#1C2230]/90 border-white/[0.08] text-slate-300 hover:border-white/20'
-                            }`}
-                          >
-                            <CryptoIcon
-                              symbol={asset.symbol}
-                              iconUrl={asset.iconUrl}
-                              className="w-6 h-6"
-                            />
-                            <span className="font-display text-[11px] font-semibold">
-                              {asset.symbol}
-                            </span>
-                          </button>
-                        );
-                      })}
+                    <div className="space-y-1.5 max-w-sm">
+                      <h3 className="text-xl font-bold text-white">
+                        Connect TON Wallet to Deposit {selectedAsset?.symbol}
+                      </h3>
+                      <p className="text-xs sm:text-sm text-slate-200/90 leading-relaxed">
+                        Connect your external TON wallet via TON Connect to
+                        deposit {selectedAsset?.nameEn} ({selectedAsset?.symbol}
+                        ). Once confirmed, tokens are credited automatically to
+                        your balance.
+                      </p>
                     </div>
-                  </div>
 
-                  {/* Enter Deposit Amount */}
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-medium text-slate-200">
-                        Amount to Deposit ({selectedAsset?.symbol})
+                    <button
+                      type="button"
+                      onClick={() => void onConnectTonWallet?.()}
+                      className="w-full h-12 rounded-2xl bg-gradient-to-r from-[#2AABEE] to-[#0284C7] hover:brightness-110 text-white text-sm font-semibold flex items-center justify-center gap-2 shadow-[0_8px_22px_rgba(42,171,238,0.35)] transition-all active:scale-[0.98]"
+                    >
+                      <Wallet className="w-4 h-4" />
+                      <span>Connect Wallet via TON Connect</span>
+                    </button>
+                  </div>
+                ) : depositSuccess ? (
+                  <div className="relative z-10 py-6 flex flex-col items-center text-center space-y-4">
+                    <div className="w-16 h-16 rounded-2xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-emerald-300 shadow-[0_8px_24px_rgba(16,185,129,0.28)]">
+                      <CheckCircle2 className="w-8 h-8" />
+                    </div>
+
+                    <div className="space-y-1">
+                      <span className="px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-[11px] font-semibold text-emerald-300">
+                        TON Connect Transfer Confirmed
                       </span>
-                      {selectedAsset && selectedAsset.priceUsd > 0 && (
-                        <span className="font-mono-num text-slate-400">
-                          ≈ $
-                          {(
-                            (Number(amountInput) || 0) * selectedAsset.priceUsd
-                          ).toLocaleString('en-US', {
-                            minimumFractionDigits: 2,
-                            maximumFractionDigits: 2,
-                          })}
+                      <h3 className="text-2xl font-bold text-white pt-1 font-mono-num">
+                        +{depositSuccess.amount.toLocaleString('en-US')}{' '}
+                        {depositSuccess.symbol}
+                      </h3>
+                      <p className="text-xs sm:text-sm text-slate-300 max-w-xs">
+                        Your deposit has been sent via TON Connect and credited
+                        directly to your BUILD Wallet balance.
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={onClose}
+                      className="w-full h-12 rounded-2xl bg-gradient-to-r from-[#2AABEE] to-[#0284C7] text-white text-sm font-semibold shadow-[0_8px_22px_rgba(42,171,238,0.3)] hover:brightness-110 transition-all active:scale-[0.98]"
+                    >
+                      Done
+                    </button>
+                  </div>
+                ) : (
+                  <div className="relative z-10 space-y-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2.5">
+                        {selectedAsset && (
+                          <CryptoIcon
+                            symbol={selectedAsset.symbol}
+                            iconUrl={selectedAsset.iconUrl}
+                            className="w-9 h-9"
+                          />
+                        )}
+                        <div>
+                          <h3 className="text-base sm:text-lg font-bold text-white leading-tight">
+                            Deposit {selectedAsset?.symbol}
+                          </h3>
+                          <p className="text-[11px] text-sky-100/85">
+                            Instant transfer via TON Connect
+                          </p>
+                        </div>
+                      </div>
+
+                      <span className="px-2.5 py-1 rounded-xl bg-black/30 backdrop-blur-md border border-white/15 font-mono-num text-[11px] font-semibold text-emerald-300 flex items-center gap-1.5 shrink-0">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                        {tonShortAddress}
+                      </span>
+                    </div>
+
+                    {/* Select Token to Deposit */}
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-medium text-slate-200">
+                        Select Asset
+                      </label>
+                      <div className="grid grid-cols-5 gap-1.5">
+                        {assets.map((asset) => {
+                          const isSelected = asset.id === selectedAsset?.id;
+                          return (
+                            <button
+                              key={asset.id}
+                              type="button"
+                              onClick={() => {
+                                setSelectedAssetId(asset.id);
+                                setErrorMessage(null);
+                              }}
+                              className={`py-2 px-1.5 rounded-xl border flex flex-col items-center justify-center gap-1 transition-all active:scale-95 ${
+                                isSelected
+                                  ? 'bg-[#2AABEE]/25 border-[#38BDF8] text-white shadow-[0_4px_12px_rgba(42,171,238,0.25)]'
+                                  : 'bg-[#1C2230]/90 border-white/[0.08] text-slate-300 hover:border-white/20'
+                              }`}
+                            >
+                              <CryptoIcon
+                                symbol={asset.symbol}
+                                iconUrl={asset.iconUrl}
+                                className="w-6 h-6"
+                              />
+                              <span className="font-display text-[11px] font-semibold">
+                                {asset.symbol}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Enter Deposit Amount */}
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-medium text-slate-200">
+                          Amount to Deposit ({selectedAsset?.symbol})
                         </span>
-                      )}
-                    </div>
+                        {selectedAsset && selectedAsset.priceUsd > 0 && (
+                          <span className="font-mono-num text-slate-400">
+                            ≈ $
+                            {(
+                              (Number(amountInput) || 0) *
+                              selectedAsset.priceUsd
+                            ).toLocaleString('en-US', {
+                              minimumFractionDigits: 2,
+                              maximumFractionDigits: 2,
+                            })}
+                          </span>
+                        )}
+                      </div>
 
-                    <div className="relative">
-                      <input
-                        type="number"
-                        inputMode="decimal"
-                        min="0"
-                        step="any"
-                        value={amountInput}
-                        onChange={(e) => {
-                          setAmountInput(e.target.value);
-                          setErrorMessage(null);
-                        }}
-                        placeholder="0.00"
-                        className="w-full h-12 pl-4 pr-20 rounded-2xl bg-[#111520] border border-white/15 focus:border-[#38BDF8] focus:outline-none font-mono-num text-lg font-bold text-white placeholder:text-slate-600"
-                      />
-                      <span className="absolute right-3.5 top-1/2 -translate-y-1/2 font-display text-xs font-bold text-[#38BDF8]">
-                        {selectedAsset?.symbol}
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-5 gap-1.5">
-                      {QUICK_AMOUNTS.map((preset) => (
-                        <button
-                          key={preset}
-                          type="button"
-                          onClick={() => {
-                            setAmountInput(String(preset));
+                      <div className="relative">
+                        <input
+                          type="number"
+                          inputMode="decimal"
+                          min="0"
+                          step="any"
+                          value={amountInput}
+                          onChange={(e) => {
+                            setAmountInput(e.target.value);
                             setErrorMessage(null);
                           }}
-                          className={`h-8 rounded-xl border font-mono-num text-xs font-semibold transition-all active:scale-95 ${
-                            Number(amountInput) === preset
-                              ? 'bg-[#2AABEE]/20 border-[#38BDF8]/60 text-[#38BDF8]'
-                              : 'bg-[#1C2230] border-white/[0.07] text-slate-300 hover:text-white'
-                          }`}
-                        >
-                          +{preset}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {errorMessage && (
-                    <div className="rounded-xl bg-rose-500/15 border border-rose-500/30 px-3.5 py-2.5 flex items-start gap-2 text-xs text-rose-200">
-                      <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
-                      <span>{errorMessage}</span>
-                    </div>
-                  )}
-
-                  <button
-                    type="button"
-                    disabled={isSubmitting}
-                    onClick={() => void handleConfirmDeposit()}
-                    className="w-full h-12 rounded-2xl bg-gradient-to-r from-[#2AABEE] to-[#0284C7] hover:brightness-110 disabled:opacity-60 text-white text-sm font-semibold flex items-center justify-center gap-2 shadow-[0_8px_22px_rgba(42,171,238,0.3)] transition-all active:scale-[0.98]"
-                  >
-                    {isSubmitting ? (
-                      <>
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                        <span>Confirming in TON Wallet...</span>
-                      </>
-                    ) : (
-                      <>
-                        <ArrowDownLeft className="w-4 h-4" />
-                        <span>
-                          Deposit {Number(amountInput) > 0 ? amountInput : ''}{' '}
+                          placeholder="0.00"
+                          className="w-full h-12 pl-4 pr-20 rounded-2xl bg-[#111520] border border-white/15 focus:border-[#38BDF8] focus:outline-none font-mono-num text-lg font-bold text-white placeholder:text-slate-600"
+                        />
+                        <span className="absolute right-3.5 top-1/2 -translate-y-1/2 font-display text-xs font-bold text-[#38BDF8]">
                           {selectedAsset?.symbol}
                         </span>
-                      </>
+                      </div>
+
+                      <div className="grid grid-cols-5 gap-1.5">
+                        {QUICK_AMOUNTS.map((preset) => (
+                          <button
+                            key={preset}
+                            type="button"
+                            onClick={() => {
+                              setAmountInput(String(preset));
+                              setErrorMessage(null);
+                            }}
+                            className={`h-8 rounded-xl border font-mono-num text-xs font-semibold transition-all active:scale-95 ${
+                              Number(amountInput) === preset
+                                ? 'bg-[#2AABEE]/20 border-[#38BDF8]/60 text-[#38BDF8]'
+                                : 'bg-[#1C2230] border-white/[0.07] text-slate-300 hover:text-white'
+                            }`}
+                          >
+                            +{preset}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {errorMessage && (
+                      <div className="rounded-xl bg-rose-500/15 border border-rose-500/30 px-3.5 py-2.5 flex items-start gap-2 text-xs text-rose-200">
+                        <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                        <span>{errorMessage}</span>
+                      </div>
                     )}
-                  </button>
-                </div>
-              )}
-            </motion.div>
-          ) : isWithdrawFlow ? (
-            /* Real TON Coin Withdrawal Sheet (Select Asset, Destination TON Wallet Address, and Amount) */
-            <motion.div
-              initial={{ y: '100%' }}
-              animate={{ y: 0 }}
-              exit={{ y: '100%' }}
-              transition={{ type: 'spring', damping: 28, stiffness: 300 }}
-              onClick={(e) => e.stopPropagation()}
-              className="relative z-10 w-full max-w-lg overflow-hidden bg-[#171C28] border-t border-[#7DD3FC]/35 rounded-t-[32px] px-6 pt-3.5 pb-7 shadow-[0_-18px_48px_rgba(0,0,0,0.75)] flex flex-col justify-between"
-            >
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0 top-0 h-[52%] bg-gradient-to-b from-[#2AABEE]/90 via-[#1C96D9]/50 via-45% to-transparent"
-              />
 
-              {/* Drag Handle & Close Button */}
-              <div className="relative z-10 flex items-center justify-center mb-3">
-                <div className="w-11 h-1.5 bg-white/45 rounded-full" />
-                <button
-                  type="button"
-                  onClick={onClose}
-                  aria-label="Close"
-                  className="absolute right-0 top-0 w-8 h-8 rounded-xl bg-black/25 hover:bg-black/40 backdrop-blur-md border border-white/20 flex items-center justify-center text-white/90 hover:text-white transition-colors"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              {withdrawSuccess ? (
+                    <button
+                      type="button"
+                      disabled={isSubmitting}
+                      onClick={() => void handleConfirmDeposit()}
+                      className="w-full h-12 rounded-2xl bg-gradient-to-r from-[#2AABEE] to-[#0284C7] hover:brightness-110 disabled:opacity-60 text-white text-sm font-semibold flex items-center justify-center gap-2 shadow-[0_8px_22px_rgba(42,171,238,0.3)] transition-all active:scale-[0.98]"
+                    >
+                      {isSubmitting ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                          <span>Confirming in TON Wallet...</span>
+                        </>
+                      ) : (
+                        <>
+                          <ArrowDownLeft className="w-4 h-4" />
+                          <span>
+                            Deposit {Number(amountInput) > 0 ? amountInput : ''}{' '}
+                            {selectedAsset?.symbol}
+                          </span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                )
+              ) : withdrawSuccess ? (
+                /* WITHDRAW SUCCESS VIEW */
                 <div className="relative z-10 py-6 flex flex-col items-center text-center space-y-4">
                   <div className="w-16 h-16 rounded-2xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-emerald-300 shadow-[0_8px_24px_rgba(16,185,129,0.28)]">
                     <CheckCircle2 className="w-8 h-8" />
@@ -533,18 +586,23 @@ export const ActionSheet: React.FC<ActionSheetProps> = ({
                   </button>
                 </div>
               ) : (
-                <div className="relative z-10 space-y-4 pt-1">
+                /* WITHDRAW FORM VIEW (Empty Wallet Address Input Entered by User) */
+                <div className="relative z-10 space-y-4">
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <div className="w-9 h-9 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center text-white">
-                        <ArrowUpRight className="w-4 h-4" />
-                      </div>
+                    <div className="flex items-center gap-2.5">
+                      {selectedAsset && (
+                        <CryptoIcon
+                          symbol={selectedAsset.symbol}
+                          iconUrl={selectedAsset.iconUrl}
+                          className="w-9 h-9"
+                        />
+                      )}
                       <div>
                         <h3 className="text-base sm:text-lg font-bold text-white leading-tight">
-                          Withdraw to TON Wallet
+                          Withdraw {selectedAsset?.symbol}
                         </h3>
                         <p className="text-[11px] text-sky-100/85">
-                          Send tokens to any TON network address
+                          Send to external TON network wallet
                         </p>
                       </div>
                     </div>
@@ -596,36 +654,52 @@ export const ActionSheet: React.FC<ActionSheetProps> = ({
                     </div>
                   </div>
 
-                  {/* Destination TON Wallet Address */}
+                  {/* Destination TON Wallet Address (Strictly Empty by Default for User Entry) */}
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between text-xs">
                       <label className="font-medium text-slate-200">
-                        TON Wallet Address
+                        Destination TON Wallet Address
                       </label>
-                      {tonRawAddress && (
+                      <span className="font-mono-num text-[11px] font-semibold text-[#38BDF8]">
+                        TON Network (UQ / EQ)
+                      </span>
+                    </div>
+
+                    <div className="relative">
+                      <input
+                        type="text"
+                        autoComplete="off"
+                        spellCheck={false}
+                        value={withdrawAddressInput}
+                        onChange={(e) => {
+                          setWithdrawAddressInput(e.target.value);
+                          setErrorMessage(null);
+                        }}
+                        placeholder="Paste or enter your TON wallet address..."
+                        className="w-full h-12 pl-3.5 pr-20 rounded-2xl bg-[#111520] border border-white/15 focus:border-[#38BDF8] focus:outline-none font-mono-num text-xs sm:text-sm text-white placeholder:text-slate-500"
+                      />
+                      {withdrawAddressInput ? (
                         <button
                           type="button"
                           onClick={() => {
-                            setWithdrawAddressInput(tonRawAddress);
+                            setWithdrawAddressInput('');
                             setErrorMessage(null);
                           }}
-                          className="text-[11px] font-semibold text-[#38BDF8] hover:underline"
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-lg bg-white/[0.07] hover:bg-white/[0.14] text-[11px] font-semibold text-slate-300 hover:text-white transition-colors"
                         >
-                          Use Connected ({tonShortAddress})
+                          Clear
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => void handlePasteWalletAddress()}
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-lg bg-[#2AABEE]/15 hover:bg-[#2AABEE]/25 border border-[#38BDF8]/30 text-[11px] font-semibold text-[#38BDF8] flex items-center gap-1 transition-colors"
+                        >
+                          <ClipboardPaste className="w-3 h-3" />
+                          <span>Paste</span>
                         </button>
                       )}
                     </div>
-
-                    <input
-                      type="text"
-                      value={withdrawAddressInput}
-                      onChange={(e) => {
-                        setWithdrawAddressInput(e.target.value);
-                        setErrorMessage(null);
-                      }}
-                      placeholder="Enter TON wallet address (UQ... or EQ...)"
-                      className="w-full h-11 px-3.5 rounded-2xl bg-[#111520] border border-white/15 focus:border-[#38BDF8] focus:outline-none font-mono-num text-xs sm:text-sm text-white placeholder:text-slate-500"
-                    />
                   </div>
 
                   {/* Withdrawal Amount */}

@@ -1474,6 +1474,8 @@ export default function App() {
     setStakedBalances(nextStaked);
   };
 
+  const isAdminUser = isAdminTelegramUser(telegramUser);
+
   const isFullPageStandalone =
     activeTab === 'winter_season' ||
     activeTab === 'usd_apy' ||
@@ -1481,7 +1483,7 @@ export default function App() {
     activeTab === 'build_pool' ||
     activeTab === 'referrals' ||
     activeTab === 'profile' ||
-    activeTab === 'admin';
+    (activeTab === 'admin' && isAdminUser);
 
   return (
     <div
@@ -1545,7 +1547,7 @@ export default function App() {
             onConnectTonWallet={() => void handleConnectTonWallet()}
             onDisconnectTonWallet={() => void handleDisconnectTonWallet()}
             onOpenProfile={() => setActiveTab('profile')}
-            onOpenAdmin={() => setActiveTab('admin')}
+            onOpenAdmin={isAdminUser ? () => setActiveTab('admin') : undefined}
             onOpenSlotOne={() => setActiveTab('referrals')}
             onOpenAnalytics={() =>
               setActiveTab((prev) => (prev === 'analytics' ? 'walt' : 'analytics'))
@@ -1553,7 +1555,7 @@ export default function App() {
           />
         )}
 
-      {activeTab === 'admin' ? (
+      {activeTab === 'admin' && isAdminUser ? (
         <AdminDashboardView
           currentUser={telegramUser}
           users={adminUsers}
@@ -1643,6 +1645,7 @@ export default function App() {
       ) : activeTab === 'profile' ? (
         <ProfileView
           user={telegramUser}
+          onOpenAdmin={isAdminUser ? () => setActiveTab('admin') : undefined}
           onBack={() => setActiveTab('walt')}
         />
       ) : activeTab === 'market' ? (

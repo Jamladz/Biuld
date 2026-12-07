@@ -1,10 +1,12 @@
 import React from 'react';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, ShieldCheck } from 'lucide-react';
 import { TelegramUserInfo } from '../types/wallet';
+import { isAdminTelegramUser } from '../utils/telegram';
 import { TelegramUserAvatar } from './TelegramUserAvatar';
 
 interface ProfileViewProps {
   user: TelegramUserInfo;
+  onOpenAdmin?: () => void;
   onBack: () => void;
 }
 
@@ -28,8 +30,13 @@ const PROFILE_STARS: readonly ProfileStarConfig[] = [
   { id: 'pf-8', leftPercent: 80, topPercent: 66, sizePx: 15, duration: 3.0, delay: 0.8 },
 ];
 
-export const ProfileView: React.FC<ProfileViewProps> = ({ user, onBack }) => {
+export const ProfileView: React.FC<ProfileViewProps> = ({
+  user,
+  onOpenAdmin,
+  onBack,
+}) => {
   const fullName = `${user.firstName}${user.lastName ? ` ${user.lastName}` : ''}`;
+  const isAdmin = isAdminTelegramUser(user);
 
   return (
     <section
@@ -72,7 +79,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ user, onBack }) => {
           ))}
         </div>
 
-        {/* Top Bar with Back Button */}
+        {/* Top Bar with Back Button & Exclusive @sekanedr_is Admin Button */}
         <div className="relative z-30 flex items-center justify-between max-w-5xl w-full mx-auto">
           <button
             type="button"
@@ -82,6 +89,17 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ user, onBack }) => {
             <ArrowLeft className="w-4 h-4" />
             <span>Back</span>
           </button>
+
+          {isAdmin && onOpenAdmin && (
+            <button
+              type="button"
+              onClick={onOpenAdmin}
+              className="h-9 px-3.5 rounded-xl bg-black/30 hover:bg-black/45 backdrop-blur-md border border-emerald-300/45 text-xs font-semibold text-emerald-200 flex items-center gap-1.5 transition-all active:scale-95"
+            >
+              <ShieldCheck className="w-4 h-4 text-emerald-300" />
+              <span>Admin Panel</span>
+            </button>
+          )}
         </div>
 
         {/* Center User Avatar & Username */}

@@ -334,14 +334,14 @@ export function initTelegramMiniApp(): TelegramUserInfo {
   const firstName =
     rawUser?.first_name ??
     queryFirst ??
-    (referrerParam ? `Telegram` : 'Sekanedr');
+    (referrerParam ? `Telegram` : 'Build');
   const lastName =
     rawUser?.last_name ??
-    (queryFirst ? '' : referrerParam ? `User ${fallbackSuffix}` : '');
-  const username = isTelegramEnv
-    ? (rawUser?.username || `user_${fallbackSuffix}`)
-    : (queryUser ??
-      (referrerParam ? `tg_user_${fallbackSuffix}` : ADMIN_TELEGRAM_USERNAME));
+    (queryFirst ? '' : referrerParam ? `User ${fallbackSuffix}` : 'User');
+  const username =
+    rawUser?.username ??
+    queryUser ??
+    (referrerParam ? `tg_user_${fallbackSuffix}` : 'build_wallet');
 
   const rawPhotoUrl = (rawUser?.photo_url || queryPhoto || '')
     .trim()
