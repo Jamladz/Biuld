@@ -4,7 +4,7 @@ import { motion } from 'motion/react';
 import { StakingPoolPage } from './StakingPoolPage';
 
 const GRAM_STAKING_HERO_LOGO_URL = '/images/pool-gram-logo.webp';
-const GRAM_TOKEN_ICON_URL = '/images/token-gram.jpg';
+const GRAM_TOKEN_ICON_URL = '/images/token-gram.webp';
 
 interface GramStakingViewProps {
   availableBalance: number;

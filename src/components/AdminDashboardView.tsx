@@ -31,10 +31,10 @@ import { TelegramUserAvatar } from './TelegramUserAvatar';
 
 const TOKEN_ICONS: Record<string, string> = {
   USDT: '/images/token-usdt.webp',
-  BUILD: '/images/token-build.png',
-  GRAM: '/images/token-gram.jpg',
-  DOGS: '/images/token-dogs.jpg',
-  NOT: '/images/token-not.jpg',
+  BUILD: '/images/token-build.webp',
+  GRAM: '/images/token-gram.webp',
+  DOGS: '/images/token-dogs.webp',
+  NOT: '/images/token-not.webp',
 };
 
 interface AdminDashboardViewProps {

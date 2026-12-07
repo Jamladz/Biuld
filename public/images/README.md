@@ -11,10 +11,10 @@
 
 ## 2. أيقونات العملات الخمس (Token Icons)
 - `token-usdt.webp` : أيقونة عملة USDT (Tether USD)
-- `token-build.png` : أيقونة عملة BUILD
-- `token-gram.jpg` : أيقونة عملة GRAM
-- `token-dogs.jpg` : أيقونة عملة DOGS
-- `token-not.jpg` : أيقونة عملة NOT (Notcoin)
+- `token-build.webp` : أيقونة عملة BUILD
+- `token-gram.webp` : أيقونة عملة GRAM
+- `token-dogs.webp` : أيقونة عملة DOGS
+- `token-not.webp` : أيقونة عملة NOT (Notcoin)
 
 ## 3. بطاقات العرض المتحركة في الصفحة الرئيسية (Home Promo Slider)
 - `slider-winter-season.webp` : صورة البطاقة الأولى (Winter Season)

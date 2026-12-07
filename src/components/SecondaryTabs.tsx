@@ -291,7 +291,7 @@ export const EarnView: React.FC<{
       name: 'BUILD Pool',
       apy: '6.50%',
       term: 'Unlocks at Airdrop end',
-      iconUrl: '/images/token-build.png',
+      iconUrl: '/images/token-build.webp',
     },
     {
       id: 'gram-yield',
@@ -299,7 +299,7 @@ export const EarnView: React.FC<{
       name: 'GRAM Staking',
       apy: '5.20%',
       term: 'Unlocks at Airdrop end',
-      iconUrl: '/images/token-gram.jpg',
+      iconUrl: '/images/token-gram.webp',
     },
   ];
 
@@ -416,7 +416,7 @@ const AIRDROP_DAILY_CHECKIN_ICON_URL = '/images/feature-daily-credit.webp';
 const AIRDROP_REFERRAL_TASK_ICON_URL = '/images/task-invite-friends.webp';
 const AIRDROP_TELEGRAM_TASK_ICON_URL = '/images/task-telegram-channel.webp';
 const AIRDROP_DEPOSIT_GRAM_ICON_URL = '/images/task-deposit-gram.webp';
-const BUILD_TOKEN_LOGO_URL = '/images/token-build.png';
+const BUILD_TOKEN_LOGO_URL = '/images/token-build.webp';
 
 export interface DailyCheckinSlot {
   day: number;

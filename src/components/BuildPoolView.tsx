@@ -4,7 +4,7 @@ import { motion } from 'motion/react';
 import { StakingPoolPage } from './StakingPoolPage';
 
 const BUILD_POOL_HERO_LOGO_URL = '/images/pool-build-logo.webp';
-const BUILD_TOKEN_ICON_URL = '/images/token-build.png';
+const BUILD_TOKEN_ICON_URL = '/images/token-build.webp';
 
 interface BuildPoolViewProps {
   availableBalance: number;

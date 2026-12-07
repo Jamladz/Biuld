@@ -29,7 +29,7 @@ export const SUPPORTED_MARKET_TOKENS: readonly SupportedMarketToken[] = [
     defaultPoolAddress: 'EQCGScrZe1xbyWqWDvdI6mzP-GAcAWFv6ZXuaJOuSqemxku4',
     ohlcvTokenRole: 'quote',
     decimals: 9,
-    iconUrl: '/images/token-gram.jpg',
+    iconUrl: '/images/token-gram.webp',
     description:
       'Native layer-1 coin of the TON (Gram) blockchain powering network transactions, validator staking, smart contracts, and on-chain liquidity.',
     explorerUrl:
@@ -44,7 +44,7 @@ export const SUPPORTED_MARKET_TOKENS: readonly SupportedMarketToken[] = [
     defaultPoolAddress: 'EQD7AY9ov7urTou069yON36pH0Okd-bpd1hxYxA5-Sp54Cza',
     ohlcvTokenRole: 'base',
     decimals: 9,
-    iconUrl: '/images/token-dogs.jpg',
+    iconUrl: '/images/token-dogs.webp',
     description:
       'Telegram-native community meme token inspired by Spotty, built natively on the TON Jetton standard.',
     explorerUrl:
@@ -59,7 +59,7 @@ export const SUPPORTED_MARKET_TOKENS: readonly SupportedMarketToken[] = [
     defaultPoolAddress: 'EQCaY8Ifl2S6lRBMBJeY35LIuMXPc8JfItWG4tl7lBGrSoR2',
     ohlcvTokenRole: 'base',
     decimals: 9,
-    iconUrl: '/images/token-not.jpg',
+    iconUrl: '/images/token-not.webp',
     description:
       'Flagship Web3 gaming and community token in the Telegram Mini App ecosystem on the TON blockchain.',
     explorerUrl:
@@ -74,7 +74,7 @@ export const SUPPORTED_MARKET_TOKENS: readonly SupportedMarketToken[] = [
     defaultPoolAddress: 'EQBka2QNtPb0sTQexdn9c6eMFK6ueZtzqEMcYLanm5LRpHyd',
     ohlcvTokenRole: 'base',
     decimals: 9,
-    iconUrl: '/images/token-build.png',
+    iconUrl: '/images/token-build.webp',
     description:
       'Official ecosystem utility token on TON powering community builders, rewards, and mini-app integrations.',
     explorerUrl:

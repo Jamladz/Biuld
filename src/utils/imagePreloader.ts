@@ -9,10 +9,10 @@ export const CRITICAL_HOME_IMAGES: readonly string[] = [
 
   // Core 5 Token Icons (USDT, BUILD, GRAM, DOGS, NOT)
   '/images/token-usdt.webp',
-  '/images/token-build.png',
-  '/images/token-gram.jpg',
-  '/images/token-dogs.jpg',
-  '/images/token-not.jpg',
+  '/images/token-build.webp',
+  '/images/token-gram.webp',
+  '/images/token-dogs.webp',
+  '/images/token-not.webp',
 
   // Home Promo Slider Banners
   '/images/slider-winter-season.webp',

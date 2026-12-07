@@ -91,7 +91,7 @@ const INITIAL_ASSETS: CryptoAsset[] = [
     network: 'TON',
     address: 'EQBYnUrIlwBrWqp_rl-VxeSBvTR2VmTfC4ManQ657n_BUILD',
     contractAddress: 'EQBYnUrIlwBrWqp_rl-VxeSBvTR2VmTfC4ManQ657n_BUILD',
-    iconUrl: '/images/token-build.png',
+    iconUrl: '/images/token-build.webp',
   },
   {
     id: 'gram',
@@ -105,7 +105,7 @@ const INITIAL_ASSETS: CryptoAsset[] = [
     network: 'TON',
     address: 'EQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAM9c',
     contractAddress: 'EQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAM9c',
-    iconUrl: '/images/token-gram.jpg',
+    iconUrl: '/images/token-gram.webp',
   },
   {
     id: 'dogs',
@@ -119,7 +119,7 @@ const INITIAL_ASSETS: CryptoAsset[] = [
     network: 'TON',
     address: 'EQCvxJy4eG8hyHBFsZ7eePxrRsUQSFE_jpptRAYBmcG_DOGS',
     contractAddress: 'EQCvxJy4eG8hyHBFsZ7eePxrRsUQSFE_jpptRAYBmcG_DOGS',
-    iconUrl: '/images/token-dogs.jpg',
+    iconUrl: '/images/token-dogs.webp',
   },
   {
     id: 'not',
@@ -133,7 +133,7 @@ const INITIAL_ASSETS: CryptoAsset[] = [
     network: 'TON',
     address: 'EQAvlWFDxGF2lXm67y4yzC17wYKD9A0guwPkMs1gOsM__NOT',
     contractAddress: 'EQAvlWFDxGF2lXm67y4yzC17wYKD9A0guwPkMs1gOsM__NOT',
-    iconUrl: '/images/token-not.jpg',
+    iconUrl: '/images/token-not.webp',
   },
 ];
 
@@ -1578,7 +1578,7 @@ export default function App() {
             <div className="rounded-2xl bg-gradient-to-r from-[#0B1D3A]/95 via-[#0F2952]/95 to-[#0B1D3A]/95 backdrop-blur-xl border border-[#38BDF8]/40 px-4 py-3.5 shadow-[0_16px_40px_rgba(14,165,233,0.32)] flex items-center gap-3.5">
               <div className="relative w-11 h-11 rounded-2xl bg-[#2AABEE]/20 border border-[#38BDF8]/40 flex items-center justify-center shrink-0">
                 <img
-                  src="/images/token-build.png"
+                  src="/images/token-build.webp"
                   alt="BUILD"
                   referrerPolicy="no-referrer"
                   className="w-7 h-7 rounded-full object-cover"

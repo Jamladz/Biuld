@@ -10,7 +10,7 @@ import {
 import { TelegramUserAvatar } from './TelegramUserAvatar';
 
 const REFERRAL_HERO_LOGO_URL = '/images/hero-referrals.webp';
-const BUILD_TOKEN_ICON_URL = '/images/token-build.png';
+const BUILD_TOKEN_ICON_URL = '/images/token-build.webp';
 
 interface ReferralViewProps {
   user: TelegramUserInfo;
