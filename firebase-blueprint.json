@@ -141,6 +141,184 @@
         "rewardBuild",
         "createdAt"
       ]
+    },
+    "TelegramUserRecord": {
+      "title": "TelegramUserRecord",
+      "description": "Synchronized Telegram Mini App user directory record with current token holdings and referral count.",
+      "type": "object",
+      "properties": {
+        "telegramId": {
+          "type": "string",
+          "description": "Telegram user ID string.",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "username": {
+          "type": "string",
+          "description": "Telegram username handle.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "firstName": {
+          "type": "string",
+          "description": "Telegram user first name.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "lastName": {
+          "type": "string",
+          "description": "Telegram user last name.",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "initials": {
+          "type": "string",
+          "description": "Avatar initials.",
+          "minLength": 1,
+          "maxLength": 4
+        },
+        "usdtBalance": {
+          "type": "number",
+          "description": "USDT balance owned by user."
+        },
+        "buildBalance": {
+          "type": "number",
+          "description": "BUILD balance owned by user."
+        },
+        "gramBalance": {
+          "type": "number",
+          "description": "GRAM balance owned by user."
+        },
+        "dogsBalance": {
+          "type": "number",
+          "description": "DOGS balance owned by user."
+        },
+        "notBalance": {
+          "type": "number",
+          "description": "NOT balance owned by user."
+        },
+        "referralsCount": {
+          "type": "number",
+          "description": "Total friends referred by this user."
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "ISO timestamp of last synchronization.",
+          "minLength": 1,
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "telegramId",
+        "username",
+        "firstName",
+        "lastName",
+        "initials",
+        "usdtBalance",
+        "buildBalance",
+        "gramBalance",
+        "dogsBalance",
+        "notBalance",
+        "referralsCount",
+        "updatedAt"
+      ]
+    },
+    "WithdrawalRequest": {
+      "title": "WithdrawalRequest",
+      "description": "TON network token withdrawal request submitted by a Telegram Mini App user.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique withdrawal ID in format wd_<telegramId>_<timestamp>.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "telegramId": {
+          "type": "string",
+          "description": "Telegram ID of the user requesting withdrawal.",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "telegramUsername": {
+          "type": "string",
+          "description": "Telegram username of the requester.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "firstName": {
+          "type": "string",
+          "description": "First name of the requester.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "lastName": {
+          "type": "string",
+          "description": "Last name of the requester.",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "assetId": {
+          "type": "string",
+          "description": "Internal asset ID.",
+          "enum": ["usdt", "build", "gram", "dogs", "not"],
+          "minLength": 2,
+          "maxLength": 16
+        },
+        "assetSymbol": {
+          "type": "string",
+          "description": "Token symbol.",
+          "enum": ["USDT", "BUILD", "GRAM", "DOGS", "NOT"],
+          "minLength": 2,
+          "maxLength": 16
+        },
+        "amount": {
+          "type": "number",
+          "description": "Withdrawal token amount."
+        },
+        "walletAddress": {
+          "type": "string",
+          "description": "Destination TON wallet address.",
+          "minLength": 10,
+          "maxLength": 128
+        },
+        "status": {
+          "type": "string",
+          "description": "Withdrawal verification status.",
+          "enum": ["pending", "approved", "rejected"],
+          "minLength": 6,
+          "maxLength": 16
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "ISO timestamp when withdrawal was created.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "ISO timestamp when withdrawal was last updated.",
+          "minLength": 1,
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "id",
+        "telegramId",
+        "telegramUsername",
+        "firstName",
+        "lastName",
+        "assetId",
+        "assetSymbol",
+        "amount",
+        "walletAddress",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -155,6 +333,18 @@
         "$ref": "#/entities/Referral"
       },
       "description": "Immutable referral records keyed by ref_<referrerTelegramId>_<referredTelegramId>."
+    },
+    "/telegram_users/{telegramId}": {
+      "schema": {
+        "$ref": "#/entities/TelegramUserRecord"
+      },
+      "description": "Synchronized Telegram Mini App user directory documents keyed by Telegram user ID."
+    },
+    "/withdrawals/{withdrawalId}": {
+      "schema": {
+        "$ref": "#/entities/WithdrawalRequest"
+      },
+      "description": "TON network withdrawal request ledger keyed by withdrawalId."
     }
   }
 }

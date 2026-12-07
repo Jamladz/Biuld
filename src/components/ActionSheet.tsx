@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import {
   AlertCircle,
   ArrowDownLeft,
+  ArrowUpRight,
   CheckCircle2,
   Loader2,
   Wallet,
@@ -49,6 +50,7 @@ const ACTION_LABELS: Record<WalletAction, string> = {
 };
 
 const QUICK_AMOUNTS = [1, 5, 10, 50, 100];
+const WITHDRAW_PERCENT_PRESETS = [25, 50, 75, 100] as const;
 
 export const ActionSheet: React.FC<ActionSheetProps> = ({
   sheet,
@@ -59,19 +61,28 @@ export const ActionSheet: React.FC<ActionSheetProps> = ({
   onConnectTonWallet,
   onClose,
   onExecuteDeposit,
+  onExecuteWithdraw,
 }) => {
   const isOpen = sheet.kind !== 'closed';
   const isPlayStore = sheet.kind === 'play_store';
   const isDepositFlow =
     sheet.kind === 'action' && sheet.action === 'deposit';
+  const isWithdrawFlow =
+    sheet.kind === 'action' && sheet.action === 'withdraw';
 
   const [selectedAssetId, setSelectedAssetId] = useState<string>('gram');
   const [amountInput, setAmountInput] = useState<string>('10');
+  const [withdrawAddressInput, setWithdrawAddressInput] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [depositSuccess, setDepositSuccess] = useState<{
     amount: number;
     symbol: string;
+  } | null>(null);
+  const [withdrawSuccess, setWithdrawSuccess] = useState<{
+    amount: number;
+    symbol: string;
+    address: string;
   } | null>(null);
 
   useEffect(() => {
@@ -81,8 +92,21 @@ export const ActionSheet: React.FC<ActionSheetProps> = ({
       setIsSubmitting(false);
       setErrorMessage(null);
       setDepositSuccess(null);
+      setWithdrawSuccess(null);
+    } else if (sheet.kind === 'action' && sheet.action === 'withdraw') {
+      const firstWithBalance =
+        assets.find((a) => a.balance > 0)?.id ||
+        sheet.preselectedAssetId ||
+        'build';
+      setSelectedAssetId(sheet.preselectedAssetId || firstWithBalance);
+      setAmountInput('');
+      setWithdrawAddressInput(tonRawAddress || '');
+      setIsSubmitting(false);
+      setErrorMessage(null);
+      setDepositSuccess(null);
+      setWithdrawSuccess(null);
     }
-  }, [sheet]);
+  }, [sheet, tonRawAddress]);
 
   const selectedAsset =
     assets.find((a) => a.id === selectedAssetId) ||
@@ -139,6 +163,45 @@ export const ActionSheet: React.FC<ActionSheetProps> = ({
     }
   };
 
+  const handleConfirmWithdraw = () => {
+    if (!selectedAsset) return;
+
+    const cleanAddress = withdrawAddressInput.trim();
+    if (!cleanAddress || cleanAddress.length < 16) {
+      setErrorMessage(
+        'Please enter a valid TON network wallet address (e.g. UQ... or EQ...).'
+      );
+      return;
+    }
+
+    const numericAmount = Number(amountInput);
+    if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+      setErrorMessage('Please enter a withdrawal amount greater than 0.');
+      return;
+    }
+
+    if (numericAmount > selectedAsset.balance) {
+      setErrorMessage(
+        `Insufficient ${selectedAsset.symbol} balance. Available: ${selectedAsset.balance.toLocaleString('en-US', { maximumFractionDigits: 4 })} ${selectedAsset.symbol}.`
+      );
+      return;
+    }
+
+    setIsSubmitting(true);
+    setErrorMessage(null);
+
+    try {
+      onExecuteWithdraw?.(selectedAsset.id, numericAmount, cleanAddress);
+      setWithdrawSuccess({
+        amount: numericAmount,
+        symbol: selectedAsset.symbol,
+        address: cleanAddress,
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   let featureTitle = 'Feature';
   if (sheet.kind === 'action') {
     featureTitle = ACTION_LABELS[sheet.action];
@@ -160,6 +223,8 @@ export const ActionSheet: React.FC<ActionSheetProps> = ({
           aria-label={
             isDepositFlow
               ? 'Deposit via TON Connect'
+              : isWithdrawFlow
+              ? 'Withdraw Coins to TON Wallet'
               : isPlayStore
               ? 'Launching Soon on Google Play'
               : 'Coming Soon'
@@ -185,7 +250,6 @@ export const ActionSheet: React.FC<ActionSheetProps> = ({
               onClick={(e) => e.stopPropagation()}
               className="relative z-10 w-full max-w-lg overflow-hidden bg-[#171C28] border-t border-[#7DD3FC]/35 rounded-t-[32px] px-6 pt-3.5 pb-7 shadow-[0_-18px_48px_rgba(0,0,0,0.75)] flex flex-col justify-between"
             >
-              {/* Top Telegram Blue gradient fading smoothly at the midpoint */}
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-x-0 top-0 h-[52%] bg-gradient-to-b from-[#2AABEE]/90 via-[#1C96D9]/50 via-45% to-transparent"
@@ -205,7 +269,6 @@ export const ActionSheet: React.FC<ActionSheetProps> = ({
               </div>
 
               {!isTonWalletConnected ? (
-                /* Step 1: Must Connect Wallet via TON Connect First */
                 <div className="relative z-10 py-6 flex flex-col items-center text-center space-y-4">
                   <div className="w-16 h-16 rounded-2xl bg-[#2AABEE]/20 border border-[#7DD3FC]/40 flex items-center justify-center text-white shadow-[0_8px_24px_rgba(42,171,238,0.3)]">
                     <Wallet className="w-8 h-8" />
@@ -233,7 +296,6 @@ export const ActionSheet: React.FC<ActionSheetProps> = ({
                   </button>
                 </div>
               ) : depositSuccess ? (
-                /* Step 3: Deposit Success Confirmation */
                 <div className="relative z-10 py-6 flex flex-col items-center text-center space-y-4">
                   <div className="w-16 h-16 rounded-2xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-emerald-300 shadow-[0_8px_24px_rgba(16,185,129,0.28)]">
                     <CheckCircle2 className="w-8 h-8" />
@@ -262,7 +324,6 @@ export const ActionSheet: React.FC<ActionSheetProps> = ({
                   </button>
                 </div>
               ) : (
-                /* Step 2: Connected Deposit Form (Destination Address is strictly hidden) */
                 <div className="relative z-10 space-y-4 pt-1">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
@@ -359,7 +420,6 @@ export const ActionSheet: React.FC<ActionSheetProps> = ({
                       </span>
                     </div>
 
-                    {/* Quick Amount Presets */}
                     <div className="grid grid-cols-5 gap-1.5">
                       {QUICK_AMOUNTS.map((preset) => (
                         <button
@@ -412,6 +472,249 @@ export const ActionSheet: React.FC<ActionSheetProps> = ({
                 </div>
               )}
             </motion.div>
+          ) : isWithdrawFlow ? (
+            /* Real TON Coin Withdrawal Sheet (Select Asset, Destination TON Wallet Address, and Amount) */
+            <motion.div
+              initial={{ y: '100%' }}
+              animate={{ y: 0 }}
+              exit={{ y: '100%' }}
+              transition={{ type: 'spring', damping: 28, stiffness: 300 }}
+              onClick={(e) => e.stopPropagation()}
+              className="relative z-10 w-full max-w-lg overflow-hidden bg-[#171C28] border-t border-[#7DD3FC]/35 rounded-t-[32px] px-6 pt-3.5 pb-7 shadow-[0_-18px_48px_rgba(0,0,0,0.75)] flex flex-col justify-between"
+            >
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 top-0 h-[52%] bg-gradient-to-b from-[#2AABEE]/90 via-[#1C96D9]/50 via-45% to-transparent"
+              />
+
+              {/* Drag Handle & Close Button */}
+              <div className="relative z-10 flex items-center justify-center mb-3">
+                <div className="w-11 h-1.5 bg-white/45 rounded-full" />
+                <button
+                  type="button"
+                  onClick={onClose}
+                  aria-label="Close"
+                  className="absolute right-0 top-0 w-8 h-8 rounded-xl bg-black/25 hover:bg-black/40 backdrop-blur-md border border-white/20 flex items-center justify-center text-white/90 hover:text-white transition-colors"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {withdrawSuccess ? (
+                <div className="relative z-10 py-6 flex flex-col items-center text-center space-y-4">
+                  <div className="w-16 h-16 rounded-2xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-emerald-300 shadow-[0_8px_24px_rgba(16,185,129,0.28)]">
+                    <CheckCircle2 className="w-8 h-8" />
+                  </div>
+
+                  <div className="space-y-1.5 max-w-sm">
+                    <span className="px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-[11px] font-semibold text-emerald-300">
+                      Withdrawal Request Submitted
+                    </span>
+                    <h3 className="text-2xl font-bold text-white pt-1 font-mono-num">
+                      -{withdrawSuccess.amount.toLocaleString('en-US', {
+                        maximumFractionDigits: 4,
+                      })}{' '}
+                      {withdrawSuccess.symbol}
+                    </h3>
+                    <p className="text-xs text-slate-300 leading-relaxed">
+                      Destination TON Wallet:
+                    </p>
+                    <p className="font-mono-num text-[11px] text-[#38BDF8] bg-[#111520] border border-white/10 rounded-xl px-3 py-2 break-all">
+                      {withdrawSuccess.address}
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    className="w-full h-12 rounded-2xl bg-gradient-to-r from-[#2AABEE] to-[#0284C7] text-white text-sm font-semibold shadow-[0_8px_22px_rgba(42,171,238,0.3)] hover:brightness-110 transition-all active:scale-[0.98]"
+                  >
+                    Done
+                  </button>
+                </div>
+              ) : (
+                <div className="relative z-10 space-y-4 pt-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <div className="w-9 h-9 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center text-white">
+                        <ArrowUpRight className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <h3 className="text-base sm:text-lg font-bold text-white leading-tight">
+                          Withdraw to TON Wallet
+                        </h3>
+                        <p className="text-[11px] text-sky-100/85">
+                          Send tokens to any TON network address
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="text-right">
+                      <p className="text-[10px] text-sky-100/80">Available</p>
+                      <p className="font-mono-num text-xs font-bold text-white">
+                        {(selectedAsset?.balance ?? 0).toLocaleString('en-US', {
+                          maximumFractionDigits: 4,
+                        })}{' '}
+                        {selectedAsset?.symbol}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Select Token to Withdraw */}
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-medium text-slate-200">
+                      Select Asset
+                    </label>
+                    <div className="grid grid-cols-5 gap-1.5">
+                      {assets.map((asset) => {
+                        const isSelected = asset.id === selectedAsset?.id;
+                        return (
+                          <button
+                            key={asset.id}
+                            type="button"
+                            onClick={() => {
+                              setSelectedAssetId(asset.id);
+                              setErrorMessage(null);
+                            }}
+                            className={`py-2 px-1.5 rounded-xl border flex flex-col items-center justify-center gap-1 transition-all active:scale-95 ${
+                              isSelected
+                                ? 'bg-[#2AABEE]/25 border-[#38BDF8] text-white shadow-[0_4px_12px_rgba(42,171,238,0.25)]'
+                                : 'bg-[#1C2230]/90 border-white/[0.08] text-slate-300 hover:border-white/20'
+                            }`}
+                          >
+                            <CryptoIcon
+                              symbol={asset.symbol}
+                              iconUrl={asset.iconUrl}
+                              className="w-6 h-6"
+                            />
+                            <span className="font-display text-[11px] font-semibold">
+                              {asset.symbol}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Destination TON Wallet Address */}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between text-xs">
+                      <label className="font-medium text-slate-200">
+                        TON Wallet Address
+                      </label>
+                      {tonRawAddress && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setWithdrawAddressInput(tonRawAddress);
+                            setErrorMessage(null);
+                          }}
+                          className="text-[11px] font-semibold text-[#38BDF8] hover:underline"
+                        >
+                          Use Connected ({tonShortAddress})
+                        </button>
+                      )}
+                    </div>
+
+                    <input
+                      type="text"
+                      value={withdrawAddressInput}
+                      onChange={(e) => {
+                        setWithdrawAddressInput(e.target.value);
+                        setErrorMessage(null);
+                      }}
+                      placeholder="Enter TON wallet address (UQ... or EQ...)"
+                      className="w-full h-11 px-3.5 rounded-2xl bg-[#111520] border border-white/15 focus:border-[#38BDF8] focus:outline-none font-mono-num text-xs sm:text-sm text-white placeholder:text-slate-500"
+                    />
+                  </div>
+
+                  {/* Withdrawal Amount */}
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-medium text-slate-200">
+                        Amount ({selectedAsset?.symbol})
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAmountInput(
+                            String(selectedAsset?.balance ?? 0)
+                          );
+                          setErrorMessage(null);
+                        }}
+                        className="font-mono-num text-[11px] font-semibold text-[#38BDF8] hover:underline"
+                      >
+                        Max:{' '}
+                        {(selectedAsset?.balance ?? 0).toLocaleString('en-US', {
+                          maximumFractionDigits: 4,
+                        })}{' '}
+                        {selectedAsset?.symbol}
+                      </button>
+                    </div>
+
+                    <div className="relative">
+                      <input
+                        type="number"
+                        inputMode="decimal"
+                        min="0"
+                        step="any"
+                        value={amountInput}
+                        onChange={(e) => {
+                          setAmountInput(e.target.value);
+                          setErrorMessage(null);
+                        }}
+                        placeholder="0.00"
+                        className="w-full h-12 pl-4 pr-20 rounded-2xl bg-[#111520] border border-white/15 focus:border-[#38BDF8] focus:outline-none font-mono-num text-lg font-bold text-white placeholder:text-slate-600"
+                      />
+                      <span className="absolute right-3.5 top-1/2 -translate-y-1/2 font-display text-xs font-bold text-[#38BDF8]">
+                        {selectedAsset?.symbol}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-4 gap-1.5">
+                      {WITHDRAW_PERCENT_PRESETS.map((pct) => (
+                        <button
+                          key={pct}
+                          type="button"
+                          onClick={() => {
+                            const bal = selectedAsset?.balance ?? 0;
+                            const val =
+                              pct === 100
+                                ? bal
+                                : Number(((bal * pct) / 100).toFixed(4));
+                            setAmountInput(val > 0 ? String(val) : '0');
+                            setErrorMessage(null);
+                          }}
+                          className="h-8 rounded-xl border border-white/[0.07] bg-[#1C2230] hover:border-[#38BDF8]/50 font-mono-num text-xs font-semibold text-slate-300 hover:text-white transition-all active:scale-95"
+                        >
+                          {pct === 100 ? 'MAX' : `${pct}%`}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {errorMessage && (
+                    <div className="rounded-xl bg-rose-500/15 border border-rose-500/30 px-3.5 py-2.5 flex items-start gap-2 text-xs text-rose-200">
+                      <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                      <span>{errorMessage}</span>
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    disabled={isSubmitting}
+                    onClick={handleConfirmWithdraw}
+                    className="w-full h-12 rounded-2xl bg-gradient-to-r from-[#2AABEE] to-[#0284C7] hover:brightness-110 disabled:opacity-60 text-white text-sm font-semibold flex items-center justify-center gap-2 shadow-[0_8px_22px_rgba(42,171,238,0.3)] transition-all active:scale-[0.98]"
+                  >
+                    <ArrowUpRight className="w-4 h-4" />
+                    <span>
+                      Withdraw {Number(amountInput) > 0 ? amountInput : ''}{' '}
+                      {selectedAsset?.symbol}
+                    </span>
+                  </button>
+                </div>
+              )}
+            </motion.div>
           ) : (
             /* Half-screen (50vh) bottom-to-top sheet for Coming Soon / Play Store */
             <motion.div
@@ -422,7 +725,6 @@ export const ActionSheet: React.FC<ActionSheetProps> = ({
               onClick={(e) => e.stopPropagation()}
               className="relative z-10 w-full max-w-lg h-[50vh] min-h-[340px] max-h-[450px] overflow-hidden bg-[#171C28] border-t border-[#7DD3FC]/35 rounded-t-[32px] px-6 pt-3.5 pb-7 shadow-[0_-18px_48px_rgba(0,0,0,0.75)] flex flex-col justify-between"
             >
-              {/* Harmonious Telegram Blue top-half gradient fading smoothly at the vertical center */}
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-x-0 top-0 h-[62%] bg-gradient-to-b from-[#2AABEE] via-[#1C96D9]/75 via-45% to-transparent"

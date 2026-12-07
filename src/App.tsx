@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useCallback } from 'react';
+import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { onAuthStateChanged, User } from 'firebase/auth';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { AnimatePresence, motion } from 'motion/react';
@@ -23,16 +23,20 @@ import { GramStakingView } from './components/GramStakingView';
 import { BuildPoolView } from './components/BuildPoolView';
 import { ReferralView } from './components/ReferralView';
 import { ProfileView } from './components/ProfileView';
+import { AdminDashboardView } from './components/AdminDashboardView';
 import {
   CryptoAsset,
   ReferralRecord,
   SliderFrame,
+  TelegramUserDirectoryRecord,
   TelegramUserInfo,
   WalletTab,
+  WithdrawalRequestRecord,
 } from './types/wallet';
 import {
   extractReferralStartParam,
   initTelegramMiniApp,
+  isAdminTelegramUser,
 } from './utils/telegram';
 import { useTonConnectWallet } from './utils/tonConnect';
 import { useLiveMarket } from './hooks/useLiveMarket';
@@ -44,9 +48,14 @@ import {
   initializeZeroWalletDocument,
   OperationType,
   recordReferralInFirestore,
+  recordWithdrawalRequestInFirestore,
   signInWithGooglePopup,
+  subscribeToAdminUsersInFirestore,
+  subscribeToAdminWithdrawalsInFirestore,
   subscribeToReferralsInFirestore,
+  syncTelegramUserDirectoryInFirestore,
   updateWalletBalancesInFirestore,
+  updateWithdrawalStatusInFirestore,
   WalletBalancesPayload,
 } from './firebase';
 
@@ -365,6 +374,52 @@ function writeStakedBalances(
   }
 }
 
+function readLocalAdminUsers(): TelegramUserDirectoryRecord[] {
+  try {
+    const raw = localStorage.getItem('build_admin_users_directory');
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed)
+      ? (parsed as TelegramUserDirectoryRecord[])
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeLocalAdminUsers(records: TelegramUserDirectoryRecord[]) {
+  try {
+    localStorage.setItem(
+      'build_admin_users_directory',
+      JSON.stringify(records)
+    );
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function readLocalAdminWithdrawals(): WithdrawalRequestRecord[] {
+  try {
+    const raw = localStorage.getItem('build_admin_withdrawals_list');
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as WithdrawalRequestRecord[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeLocalAdminWithdrawals(records: WithdrawalRequestRecord[]) {
+  try {
+    localStorage.setItem(
+      'build_admin_withdrawals_list',
+      JSON.stringify(records)
+    );
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 export default function App() {
   const [telegramUser, setTelegramUser] = useState<TelegramUserInfo>(() =>
     initTelegramMiniApp()
@@ -403,6 +458,13 @@ export default function App() {
   const [referrals, setReferrals] = useState<ReferralRecord[]>(() =>
     readLocalReferrals(String(initTelegramMiniApp().id))
   );
+  const [adminUsers, setAdminUsers] = useState<TelegramUserDirectoryRecord[]>(
+    () => readLocalAdminUsers()
+  );
+  const [adminWithdrawals, setAdminWithdrawals] = useState<
+    WithdrawalRequestRecord[]
+  >(() => readLocalAdminWithdrawals());
+  const [isAdminRefreshing, setIsAdminRefreshing] = useState<boolean>(false);
   const [isChannelRewardClaimed, setIsChannelRewardClaimed] = useState<boolean>(
     () => {
       try {
@@ -1087,11 +1149,278 @@ export default function App() {
     syncUpdatedAssets(next);
   };
 
-  const handleExecuteWithdraw = (assetId: string, amount: number) => {
+  // Keep current Telegram user's coin holdings & referral count synchronized with the Admin Directory
+  const lastUserDirectorySyncHashRef = useRef<string>('');
+  useEffect(() => {
+    const usdtBal =
+      (assets.find((a) => a.id === 'usdt')?.balance ?? 0) +
+      (stakedBalances.usdt ?? 0);
+    const buildBal =
+      (assets.find((a) => a.id === 'build')?.balance ?? 0) +
+      (stakedBalances.build ?? 0);
+    const gramBal =
+      (assets.find((a) => a.id === 'gram')?.balance ?? 0) +
+      (stakedBalances.gram ?? 0);
+    const dogsBal = assets.find((a) => a.id === 'dogs')?.balance ?? 0;
+    const notBal = assets.find((a) => a.id === 'not')?.balance ?? 0;
+
+    const record: TelegramUserDirectoryRecord = {
+      telegramId: String(telegramUser.id),
+      username: telegramUser.username || `user_${telegramUser.id}`,
+      firstName: telegramUser.firstName || 'Telegram User',
+      lastName: telegramUser.lastName || '',
+      initials: telegramUser.initials || 'TG',
+      usdtBalance: Number(usdtBal.toFixed(4)),
+      buildBalance: Number(buildBal.toFixed(4)),
+      gramBalance: Number(gramBal.toFixed(4)),
+      dogsBalance: Number(dogsBal.toFixed(4)),
+      notBalance: Number(notBal.toFixed(4)),
+      referralsCount: referrals.length,
+      updatedAt: new Date().toISOString().slice(0, 16).replace('T', ' '),
+    };
+
+    const syncSignature = JSON.stringify({
+      id: record.telegramId,
+      u: record.username,
+      fn: record.firstName,
+      ln: record.lastName,
+      usdt: record.usdtBalance,
+      build: record.buildBalance,
+      gram: record.gramBalance,
+      dogs: record.dogsBalance,
+      not: record.notBalance,
+      refs: record.referralsCount,
+    });
+
+    if (lastUserDirectorySyncHashRef.current === syncSignature) {
+      return;
+    }
+    lastUserDirectorySyncHashRef.current = syncSignature;
+
+    setAdminUsers((prev) => {
+      const byId = new Map<string, TelegramUserDirectoryRecord>();
+      for (const item of prev) {
+        if (item?.telegramId) byId.set(String(item.telegramId), item);
+      }
+      byId.set(record.telegramId, record);
+      const merged = Array.from(byId.values());
+      writeLocalAdminUsers(merged);
+      return merged;
+    });
+
+    const timer = window.setTimeout(() => {
+      void syncTelegramUserDirectoryInFirestore(record);
+      void fetch('/api/admin/user-sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(record),
+      }).catch(() => {
+        // Ignore offline/network error
+      });
+    }, 350);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [
+    assets,
+    referrals.length,
+    stakedBalances.build,
+    stakedBalances.gram,
+    stakedBalances.usdt,
+    telegramUser.firstName,
+    telegramUser.id,
+    telegramUser.initials,
+    telegramUser.lastName,
+    telegramUser.username,
+  ]);
+
+  const mergeAdminUsersList = useCallback(
+    (incoming: TelegramUserDirectoryRecord[]) => {
+      setAdminUsers((prev) => {
+        const byId = new Map<string, TelegramUserDirectoryRecord>();
+        for (const item of readLocalAdminUsers()) {
+          if (item?.telegramId) byId.set(String(item.telegramId), item);
+        }
+        for (const item of prev) {
+          if (item?.telegramId) byId.set(String(item.telegramId), item);
+        }
+        for (const item of incoming) {
+          if (item?.telegramId) byId.set(String(item.telegramId), item);
+        }
+        const merged = Array.from(byId.values());
+        writeLocalAdminUsers(merged);
+        return merged;
+      });
+    },
+    []
+  );
+
+  const mergeAdminWithdrawalsList = useCallback(
+    (incoming: WithdrawalRequestRecord[]) => {
+      setAdminWithdrawals((prev) => {
+        const byId = new Map<string, WithdrawalRequestRecord>();
+        for (const item of readLocalAdminWithdrawals()) {
+          if (item?.id) byId.set(String(item.id), item);
+        }
+        for (const item of prev) {
+          if (item?.id) byId.set(String(item.id), item);
+        }
+        for (const item of incoming) {
+          if (item?.id) byId.set(String(item.id), item);
+        }
+        const merged = Array.from(byId.values()).sort((a, b) =>
+          b.createdAt.localeCompare(a.createdAt)
+        );
+        writeLocalAdminWithdrawals(merged);
+        return merged;
+      });
+    },
+    []
+  );
+
+  const refreshAdminData = useCallback(async () => {
+    if (!isAdminTelegramUser(telegramUser)) return;
+    setIsAdminRefreshing(true);
+    try {
+      const response = await fetch(
+        `/api/admin/overview?adminUsername=${encodeURIComponent(
+          telegramUser.username || ''
+        )}`
+      );
+      if (response.ok) {
+        const data = (await response.json()) as {
+          ok?: boolean;
+          users?: TelegramUserDirectoryRecord[];
+          withdrawals?: WithdrawalRequestRecord[];
+        };
+        if (Array.isArray(data.users)) {
+          mergeAdminUsersList(data.users);
+        }
+        if (Array.isArray(data.withdrawals)) {
+          mergeAdminWithdrawalsList(data.withdrawals);
+        }
+      }
+    } catch {
+      // Fallback to Firestore & localStorage
+    } finally {
+      setIsAdminRefreshing(false);
+    }
+  }, [mergeAdminUsersList, mergeAdminWithdrawalsList, telegramUser]);
+
+  // Real-time Firestore & API subscriptions for Admin (@sekanedr_is)
+  useEffect(() => {
+    if (!isAdminTelegramUser(telegramUser)) return;
+
+    void refreshAdminData();
+
+    const unsubUsers = subscribeToAdminUsersInFirestore((cloudUsers) => {
+      mergeAdminUsersList(cloudUsers);
+    });
+    const unsubWithdrawals = subscribeToAdminWithdrawalsInFirestore(
+      (cloudWithdrawals) => {
+        mergeAdminWithdrawalsList(cloudWithdrawals);
+      }
+    );
+
+    return () => {
+      unsubUsers();
+      unsubWithdrawals();
+    };
+  }, [
+    mergeAdminUsersList,
+    mergeAdminWithdrawalsList,
+    refreshAdminData,
+    telegramUser,
+  ]);
+
+  const handleExecuteWithdraw = (
+    assetId: string,
+    amount: number,
+    walletAddress: string
+  ) => {
+    const targetAsset = assets.find((a) => a.id === assetId);
+    if (!targetAsset || !Number.isFinite(amount) || amount <= 0) return;
+
+    const cleanAddress = walletAddress.trim();
+    if (!cleanAddress) return;
+
     const next = assets.map((a) =>
       a.id === assetId ? { ...a, balance: Math.max(0, a.balance - amount) } : a
     );
     syncUpdatedAssets(next);
+
+    const nowLabel = new Date().toISOString().slice(0, 16).replace('T', ' ');
+    const withdrawalRecord: WithdrawalRequestRecord = {
+      id: `wd_${telegramUser.id}_${Date.now()}`,
+      telegramId: String(telegramUser.id),
+      telegramUsername: telegramUser.username || `user_${telegramUser.id}`,
+      firstName: telegramUser.firstName || 'Telegram User',
+      lastName: telegramUser.lastName || '',
+      assetId: targetAsset.id,
+      assetSymbol: targetAsset.symbol,
+      amount: Number(amount.toFixed(4)),
+      walletAddress: cleanAddress,
+      status: 'pending',
+      createdAt: nowLabel,
+      updatedAt: nowLabel,
+    };
+
+    mergeAdminWithdrawalsList([withdrawalRecord]);
+
+    void recordWithdrawalRequestInFirestore(withdrawalRecord);
+    void fetch('/api/admin/withdrawals', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(withdrawalRecord),
+    }).catch(() => {
+      // Ignore network failure; stored in local & Firestore
+    });
+  };
+
+  const handleUpdateWithdrawalStatus = (
+    withdrawalId: string,
+    status: 'approved' | 'rejected'
+  ) => {
+    if (!isAdminTelegramUser(telegramUser)) return;
+
+    const existing = adminWithdrawals.find((w) => w.id === withdrawalId);
+    if (!existing || existing.status === status) return;
+
+    // If a pending withdrawal belonging to the current user is rejected, refund the balance
+    if (
+      status === 'rejected' &&
+      existing.status === 'pending' &&
+      String(existing.telegramId) === String(telegramUser.id)
+    ) {
+      const refundedAssets = assets.map((a) =>
+        a.id === existing.assetId
+          ? { ...a, balance: a.balance + existing.amount }
+          : a
+      );
+      syncUpdatedAssets(refundedAssets);
+    }
+
+    const updatedRecord: WithdrawalRequestRecord = {
+      ...existing,
+      status,
+      updatedAt: new Date().toISOString().slice(0, 16).replace('T', ' '),
+    };
+
+    mergeAdminWithdrawalsList([updatedRecord]);
+
+    void updateWithdrawalStatusInFirestore(withdrawalId, status);
+    void fetch('/api/admin/withdrawals/status', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        adminUsername: telegramUser.username,
+        id: withdrawalId,
+        status,
+      }),
+    }).catch(() => {
+      // Ignore offline error
+    });
   };
 
   const handleExecuteTransfer = (assetId: string, amount: number) => {
@@ -1151,7 +1480,8 @@ export default function App() {
     activeTab === 'gram_staking' ||
     activeTab === 'build_pool' ||
     activeTab === 'referrals' ||
-    activeTab === 'profile';
+    activeTab === 'profile' ||
+    activeTab === 'admin';
 
   return (
     <div
@@ -1215,6 +1545,7 @@ export default function App() {
             onConnectTonWallet={() => void handleConnectTonWallet()}
             onDisconnectTonWallet={() => void handleDisconnectTonWallet()}
             onOpenProfile={() => setActiveTab('profile')}
+            onOpenAdmin={() => setActiveTab('admin')}
             onOpenSlotOne={() => setActiveTab('referrals')}
             onOpenAnalytics={() =>
               setActiveTab((prev) => (prev === 'analytics' ? 'walt' : 'analytics'))
@@ -1222,7 +1553,17 @@ export default function App() {
           />
         )}
 
-      {activeTab === 'winter_season' ? (
+      {activeTab === 'admin' ? (
+        <AdminDashboardView
+          currentUser={telegramUser}
+          users={adminUsers}
+          withdrawals={adminWithdrawals}
+          isRefreshing={isAdminRefreshing}
+          onRefresh={() => void refreshAdminData()}
+          onUpdateWithdrawalStatus={handleUpdateWithdrawalStatus}
+          onBack={() => setActiveTab('walt')}
+        />
+      ) : activeTab === 'winter_season' ? (
         <WinterSeasonView
           telegramId={telegramUser.id}
           stakedUsdt={stakedBalances.usdt}
@@ -1424,7 +1765,7 @@ export default function App() {
         onClose={() => setSheet({ kind: 'closed' })}
         onExecuteSwap={handleExecuteSwap}
         onExecuteDeposit={handleExecuteDeposit}
-        onExecuteWithdraw={(id, amt) => handleExecuteWithdraw(id, amt)}
+        onExecuteWithdraw={(id, amt, addr) => handleExecuteWithdraw(id, amt, addr)}
         onExecuteTransfer={(id, amt) => handleExecuteTransfer(id, amt)}
       />
     </div>

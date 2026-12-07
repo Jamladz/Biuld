@@ -7,6 +7,7 @@ import {
   getDocFromServer,
   getDocs,
   getFirestore,
+  limit,
   onSnapshot,
   query,
   serverTimestamp,
@@ -15,7 +16,12 @@ import {
   where,
 } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
-import { ReferralRecord } from './types/wallet';
+import {
+  ReferralRecord,
+  TelegramUserDirectoryRecord,
+  WithdrawalRequestRecord,
+  WithdrawalStatus,
+} from './types/wallet';
 
 const app = initializeApp(firebaseConfig);
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
@@ -298,7 +304,8 @@ export async function fetchReferralsFromFirestore(
   try {
     const q = query(
       collection(db, 'referrals'),
-      where('referrerTelegramId', '==', safeReferrerId)
+      where('referrerTelegramId', '==', safeReferrerId),
+      limit(250)
     );
     const snap = await getDocs(q);
     const list: ReferralRecord[] = [];
@@ -334,7 +341,8 @@ export function subscribeToReferralsInFirestore(
 
   const q = query(
     collection(db, 'referrals'),
-    where('referrerTelegramId', '==', safeReferrerId)
+    where('referrerTelegramId', '==', safeReferrerId),
+    limit(250)
   );
 
   return onSnapshot(
@@ -352,6 +360,312 @@ export function subscribeToReferralsInFirestore(
     },
     (error) => {
       console.warn('Firestore referral onSnapshot warning:', error);
+    }
+  );
+}
+
+/**
+ * Synchronizes a Telegram Mini App user's profile, token balances, and referral count to Firestore (`/telegram_users/{telegramId}`).
+ */
+export async function syncTelegramUserDirectoryInFirestore(
+  record: TelegramUserDirectoryRecord
+): Promise<boolean> {
+  const safeTgId = sanitizeIdField(
+    String(record.telegramId),
+    '',
+    TELEGRAM_FIELD_MAX_LEN
+  );
+  if (!safeTgId) return false;
+
+  const username = sanitizeUsernameField(
+    (record.username || `user_${safeTgId}`).replace(/^@/, ''),
+    `user_${safeTgId}`
+  );
+  const firstName = sanitizeUsernameField(
+    record.firstName || 'Telegram User',
+    'Telegram User'
+  );
+  const lastName = (record.lastName || '').trim().slice(0, TELEGRAM_FIELD_MAX_LEN);
+  const initials =
+    (record.initials || firstName.slice(0, 2).toUpperCase()).trim().slice(0, 4) ||
+    'TU';
+  const updatedAt = (record.updatedAt || new Date().toISOString())
+    .trim()
+    .slice(0, TELEGRAM_FIELD_MAX_LEN);
+
+  const payload = {
+    telegramId: safeTgId,
+    username,
+    firstName,
+    lastName,
+    initials,
+    usdtBalance: clampBalance(record.usdtBalance),
+    buildBalance: clampBalance(record.buildBalance),
+    gramBalance: clampBalance(record.gramBalance),
+    dogsBalance: clampBalance(record.dogsBalance),
+    notBalance: clampBalance(record.notBalance),
+    referralsCount: Math.max(
+      0,
+      Math.min(1000000000, Math.floor(record.referralsCount || 0))
+    ),
+    updatedAt,
+  };
+
+  try {
+    const docRef = doc(db, 'telegram_users', safeTgId);
+    const snap = await getDoc(docRef);
+    if (!snap.exists()) {
+      await setDoc(docRef, payload);
+    } else {
+      await updateDoc(docRef, {
+        username: payload.username,
+        firstName: payload.firstName,
+        lastName: payload.lastName,
+        initials: payload.initials,
+        usdtBalance: payload.usdtBalance,
+        buildBalance: payload.buildBalance,
+        gramBalance: payload.gramBalance,
+        dogsBalance: payload.dogsBalance,
+        notBalance: payload.notBalance,
+        referralsCount: payload.referralsCount,
+        updatedAt: payload.updatedAt,
+      });
+    }
+    return true;
+  } catch (error) {
+    console.warn('Firestore telegram_users sync warning:', error);
+    return false;
+  }
+}
+
+function parseTelegramUserDirectoryDoc(
+  data: Record<string, unknown>
+): TelegramUserDirectoryRecord | null {
+  const telegramId =
+    typeof data.telegramId === 'string' ? data.telegramId.trim() : '';
+  if (!telegramId) return null;
+
+  return {
+    telegramId,
+    username:
+      typeof data.username === 'string' && data.username
+        ? data.username
+        : `user_${telegramId}`,
+    firstName:
+      typeof data.firstName === 'string' && data.firstName
+        ? data.firstName
+        : 'Telegram User',
+    lastName:
+      typeof data.lastName === 'string' && data.lastName
+        ? data.lastName
+        : undefined,
+    initials:
+      typeof data.initials === 'string' && data.initials ? data.initials : 'TU',
+    usdtBalance:
+      typeof data.usdtBalance === 'number' && Number.isFinite(data.usdtBalance)
+        ? data.usdtBalance
+        : 0,
+    buildBalance:
+      typeof data.buildBalance === 'number' && Number.isFinite(data.buildBalance)
+        ? data.buildBalance
+        : 0,
+    gramBalance:
+      typeof data.gramBalance === 'number' && Number.isFinite(data.gramBalance)
+        ? data.gramBalance
+        : 0,
+    dogsBalance:
+      typeof data.dogsBalance === 'number' && Number.isFinite(data.dogsBalance)
+        ? data.dogsBalance
+        : 0,
+    notBalance:
+      typeof data.notBalance === 'number' && Number.isFinite(data.notBalance)
+        ? data.notBalance
+        : 0,
+    referralsCount:
+      typeof data.referralsCount === 'number' &&
+      Number.isFinite(data.referralsCount)
+        ? data.referralsCount
+        : 0,
+    updatedAt:
+      typeof data.updatedAt === 'string' && data.updatedAt
+        ? data.updatedAt
+        : new Date().toISOString(),
+  };
+}
+
+export function subscribeToAdminUsersInFirestore(
+  onUpdate: (users: TelegramUserDirectoryRecord[]) => void
+): () => void {
+  const q = query(collection(db, 'telegram_users'), limit(250));
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const list: TelegramUserDirectoryRecord[] = [];
+      snapshot.forEach((docSnap) => {
+        const parsed = parseTelegramUserDirectoryDoc(
+          docSnap.data() as Record<string, unknown>
+        );
+        if (parsed) list.push(parsed);
+      });
+      list.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+      onUpdate(list);
+    },
+    (error) => {
+      console.warn('Firestore admin users subscription warning:', error);
+    }
+  );
+}
+
+/**
+ * Records a new TON withdrawal request in Firestore (`/withdrawals/{withdrawalId}`).
+ */
+export async function recordWithdrawalRequestInFirestore(
+  request: WithdrawalRequestRecord
+): Promise<boolean> {
+  const safeId = sanitizeIdField(request.id, '', WALLET_ID_MAX_LEN);
+  const safeTgId = sanitizeIdField(
+    String(request.telegramId),
+    '',
+    TELEGRAM_FIELD_MAX_LEN
+  );
+  if (!safeId || !safeTgId) return false;
+
+  const validAssetIds = ['usdt', 'build', 'gram', 'dogs', 'not'];
+  const assetId = validAssetIds.includes(request.assetId)
+    ? request.assetId
+    : 'gram';
+  const assetSymbol = assetId.toUpperCase();
+  const amount = Math.max(0.000001, clampBalance(request.amount));
+  const walletAddress = request.walletAddress.trim().slice(0, 128);
+  if (walletAddress.length < 10) return false;
+
+  const createdAt = (request.createdAt || new Date().toISOString())
+    .trim()
+    .slice(0, TELEGRAM_FIELD_MAX_LEN);
+  const updatedAt = (request.updatedAt || createdAt)
+    .trim()
+    .slice(0, TELEGRAM_FIELD_MAX_LEN);
+
+  try {
+    await setDoc(doc(db, 'withdrawals', safeId), {
+      id: safeId,
+      telegramId: safeTgId,
+      telegramUsername: sanitizeUsernameField(
+        (request.telegramUsername || `user_${safeTgId}`).replace(/^@/, ''),
+        `user_${safeTgId}`
+      ),
+      firstName: sanitizeUsernameField(
+        request.firstName || 'Telegram User',
+        'Telegram User'
+      ),
+      lastName: (request.lastName || '').trim().slice(0, TELEGRAM_FIELD_MAX_LEN),
+      assetId,
+      assetSymbol,
+      amount,
+      walletAddress,
+      status: 'pending',
+      createdAt,
+      updatedAt,
+    });
+    return true;
+  } catch (error) {
+    console.warn('Firestore withdrawal write warning:', error);
+    return false;
+  }
+}
+
+export async function updateWithdrawalStatusInFirestore(
+  withdrawalId: string,
+  status: 'approved' | 'rejected'
+): Promise<boolean> {
+  const safeId = sanitizeIdField(withdrawalId, '', WALLET_ID_MAX_LEN);
+  if (!safeId) return false;
+
+  try {
+    await updateDoc(doc(db, 'withdrawals', safeId), {
+      status,
+      updatedAt: new Date().toISOString().slice(0, TELEGRAM_FIELD_MAX_LEN),
+    });
+    return true;
+  } catch (error) {
+    console.warn('Firestore withdrawal status update warning:', error);
+    return false;
+  }
+}
+
+function parseWithdrawalDoc(
+  data: Record<string, unknown>
+): WithdrawalRequestRecord | null {
+  const id = typeof data.id === 'string' ? data.id.trim() : '';
+  const telegramId =
+    typeof data.telegramId === 'string' ? data.telegramId.trim() : '';
+  const walletAddress =
+    typeof data.walletAddress === 'string' ? data.walletAddress.trim() : '';
+  if (!id || !telegramId || !walletAddress) return null;
+
+  const rawStatus = typeof data.status === 'string' ? data.status : 'pending';
+  const status: WithdrawalStatus =
+    rawStatus === 'approved' || rawStatus === 'rejected'
+      ? rawStatus
+      : 'pending';
+
+  return {
+    id,
+    telegramId,
+    telegramUsername:
+      typeof data.telegramUsername === 'string' && data.telegramUsername
+        ? data.telegramUsername
+        : `user_${telegramId}`,
+    firstName:
+      typeof data.firstName === 'string' && data.firstName
+        ? data.firstName
+        : 'Telegram User',
+    lastName:
+      typeof data.lastName === 'string' && data.lastName
+        ? data.lastName
+        : undefined,
+    assetId:
+      typeof data.assetId === 'string' && data.assetId ? data.assetId : 'gram',
+    assetSymbol:
+      typeof data.assetSymbol === 'string' && data.assetSymbol
+        ? data.assetSymbol
+        : 'GRAM',
+    amount:
+      typeof data.amount === 'number' && Number.isFinite(data.amount)
+        ? data.amount
+        : 0,
+    walletAddress,
+    status,
+    createdAt:
+      typeof data.createdAt === 'string' && data.createdAt
+        ? data.createdAt
+        : new Date().toISOString(),
+    updatedAt:
+      typeof data.updatedAt === 'string' && data.updatedAt
+        ? data.updatedAt
+        : new Date().toISOString(),
+  };
+}
+
+export function subscribeToAdminWithdrawalsInFirestore(
+  onUpdate: (withdrawals: WithdrawalRequestRecord[]) => void
+): () => void {
+  const q = query(collection(db, 'withdrawals'), limit(250));
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const list: WithdrawalRequestRecord[] = [];
+      snapshot.forEach((docSnap) => {
+        const parsed = parseWithdrawalDoc(
+          docSnap.data() as Record<string, unknown>
+        );
+        if (parsed) list.push(parsed);
+      });
+      list.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      onUpdate(list);
+    },
+    (error) => {
+      console.warn('Firestore admin withdrawals subscription warning:', error);
     }
   );
 }

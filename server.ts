@@ -12,9 +12,13 @@ import {
 } from './src/server/marketService';
 import {
   ClaimReferralInput,
+  createAdminWithdrawalRecord,
+  getAdminOverviewSnapshot,
   getReferralsForReferrer,
   processReferralClaim,
   resolveTelegramAvatarBinary,
+  updateAdminWithdrawalStatus,
+  upsertAdminUserDirectoryRecord,
   VerifyChannelJoinInput,
   verifyTelegramChannelJoin,
 } from './src/server/referralService';
@@ -107,6 +111,49 @@ async function startServer() {
     });
     res.setHeader('Cache-Control', 'no-store');
     res.status(result.ok ? 200 : 400).json(result);
+  });
+
+  // GET /api/admin/overview — Fetch all registered Telegram users and TON withdrawal requests
+  app.get('/api/admin/overview', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(200).json(getAdminOverviewSnapshot());
+  });
+
+  // POST /api/admin/user-sync — Synchronize a Telegram user's directory profile, token balances & referral count
+  app.post('/api/admin/user-sync', (req, res) => {
+    const record = upsertAdminUserDirectoryRecord(req.body ?? {});
+    res.setHeader('Cache-Control', 'no-store');
+    if (!record) {
+      res
+        .status(400)
+        .json({ ok: false, error: 'Invalid Telegram user directory payload.' });
+      return;
+    }
+    res.status(200).json({ ok: true, user: record });
+  });
+
+  // POST /api/admin/withdrawals — Record a new TON network withdrawal request
+  app.post('/api/admin/withdrawals', (req, res) => {
+    const record = createAdminWithdrawalRecord(req.body ?? {});
+    res.setHeader('Cache-Control', 'no-store');
+    if (!record) {
+      res
+        .status(400)
+        .json({ ok: false, error: 'Invalid withdrawal request payload.' });
+      return;
+    }
+    res.status(200).json({ ok: true, withdrawal: record });
+  });
+
+  // POST /api/admin/withdrawals/status — Approve or reject a TON withdrawal request
+  app.post('/api/admin/withdrawals/status', (req, res) => {
+    const body = (req.body ?? {}) as { id?: string; status?: string };
+    const updated = updateAdminWithdrawalStatus(
+      String(body.id ?? ''),
+      body.status === 'rejected' ? 'rejected' : 'approved'
+    );
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(200).json({ ok: Boolean(updated), withdrawal: updated });
   });
 
   // GET /api/market — Live TON cryptocurrency market data (cached 12s, DEX Screener -> GeckoTerminal fallback)

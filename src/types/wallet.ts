@@ -10,7 +10,8 @@ export type WalletTab =
   | 'gram_staking'
   | 'build_pool'
   | 'referrals'
-  | 'profile';
+  | 'profile'
+  | 'admin';
 
 export type WalletAction = 'swap' | 'withdraw' | 'deposit' | 'transfer';
 
@@ -78,4 +79,36 @@ export interface ReferralRecord {
   referredPhotoUrl?: string;
   rewardBuild: number;
   createdAt: string;
+}
+
+export type WithdrawalStatus = 'pending' | 'approved' | 'rejected';
+
+export interface WithdrawalRequestRecord {
+  id: string;
+  telegramId: string;
+  telegramUsername: string;
+  firstName: string;
+  lastName?: string;
+  assetId: string;
+  assetSymbol: string;
+  amount: number;
+  walletAddress: string;
+  status: WithdrawalStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TelegramUserDirectoryRecord {
+  telegramId: string;
+  username: string;
+  firstName: string;
+  lastName?: string;
+  initials: string;
+  usdtBalance: number;
+  buildBalance: number;
+  gramBalance: number;
+  dogsBalance: number;
+  notBalance: number;
+  referralsCount: number;
+  updatedAt: string;
 }

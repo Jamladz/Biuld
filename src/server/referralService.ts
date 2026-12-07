@@ -1,4 +1,9 @@
-import { ReferralRecord } from '../types/wallet';
+import {
+  ReferralRecord,
+  TelegramUserDirectoryRecord,
+  WithdrawalRequestRecord,
+  WithdrawalStatus,
+} from '../types/wallet';
 
 export const REFERRER_REWARD_BUILD = 10;
 export const REFERRED_WELCOME_BONUS_BUILD = 20;
@@ -519,9 +524,144 @@ export async function resolveTelegramAvatarBinary(input: {
   return null;
 }
 
+// In-memory cache for Telegram user directory and TON withdrawal ledger
+const telegramUsersById = new Map<string, TelegramUserDirectoryRecord>();
+const withdrawalsById = new Map<string, WithdrawalRequestRecord>();
+
+export function upsertAdminUserDirectoryRecord(
+  input: Partial<TelegramUserDirectoryRecord>
+): TelegramUserDirectoryRecord | null {
+  const cleanId = sanitizeTelegramId(input.telegramId);
+  if (!cleanId) return null;
+
+  const firstName = sanitizeDisplayField(input.firstName, 'Telegram User');
+  const lastName =
+    typeof input.lastName === 'string' ? input.lastName.trim().slice(0, 64) : '';
+  const username = sanitizeDisplayField(
+    input.username,
+    `user_${cleanId}`
+  ).replace(/^@/, '');
+  const initials = sanitizeDisplayField(
+    input.initials,
+    firstName.slice(0, 2).toUpperCase()
+  ).slice(0, 4);
+
+  const safeNum = (v: unknown) =>
+    typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 0;
+
+  const record: TelegramUserDirectoryRecord = {
+    telegramId: cleanId,
+    username,
+    firstName,
+    lastName: lastName || undefined,
+    initials,
+    usdtBalance: safeNum(input.usdtBalance),
+    buildBalance: safeNum(input.buildBalance),
+    gramBalance: safeNum(input.gramBalance),
+    dogsBalance: safeNum(input.dogsBalance),
+    notBalance: safeNum(input.notBalance),
+    referralsCount: Math.floor(safeNum(input.referralsCount)),
+    updatedAt: new Date().toISOString(),
+  };
+
+  telegramUsersById.set(cleanId, record);
+  return record;
+}
+
+export function createAdminWithdrawalRecord(
+  input: Partial<WithdrawalRequestRecord>
+): WithdrawalRequestRecord | null {
+  const cleanTgId = sanitizeTelegramId(input.telegramId);
+  if (!cleanTgId) return null;
+
+  const rawId =
+    typeof input.id === 'string' && /^[A-Za-z0-9_-]{4,128}$/.test(input.id.trim())
+      ? input.id.trim()
+      : `wd_${cleanTgId}_${Date.now()}`;
+
+  const walletAddress =
+    typeof input.walletAddress === 'string'
+      ? input.walletAddress.trim().slice(0, 128)
+      : '';
+  if (walletAddress.length < 10) return null;
+
+  const amount = Number(input.amount);
+  if (!Number.isFinite(amount) || amount <= 0) return null;
+
+  const allowedAssets = ['usdt', 'build', 'gram', 'dogs', 'not'];
+  const rawAssetId =
+    typeof input.assetId === 'string' ? input.assetId.toLowerCase().trim() : 'gram';
+  const assetId = allowedAssets.includes(rawAssetId) ? rawAssetId : 'gram';
+  const assetSymbol = assetId.toUpperCase();
+
+  const firstName = sanitizeDisplayField(input.firstName, 'Telegram User');
+  const lastName =
+    typeof input.lastName === 'string' ? input.lastName.trim().slice(0, 64) : '';
+  const telegramUsername = sanitizeDisplayField(
+    input.telegramUsername,
+    `user_${cleanTgId}`
+  ).replace(/^@/, '');
+
+  const nowIso = new Date().toISOString();
+  const record: WithdrawalRequestRecord = {
+    id: rawId,
+    telegramId: cleanTgId,
+    telegramUsername,
+    firstName,
+    lastName: lastName || undefined,
+    assetId,
+    assetSymbol,
+    amount,
+    walletAddress,
+    status: 'pending',
+    createdAt:
+      typeof input.createdAt === 'string' && input.createdAt
+        ? input.createdAt
+        : nowIso,
+    updatedAt: nowIso,
+  };
+
+  withdrawalsById.set(record.id, record);
+  return record;
+}
+
+export function updateAdminWithdrawalStatus(
+  withdrawalId: string,
+  status: WithdrawalStatus
+): WithdrawalRequestRecord | null {
+  if (status !== 'approved' && status !== 'rejected') return null;
+  const existing = withdrawalsById.get(withdrawalId);
+  if (!existing) return null;
+  const next: WithdrawalRequestRecord = {
+    ...existing,
+    status,
+    updatedAt: new Date().toISOString(),
+  };
+  withdrawalsById.set(withdrawalId, next);
+  return next;
+}
+
+export function getAdminOverviewSnapshot(): {
+  ok: true;
+  users: TelegramUserDirectoryRecord[];
+  withdrawals: WithdrawalRequestRecord[];
+} {
+  const users = Array.from(telegramUsersById.values()).sort((a, b) =>
+    b.updatedAt.localeCompare(a.updatedAt)
+  );
+  const withdrawals = Array.from(withdrawalsById.values()).sort((a, b) =>
+    b.createdAt.localeCompare(a.createdAt)
+  );
+  return {
+    ok: true,
+    users,
+    withdrawals,
+  };
+}
+
 /**
  * Universal Web Fetch API handler for `/api/referrals`, `/api/referrals/claim`,
- * `/api/airdrop/verify-channel`, and `/api/telegram/avatar` used by Cloudflare Workers (`worker.ts`)
+ * `/api/airdrop/verify-channel`, `/api/telegram/avatar`, and `/api/admin/*` used by Cloudflare Workers (`worker.ts`)
  */
 export async function handleReferralWorkerRequest(
   request: Request
@@ -532,7 +672,8 @@ export async function handleReferralWorkerRequest(
     request.method === 'OPTIONS' &&
     (url.pathname.startsWith('/api/referrals') ||
       url.pathname.startsWith('/api/airdrop') ||
-      url.pathname.startsWith('/api/telegram'))
+      url.pathname.startsWith('/api/telegram') ||
+      url.pathname.startsWith('/api/admin'))
   ) {
     return new Response(null, {
       status: 204,
@@ -542,6 +683,104 @@ export async function handleReferralWorkerRequest(
         'Access-Control-Allow-Headers': 'Content-Type',
       },
     });
+  }
+
+  if (url.pathname === '/api/admin/overview' && request.method === 'GET') {
+    return Response.json(getAdminOverviewSnapshot(), {
+      status: 200,
+      headers: {
+        'Access-Control-Allow-Origin': '*',
+        'Cache-Control': 'no-store',
+      },
+    });
+  }
+
+  if (url.pathname === '/api/admin/user-sync' && request.method === 'POST') {
+    try {
+      const body =
+        (await request.json()) as Partial<TelegramUserDirectoryRecord>;
+      const record = upsertAdminUserDirectoryRecord(body);
+      if (!record) {
+        return Response.json(
+          { ok: false, error: 'Invalid Telegram user directory payload.' },
+          { status: 400 }
+        );
+      }
+      return Response.json(
+        { ok: true, user: record },
+        {
+          status: 200,
+          headers: {
+            'Access-Control-Allow-Origin': '*',
+            'Cache-Control': 'no-store',
+          },
+        }
+      );
+    } catch {
+      return Response.json(
+        { ok: false, error: 'Invalid JSON payload.' },
+        { status: 400 }
+      );
+    }
+  }
+
+  if (url.pathname === '/api/admin/withdrawals' && request.method === 'POST') {
+    try {
+      const body = (await request.json()) as Partial<WithdrawalRequestRecord>;
+      const record = createAdminWithdrawalRecord(body);
+      if (!record) {
+        return Response.json(
+          { ok: false, error: 'Invalid withdrawal request payload.' },
+          { status: 400 }
+        );
+      }
+      return Response.json(
+        { ok: true, withdrawal: record },
+        {
+          status: 200,
+          headers: {
+            'Access-Control-Allow-Origin': '*',
+            'Cache-Control': 'no-store',
+          },
+        }
+      );
+    } catch {
+      return Response.json(
+        { ok: false, error: 'Invalid JSON payload.' },
+        { status: 400 }
+      );
+    }
+  }
+
+  if (
+    url.pathname === '/api/admin/withdrawals/status' &&
+    request.method === 'POST'
+  ) {
+    try {
+      const body = (await request.json()) as {
+        id?: string;
+        status?: WithdrawalStatus;
+      };
+      const updated = updateAdminWithdrawalStatus(
+        String(body.id ?? ''),
+        body.status === 'rejected' ? 'rejected' : 'approved'
+      );
+      return Response.json(
+        { ok: Boolean(updated), withdrawal: updated },
+        {
+          status: 200,
+          headers: {
+            'Access-Control-Allow-Origin': '*',
+            'Cache-Control': 'no-store',
+          },
+        }
+      );
+    } catch {
+      return Response.json(
+        { ok: false, error: 'Invalid JSON payload.' },
+        { status: 400 }
+      );
+    }
   }
 
   if (url.pathname === '/api/telegram/avatar' && request.method === 'GET') {

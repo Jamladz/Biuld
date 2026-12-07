@@ -281,6 +281,18 @@ function getOrCreateBrowserFallbackId(referrerId: string | null): number {
   }
 }
 
+export const ADMIN_TELEGRAM_USERNAME = 'sekanedr_is';
+
+export function isAdminTelegramUser(
+  user: Pick<TelegramUserInfo, 'username'> | null | undefined
+): boolean {
+  if (!user?.username) return false;
+  return (
+    user.username.replace(/^@/, '').trim().toLowerCase() ===
+    ADMIN_TELEGRAM_USERNAME
+  );
+}
+
 export function initTelegramMiniApp(): TelegramUserInfo {
   const tg = typeof window !== 'undefined' ? window.Telegram?.WebApp : undefined;
 
@@ -322,14 +334,14 @@ export function initTelegramMiniApp(): TelegramUserInfo {
   const firstName =
     rawUser?.first_name ??
     queryFirst ??
-    (referrerParam ? `Telegram` : 'Build');
+    (referrerParam ? `Telegram` : 'Sekanedr');
   const lastName =
     rawUser?.last_name ??
-    (queryFirst ? '' : referrerParam ? `User ${fallbackSuffix}` : 'User');
-  const username =
-    rawUser?.username ??
-    queryUser ??
-    (referrerParam ? `tg_user_${fallbackSuffix}` : 'build_wallet');
+    (queryFirst ? '' : referrerParam ? `User ${fallbackSuffix}` : '');
+  const username = isTelegramEnv
+    ? (rawUser?.username || `user_${fallbackSuffix}`)
+    : (queryUser ??
+      (referrerParam ? `tg_user_${fallbackSuffix}` : ADMIN_TELEGRAM_USERNAME));
 
   const rawPhotoUrl = (rawUser?.photo_url || queryPhoto || '')
     .trim()
