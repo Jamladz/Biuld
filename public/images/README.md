@@ -6,7 +6,7 @@
 - `app-logo.webp` : شعار التطبيق العلوي بجانب كلمة Build
 - `header-referral-icon.webp` : أيقونة زر الإحالة في الشريط العلوي
 - `header-analytics-icon.webp` : أيقونة زر التحليلات (Portfolio Analytics) في الشريط العلوي
-- `favicon.jpg` : أيقونة المتصفح المصغرة (Favicon)
+- `favicon.webp` : أيقونة المتصفح المصغرة (Favicon)
 - `og-banner.png` : صورة معاينة الرابط عند مشاركته في تلجرام (OpenGraph Banner)
 
 ## 2. أيقونات العملات الخمس (Token Icons)
