@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 
 export const MAX_BUILD_PER_ROUND = 5;
-export const BUILD_PER_STAR = 0.5;
+export const BUILD_PER_COIN = 0.5;
 export const MAX_DAILY_TICKETS = 3;
 export const TICKET_RESET_WINDOW_MS = 24 * 60 * 60 * 1000;
 
@@ -31,40 +31,41 @@ interface TicketStorageState {
 type AssetKey =
   | 'player'
   | 'meteor'
-  | 'star'
+  | 'buildCoin'
   | 'life'
   | 'shield'
   | 'ticket'
   | 'buildToken';
 
 // Primary local .webp paths in public/images/
+// Note: buildCoin uses /images/game-build.webp if uploaded, or /images/token-build.webp which is already in public/images/
 const LOCAL_WEBP_ASSETS: Record<AssetKey, string> = {
   player: '/images/game-player.webp',
   meteor: '/images/game-meteor.webp',
-  star: '/images/game-star.webp',
+  buildCoin: '/images/game-build.webp',
   life: '/images/game-life.webp',
   shield: '/images/game-shield.webp',
   ticket: '/images/game-ticket.webp',
   buildToken: '/images/token-build.webp',
 };
 
-// Secondary remote sprite fallbacks from user's script
-const REMOTE_FALLBACK_ASSETS: Partial<Record<AssetKey, string>> = {
+// Secondary local/remote fallbacks
+const SECONDARY_FALLBACK_ASSETS: Partial<Record<AssetKey, string>> = {
   player: 'https://i.suar.me/rpaLz/l',
   meteor: 'https://i.suar.me/opyZ7/l',
-  star: 'https://i.suar.me/3AJBm/l',
+  buildCoin: '/images/token-build.webp',
   life: 'https://i.suar.me/7aEB2/l',
   shield: 'https://i.suar.me/xpreX/l',
 };
 
-// Final built-in SVG Data-URI fallbacks (guaranteed zero broken images)
+// Final built-in SVG Data-URI fallbacks (guaranteed 100% visibility even offline)
 const SVG_FALLBACK_ASSETS: Record<AssetKey, string> = {
   player:
     'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="hull" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="%2338BDF8"/><stop offset="100%" stop-color="%230284C7"/></linearGradient></defs><path d="M32 4 L44 26 L56 44 L42 44 L38 55 L26 55 L22 44 L8 44 L20 26 Z" fill="url(%23hull)" stroke="%23E0F2FE" stroke-width="2"/><circle cx="32" cy="26" r="6" fill="%230F172A" stroke="%23E0F2FE" stroke-width="2"/><path d="M26 55 L32 63 L38 55 Z" fill="%23F59E0B"/></svg>',
   meteor:
     'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><polygon points="32,6 50,14 58,32 48,52 28,58 10,46 8,24 20,10" fill="%2364748B" stroke="%2394A3B8" stroke-width="2"/><circle cx="24" cy="24" r="5" fill="%23475569"/><circle cx="40" cy="36" r="7" fill="%23475569"/><circle cx="26" cy="44" r="4" fill="%23475569"/></svg>',
-  star:
-    'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><polygon points="32,4 40,22 60,24 45,38 49,58 32,48 15,58 19,38 4,24 24,22" fill="%23FACC15" stroke="%23FEF08A" stroke-width="2"/></svg>',
+  buildCoin:
+    'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="%2338BDF8"/><stop offset="100%" stop-color="%230284C7"/></linearGradient></defs><circle cx="32" cy="32" r="28" fill="url(%23bg)" stroke="%23FEF08A" stroke-width="3"/><circle cx="32" cy="32" r="22" fill="none" stroke="%23E0F2FE" stroke-opacity="0.4" stroke-width="1.5"/><text x="32" y="41" text-anchor="middle" fill="%23FFFFFF" font-family="Arial, sans-serif" font-weight="900" font-size="26">B</text></svg>',
   life:
     'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path d="M32 56 C32 56 8 40 8 22 C8 13 15 6 24 6 C28 6 32 9 32 13 C32 9 36 6 40 6 C49 6 56 13 56 22 C56 40 32 56 32 56 Z" fill="%23F43F5E" stroke="%23FFE4E6" stroke-width="2"/></svg>',
   shield:
@@ -72,7 +73,7 @@ const SVG_FALLBACK_ASSETS: Record<AssetKey, string> = {
   ticket:
     'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="tg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="%23FACC15"/><stop offset="100%" stop-color="%23F59E0B"/></linearGradient></defs><path d="M8 18 H56 V26 C52 26 49 29 49 32 C49 35 52 38 56 38 V46 H8 V38 C12 38 15 35 15 32 C15 29 12 26 8 26 Z" fill="url(%23tg)" stroke="%23FEF08A" stroke-width="2"/><polygon points="32,21 35,28 42,29 37,34 38,41 32,37 26,41 27,34 22,29 29,28" fill="%2378350F"/></svg>',
   buildToken:
-    'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" fill="%232AABEE" stroke="%23E0F2FE" stroke-width="2"/><text x="32" y="40" text-anchor="middle" fill="%23FFFFFF" font-family="Arial" font-weight="bold" font-size="24">B</text></svg>',
+    'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="bg2" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="%2338BDF8"/><stop offset="100%" stop-color="%230284C7"/></linearGradient></defs><circle cx="32" cy="32" r="28" fill="url(%23bg2)" stroke="%23E0F2FE" stroke-width="2.5"/><text x="32" y="41" text-anchor="middle" fill="%23FFFFFF" font-family="Arial, sans-serif" font-weight="900" font-size="26">B</text></svg>',
 };
 
 const EXPLOSION_DATA_URI =
@@ -90,7 +91,7 @@ interface MeteorEntity {
   height: number;
 }
 
-interface StarEntity {
+interface BuildCoinEntity {
   id: number;
   el: HTMLDivElement;
   x: number;
@@ -152,7 +153,7 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
         Number.isFinite(parsed.cycleStartMs)
           ? parsed.cycleStartMs
           : null;
-      let ticketsLeft =
+      const ticketsLeft =
         typeof parsed.ticketsLeft === 'number' &&
         Number.isFinite(parsed.ticketsLeft)
           ? Math.max(0, Math.min(MAX_DAILY_TICKETS, Math.floor(parsed.ticketsLeft)))
@@ -196,8 +197,17 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
 
   const [isLoadingAssets, setIsLoadingAssets] = useState(true);
   const [loadingProgress, setLoadingProgress] = useState(0);
-  const [resolvedSprites, setResolvedSprites] =
-    useState<Record<AssetKey, string>>(LOCAL_WEBP_ASSETS);
+  const [resolvedSprites, setResolvedSprites] = useState<
+    Record<AssetKey, string>
+  >({
+    player: SVG_FALLBACK_ASSETS.player,
+    meteor: SVG_FALLBACK_ASSETS.meteor,
+    buildCoin: '/images/token-build.webp',
+    life: SVG_FALLBACK_ASSETS.life,
+    shield: SVG_FALLBACK_ASSETS.shield,
+    ticket: '/images/game-ticket.webp',
+    buildToken: '/images/token-build.webp',
+  });
 
   const [ticketState, setTicketState] = useState<TicketStorageState>(() =>
     readAndNormalizeTicketState()
@@ -207,7 +217,6 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
   const [score, setScore] = useState(0);
   const [bestScore, setBestScore] = useState<number>(readBestScore);
   const [roundBuildEarned, setRoundBuildEarned] = useState(0);
-  const [lastCreditedBuild, setLastCreditedBuild] = useState(0);
   const [lives, setLives] = useState(3);
   const [gameRunning, setGameRunning] = useState(false);
   const [isGameOver, setIsGameOver] = useState(false);
@@ -221,13 +230,16 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
   const playerRef = useRef<HTMLDivElement | null>(null);
   const shieldRef = useRef<HTMLDivElement | null>(null);
   const starsLayerRef = useRef<HTMLDivElement | null>(null);
+  const onEarnBuildRewardRef = useRef(onEarnBuildReward);
+  useEffect(() => {
+    onEarnBuildRewardRef.current = onEarnBuildReward;
+  }, [onEarnBuildReward]);
 
   // Mutable 60fps engine refs
   const gameRunningRef = useRef(false);
   const shieldActiveRef = useRef(false);
   const scoreRef = useRef(0);
   const roundBuildRef = useRef(0);
-  const roundRewardCreditedRef = useRef(false);
   const livesRef = useRef(3);
   const playerPosRef = useRef({
     x: 0,
@@ -240,7 +252,7 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
   });
   const arenaSizeRef = useRef({ width: 360, height: 540 });
   const meteorsRef = useRef<MeteorEntity[]>([]);
-  const starsRef = useRef<StarEntity[]>([]);
+  const coinsRef = useRef<BuildCoinEntity[]>([]);
   const powerUpsRef = useRef<PowerUpEntity[]>([]);
   const shieldTimeoutRef = useRef<number | null>(null);
   const activeKeysRef = useRef<Set<string>>(new Set());
@@ -283,13 +295,14 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
       ? Math.max(0, ticketState.cycleStartMs + TICKET_RESET_WINDOW_MS - nowMs)
       : 0;
 
-  // Preload local .webp assets first -> fallback to remote sprite -> fallback to SVG Data-URI
+  // Preload local .webp assets first -> secondary fallback -> SVG Data-URI fallback
+  // Also verifies image naturalWidth > 1 so 1x1 blank responses are rejected
   useEffect(() => {
     let isCancelled = false;
     const keys = Object.keys(LOCAL_WEBP_ASSETS) as AssetKey[];
     const total = keys.length;
     let completed = 0;
-    const resolved: Record<AssetKey, string> = { ...LOCAL_WEBP_ASSETS };
+    const resolved: Record<AssetKey, string> = { ...SVG_FALLBACK_ASSETS };
 
     const markLoaded = (key: AssetKey, finalSrc: string) => {
       if (isCancelled) return;
@@ -302,20 +315,34 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
           if (!isCancelled) {
             setIsLoadingAssets(false);
           }
-        }, 180);
+        }, 150);
       }
     };
 
     keys.forEach((key) => {
       const localImg = new Image();
-      localImg.onload = () => markLoaded(key, LOCAL_WEBP_ASSETS[key]);
+      localImg.referrerPolicy = 'no-referrer';
+      localImg.onload = () => {
+        if (localImg.naturalWidth > 1) {
+          markLoaded(key, LOCAL_WEBP_ASSETS[key]);
+        } else {
+          localImg.onerror?.(new Event('error'));
+        }
+      };
       localImg.onerror = () => {
-        const remoteUrl = REMOTE_FALLBACK_ASSETS[key];
-        if (remoteUrl) {
-          const remoteImg = new Image();
-          remoteImg.onload = () => markLoaded(key, remoteUrl);
-          remoteImg.onerror = () => markLoaded(key, SVG_FALLBACK_ASSETS[key]);
-          remoteImg.src = remoteUrl;
+        const secondaryUrl = SECONDARY_FALLBACK_ASSETS[key];
+        if (secondaryUrl) {
+          const secImg = new Image();
+          secImg.referrerPolicy = 'no-referrer';
+          secImg.onload = () => {
+            if (secImg.naturalWidth > 1) {
+              markLoaded(key, secondaryUrl);
+            } else {
+              markLoaded(key, SVG_FALLBACK_ASSETS[key]);
+            }
+          };
+          secImg.onerror = () => markLoaded(key, SVG_FALLBACK_ASSETS[key]);
+          secImg.src = secondaryUrl;
         } else {
           markLoaded(key, SVG_FALLBACK_ASSETS[key]);
         }
@@ -434,9 +461,9 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
         container.removeChild(m.el);
       }
     });
-    starsRef.current.forEach((s) => {
-      if (container && s.el.parentNode === container) {
-        container.removeChild(s.el);
+    coinsRef.current.forEach((c) => {
+      if (container && c.el.parentNode === container) {
+        container.removeChild(c.el);
       }
     });
     powerUpsRef.current.forEach((p) => {
@@ -445,7 +472,7 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
       }
     });
     meteorsRef.current = [];
-    starsRef.current = [];
+    coinsRef.current = [];
     powerUpsRef.current = [];
 
     if (shieldTimeoutRef.current) {
@@ -472,22 +499,6 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
     },
     [highScoreStorageKey]
   );
-
-  const settleCurrentRoundBuildReward = useCallback((): number => {
-    if (roundRewardCreditedRef.current) {
-      return 0;
-    }
-    roundRewardCreditedRef.current = true;
-    const earned = Math.min(
-      MAX_BUILD_PER_ROUND,
-      Number(roundBuildRef.current.toFixed(2))
-    );
-    if (earned > 0) {
-      onEarnBuildReward(earned);
-    }
-    setLastCreditedBuild(earned);
-    return earned;
-  }, [onEarnBuildReward]);
 
   const spawnExplosion = useCallback((x: number, y: number) => {
     const container = containerRef.current;
@@ -578,9 +589,8 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
     setGameRunning(false);
     setFinalScore(scoreRef.current);
     updateBestScoreIfNeeded(scoreRef.current);
-    settleCurrentRoundBuildReward();
     setIsGameOver(true);
-  }, [settleCurrentRoundBuildReward, updateBestScoreIfNeeded]);
+  }, [updateBestScoreIfNeeded]);
 
   const startNewRoundWithTicket = useCallback(() => {
     const currentTickets = readAndNormalizeTicketState();
@@ -599,11 +609,9 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
     clearDynamicEntities();
     scoreRef.current = 0;
     roundBuildRef.current = 0;
-    roundRewardCreditedRef.current = false;
     livesRef.current = 3;
     setScore(0);
     setRoundBuildEarned(0);
-    setLastCreditedBuild(0);
     setLives(3);
     setIsGameOver(false);
     setScreenShake('none');
@@ -624,38 +632,79 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
     let entityCounter = 1;
     let animFrameId = 0;
 
+    // Helper that creates a resilient <img> inside an entity wrapper so CSS background-image hotlink blocks never hide sprites
+    const createEntitySpriteNode = (
+      sizePx: number,
+      x: number,
+      topPx: number,
+      primarySrc: string,
+      fallbackSvgSrc: string,
+      zIndex: string,
+      glowFilter?: string,
+      isRoundCoin = false
+    ): HTMLDivElement => {
+      const wrapper = document.createElement('div');
+      wrapper.style.position = 'absolute';
+      wrapper.style.width = `${sizePx}px`;
+      wrapper.style.height = `${sizePx}px`;
+      wrapper.style.left = `${x}px`;
+      wrapper.style.top = `${topPx}px`;
+      wrapper.style.zIndex = zIndex;
+      wrapper.style.pointerEvents = 'none';
+      wrapper.style.willChange = 'transform, top';
+      if (glowFilter) {
+        wrapper.style.filter = glowFilter;
+      }
+
+      const img = document.createElement('img');
+      img.src = primarySrc;
+      img.alt = '';
+      img.referrerPolicy = 'no-referrer';
+      img.draggable = false;
+      img.style.width = '100%';
+      img.style.height = '100%';
+      img.style.objectFit = isRoundCoin ? 'cover' : 'contain';
+      if (isRoundCoin) {
+        img.style.borderRadius = '9999px';
+        img.style.border = '2px solid rgba(56, 189, 248, 0.85)';
+        img.style.boxShadow = '0 0 12px rgba(42, 171, 238, 0.75)';
+      }
+      img.onerror = () => {
+        if (img.src !== fallbackSvgSrc) {
+          img.src = fallbackSvgSrc;
+        }
+      };
+
+      wrapper.appendChild(img);
+      return wrapper;
+    };
+
     const spawnMeteor = () => {
       if (!gameRunningRef.current) return;
       const container = containerRef.current;
       if (!container) return;
 
       const { width: arenaW } = arenaSizeRef.current;
-      const sizePx = Math.round(34 + Math.random() * 24);
+      const sizePx = Math.round(36 + Math.random() * 22);
       const x = Math.random() * Math.max(12, arenaW - sizePx);
 
-      const el = document.createElement('div');
-      el.style.position = 'absolute';
-      el.style.width = `${sizePx}px`;
-      el.style.height = `${sizePx}px`;
-      el.style.left = `${x}px`;
-      el.style.top = `-${sizePx + 10}px`;
-      el.style.backgroundImage = `url('${resolvedSprites.meteor}')`;
-      el.style.backgroundSize = 'contain';
-      el.style.backgroundRepeat = 'no-repeat';
-      el.style.backgroundPosition = 'center';
-      el.style.zIndex = '8';
-      el.style.pointerEvents = 'none';
-      el.style.willChange = 'transform, top';
+      const el = createEntitySpriteNode(
+        sizePx,
+        x,
+        -(sizePx + 10),
+        resolvedSprites.meteor,
+        SVG_FALLBACK_ASSETS.meteor,
+        '8'
+      );
       container.appendChild(el);
 
-      // Gentle progressive speed increase as score rises
       const difficultyBoost = Math.min(2.2, scoreRef.current / 180);
       meteorsRef.current.push({
         id: entityCounter++,
         el,
         x,
         y: -(sizePx + 10),
-        speed: 2.8 + Math.random() * 3.2 + difficultyBoost,
+        speed: 2.7 + Math.random() * 3.1 + difficultyBoost,
         rotation: 0,
         rotationSpeed: (Math.random() - 0.5) * 8.5,
         width: sizePx,
@@ -663,43 +712,41 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
       });
     };
 
-    const spawnStar = () => {
+    // Spawn collectible BUILD coin
+    const spawnBuildCoin = () => {
       if (!gameRunningRef.current) return;
       const container = containerRef.current;
       if (!container) return;
 
       const { width: arenaW } = arenaSizeRef.current;
-      const sizePx = 36;
+      const sizePx = 38;
       const x = Math.random() * Math.max(12, arenaW - sizePx);
 
-      const el = document.createElement('div');
-      el.style.position = 'absolute';
-      el.style.width = `${sizePx}px`;
-      el.style.height = `${sizePx}px`;
-      el.style.left = `${x}px`;
-      el.style.top = '-44px';
-      el.style.backgroundImage = `url('${resolvedSprites.star}')`;
-      el.style.backgroundSize = 'contain';
-      el.style.backgroundRepeat = 'no-repeat';
-      el.style.backgroundPosition = 'center';
-      el.style.zIndex = '7';
-      el.style.pointerEvents = 'none';
-      el.style.filter = 'drop-shadow(0 0 10px rgba(250, 204, 21, 0.6))';
+      const el = createEntitySpriteNode(
+        sizePx,
+        x,
+        -44,
+        resolvedSprites.buildCoin,
+        SVG_FALLBACK_ASSETS.buildCoin,
+        '9',
+        'drop-shadow(0 0 10px rgba(56, 189, 248, 0.75))',
+        true
+      );
       container.appendChild(el);
 
-      starsRef.current.push({
+      coinsRef.current.push({
         id: entityCounter++,
         el,
         x,
         y: -44,
-        speed: 2.3 + Math.random() * 2.2,
+        speed: 2.2 + Math.random() * 2.1,
         width: sizePx,
         height: sizePx,
       });
     };
 
     const spawnPowerUp = () => {
-      if (!gameRunningRef.current || Math.random() > 0.48) return;
+      if (!gameRunningRef.current || Math.random() > 0.5) return;
       const container = containerRef.current;
       if (!container) return;
 
@@ -708,24 +755,19 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
       const x = Math.random() * Math.max(12, arenaW - sizePx);
       const type: 'life' | 'shield' = Math.random() > 0.5 ? 'life' : 'shield';
 
-      const el = document.createElement('div');
-      el.style.position = 'absolute';
-      el.style.width = `${sizePx}px`;
-      el.style.height = `${sizePx}px`;
-      el.style.left = `${x}px`;
-      el.style.top = '-46px';
-      el.style.backgroundImage = `url('${
-        type === 'life' ? resolvedSprites.life : resolvedSprites.shield
-      }')`;
-      el.style.backgroundSize = 'contain';
-      el.style.backgroundRepeat = 'no-repeat';
-      el.style.backgroundPosition = 'center';
-      el.style.zIndex = '9';
-      el.style.pointerEvents = 'none';
-      el.style.filter =
+      const el = createEntitySpriteNode(
+        sizePx,
+        x,
+        -46,
+        type === 'life' ? resolvedSprites.life : resolvedSprites.shield,
+        type === 'life'
+          ? SVG_FALLBACK_ASSETS.life
+          : SVG_FALLBACK_ASSETS.shield,
+        '9',
         type === 'life'
           ? 'drop-shadow(0 0 10px rgba(244, 63, 94, 0.65))'
-          : 'drop-shadow(0 0 10px rgba(56, 189, 248, 0.75))';
+          : 'drop-shadow(0 0 10px rgba(56, 189, 248, 0.75))'
+      );
       container.appendChild(el);
 
       powerUpsRef.current.push({
@@ -859,11 +901,11 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
         }
       }
 
-      // 2. Update collectible stars (+10 Score & +0.5 BUILD up to 5 BUILD max per round)
-      for (let i = starsRef.current.length - 1; i >= 0; i--) {
-        const s = starsRef.current[i];
-        s.y += s.speed;
-        s.el.style.top = `${s.y}px`;
+      // 2. Update collectible BUILD coins (+10 Score & immediate +0.5 BUILD credited to wallet up to 5 BUILD/round)
+      for (let i = coinsRef.current.length - 1; i >= 0; i--) {
+        const c = coinsRef.current[i];
+        c.y += c.speed;
+        c.el.style.top = `${c.y}px`;
 
         if (
           checkOverlap(
@@ -871,10 +913,10 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
             p.y,
             p.width,
             p.height,
-            s.x,
-            s.y,
-            s.width,
-            s.height,
+            c.x,
+            c.y,
+            c.width,
+            c.height,
             2
           )
         ) {
@@ -883,39 +925,48 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
           updateBestScoreIfNeeded(scoreRef.current);
 
           const prevBuild = roundBuildRef.current;
-          const nextBuild = Math.min(
-            MAX_BUILD_PER_ROUND,
-            Number((prevBuild + BUILD_PER_STAR).toFixed(2))
+          const remainingAllowance = Math.max(
+            0,
+            Number((MAX_BUILD_PER_ROUND - prevBuild).toFixed(2))
           );
-          roundBuildRef.current = nextBuild;
-          setRoundBuildEarned(nextBuild);
+          const incrementalBuild = Math.min(BUILD_PER_COIN, remainingAllowance);
 
-          if (container && s.el.parentNode === container) {
-            container.removeChild(s.el);
+          if (incrementalBuild > 0) {
+            const nextBuild = Number(
+              (prevBuild + incrementalBuild).toFixed(2)
+            );
+            roundBuildRef.current = nextBuild;
+            setRoundBuildEarned(nextBuild);
+            // Credit immediately to wallet so the user sees their BUILD balance increase live inside the game!
+            onEarnBuildRewardRef.current(incrementalBuild);
           }
-          starsRef.current.splice(i, 1);
+
+          if (container && c.el.parentNode === container) {
+            container.removeChild(c.el);
+          }
+          coinsRef.current.splice(i, 1);
 
           const floatingLabel =
-            prevBuild < MAX_BUILD_PER_ROUND
-              ? `+${BUILD_PER_STAR} BUILD`
-              : '+10 PTS';
+            incrementalBuild > 0
+              ? `+${incrementalBuild} BUILD`
+              : 'MAX 5 BUILD (+10 PTS)';
           const floatingColor =
-            prevBuild < MAX_BUILD_PER_ROUND ? '#38BDF8' : '#FACC15';
+            incrementalBuild > 0 ? '#38BDF8' : '#FACC15';
 
           spawnFloatingText(
-            s.x + s.width / 2,
-            s.y + s.height / 2,
+            c.x + c.width / 2,
+            c.y + c.height / 2,
             floatingLabel,
             floatingColor
           );
           continue;
         }
 
-        if (s.y > arenaH + 50) {
-          if (container && s.el.parentNode === container) {
-            container.removeChild(s.el);
+        if (c.y > arenaH + 50) {
+          if (container && c.el.parentNode === container) {
+            container.removeChild(c.el);
           }
-          starsRef.current.splice(i, 1);
+          coinsRef.current.splice(i, 1);
         }
       }
 
@@ -975,14 +1026,17 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
       animFrameId = requestAnimationFrame(tick);
     };
 
+    // Spawn initial BUILD coin right away so the player sees collectible BUILD coins immediately
+    const initialCoinTimer = window.setTimeout(spawnBuildCoin, 250);
     const meteorTimer = window.setInterval(spawnMeteor, 820);
-    const starTimer = window.setInterval(spawnStar, 1250);
+    const coinTimer = window.setInterval(spawnBuildCoin, 980);
     const powerUpTimer = window.setInterval(spawnPowerUp, 6200);
     animFrameId = requestAnimationFrame(tick);
 
     return () => {
+      window.clearTimeout(initialCoinTimer);
       window.clearInterval(meteorTimer);
-      window.clearInterval(starTimer);
+      window.clearInterval(coinTimer);
       window.clearInterval(powerUpTimer);
       cancelAnimationFrame(animFrameId);
     };
@@ -990,10 +1044,10 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
     activateEnergyShield,
     finishRound,
     gameRunning,
+    resolvedSprites.buildCoin,
     resolvedSprites.life,
     resolvedSprites.meteor,
     resolvedSprites.shield,
-    resolvedSprites.star,
     spawnExplosion,
     spawnFloatingText,
     syncPlayerDom,
@@ -1079,9 +1133,6 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
   };
 
   const handleExitToWallet = () => {
-    if (gameRunningRef.current && roundBuildRef.current > 0) {
-      settleCurrentRoundBuildReward();
-    }
     clearDynamicEntities();
     onBack();
   };
@@ -1103,7 +1154,7 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
             <span>Wallet</span>
           </button>
 
-          {/* Daily Tickets Pill (3 Tickets / 24h) + Wallet BUILD Balance */}
+          {/* Daily Tickets Pill (3 Tickets / 24h) + Live Wallet BUILD Balance */}
           <div className="flex items-center gap-2">
             <div
               title="3 Tickets every 24 hours"
@@ -1113,6 +1164,9 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
                 src={resolvedSprites.ticket}
                 alt="Ticket"
                 referrerPolicy="no-referrer"
+                onError={(e) => {
+                  e.currentTarget.src = SVG_FALLBACK_ASSETS.ticket;
+                }}
                 className="w-4 h-4 object-contain"
               />
               <span className="font-mono-num text-amber-300 font-bold">
@@ -1126,11 +1180,14 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
                 )}
             </div>
 
-            <div className="h-9 px-2.5 rounded-xl bg-[#1C2230] border border-[#38BDF8]/25 flex items-center gap-1.5 text-xs font-semibold">
+            <div className="h-9 px-2.5 rounded-xl bg-[#1C2230] border border-[#38BDF8]/30 flex items-center gap-1.5 text-xs font-semibold">
               <img
                 src={resolvedSprites.buildToken}
                 alt="BUILD"
                 referrerPolicy="no-referrer"
+                onError={(e) => {
+                  e.currentTarget.src = SVG_FALLBACK_ASSETS.buildToken;
+                }}
                 className="w-4 h-4 rounded-full object-cover"
               />
               <span className="font-mono-num text-white font-bold">
@@ -1148,7 +1205,7 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
               <button
                 type="button"
                 onClick={finishRound}
-                title="Finish Round & Claim BUILD"
+                title="Finish Round"
                 className="h-9 px-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 text-xs font-semibold flex items-center gap-1 transition-all active:scale-95"
               >
                 <Square className="w-3 h-3 fill-current" />
@@ -1194,31 +1251,29 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
           <div className="absolute top-3 inset-x-3 z-20 flex items-center justify-between gap-2 pointer-events-none">
             {/* Score Pill */}
             <div className="px-3 py-1.5 rounded-2xl bg-[#131722]/80 backdrop-blur-md border border-white/12 flex items-center gap-2 shadow-lg">
-              <img
-                src={resolvedSprites.star}
-                alt="Score"
-                referrerPolicy="no-referrer"
-                className="w-4 h-4 object-contain"
-              />
+              <Trophy className="w-4 h-4 text-amber-400 shrink-0" />
               <span className="font-mono-num text-sm sm:text-base font-extrabold text-white">
                 {score}
               </span>
             </div>
 
             {/* Live Round BUILD Earnings Meter (Max 5 BUILD / Round) */}
-            <div className="px-3 py-1.5 rounded-2xl bg-[#131722]/85 backdrop-blur-md border border-[#38BDF8]/30 flex items-center gap-2 shadow-lg">
+            <div className="px-3 py-1.5 rounded-2xl bg-[#131722]/85 backdrop-blur-md border border-[#38BDF8]/35 flex items-center gap-2 shadow-lg">
               <img
-                src={resolvedSprites.buildToken}
-                alt="BUILD Reward"
+                src={resolvedSprites.buildCoin}
+                alt="BUILD Coin"
                 referrerPolicy="no-referrer"
-                className="w-4 h-4 rounded-full object-cover"
+                onError={(e) => {
+                  e.currentTarget.src = SVG_FALLBACK_ASSETS.buildCoin;
+                }}
+                className="w-5 h-5 rounded-full object-cover border border-[#38BDF8]/60"
               />
               <div className="flex flex-col">
                 <div className="flex items-center gap-1 leading-none">
-                  <span className="font-mono-num text-xs sm:text-sm font-extrabold text-[#38BDF8]">
+                  <span className="font-mono-num text-xs sm:text-sm font-extrabold text-emerald-300">
                     +{roundBuildEarned.toFixed(1)}
                   </span>
-                  <span className="text-[10px] font-semibold text-slate-400">
+                  <span className="text-[10px] font-semibold text-slate-300">
                     / {MAX_BUILD_PER_ROUND} BUILD
                   </span>
                 </div>
@@ -1250,6 +1305,9 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
                   src={resolvedSprites.life}
                   alt="Lives"
                   referrerPolicy="no-referrer"
+                  onError={(e) => {
+                    e.currentTarget.src = SVG_FALLBACK_ASSETS.life;
+                  }}
                   className="w-4 h-4 object-contain"
                 />
                 <span className="font-mono-num text-sm sm:text-base font-extrabold text-white">
@@ -1259,14 +1317,22 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
             </div>
           </div>
 
-          {/* Player Spaceship */}
+          {/* Player Spaceship (uses resilient <img> inside positioned container) */}
           <div
             ref={playerRef}
-            style={{
-              backgroundImage: `url('${resolvedSprites.player}')`,
-            }}
-            className="absolute w-14 h-14 bg-contain bg-no-repeat bg-center z-10 pointer-events-none drop-shadow-[0_0_12px_rgba(56,189,248,0.85)]"
-          />
+            className="absolute w-14 h-14 z-10 pointer-events-none drop-shadow-[0_0_12px_rgba(56,189,248,0.85)]"
+          >
+            <img
+              src={resolvedSprites.player}
+              alt="Spaceship"
+              referrerPolicy="no-referrer"
+              draggable={false}
+              onError={(e) => {
+                e.currentTarget.src = SVG_FALLBACK_ASSETS.player;
+              }}
+              className="w-full h-full object-contain"
+            />
+          </div>
 
           {/* Energy Shield Ring around Player */}
           {shieldActive && (
@@ -1286,6 +1352,9 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
                       src={resolvedSprites.player}
                       alt="Spaceship"
                       referrerPolicy="no-referrer"
+                      onError={(e) => {
+                        e.currentTarget.src = SVG_FALLBACK_ASSETS.player;
+                      }}
                       className="w-10 h-10 object-contain drop-shadow-[0_4px_10px_rgba(56,189,248,0.6)]"
                     />
                   </div>
@@ -1297,11 +1366,13 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
                   </h2>
                   <p className="text-xs text-slate-300 leading-relaxed">
                     Slide your finger anywhere to pilot your ship, dodge meteors,
-                    and collect stars to earn up to{' '}
-                    <span className="font-mono-num font-bold text-[#38BDF8]">
+                    and collect{' '}
+                    <span className="font-semibold text-[#38BDF8]">BUILD</span>{' '}
+                    coins (up to{' '}
+                    <span className="font-mono-num font-bold text-emerald-300">
                       5 BUILD
                     </span>{' '}
-                    per round.
+                    per round).
                   </p>
                 </div>
 
@@ -1312,6 +1383,9 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
                       src={resolvedSprites.ticket}
                       alt="Ticket"
                       referrerPolicy="no-referrer"
+                      onError={(e) => {
+                        e.currentTarget.src = SVG_FALLBACK_ASSETS.ticket;
+                      }}
                       className="w-6 h-6 object-contain shrink-0"
                     />
                     <div className="min-w-0">
@@ -1326,9 +1400,12 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
 
                   <div className="rounded-2xl bg-[#131722] border border-white/[0.07] p-2.5 flex items-center gap-2">
                     <img
-                      src={resolvedSprites.buildToken}
-                      alt="BUILD"
+                      src={resolvedSprites.buildCoin}
+                      alt="BUILD Coin"
                       referrerPolicy="no-referrer"
+                      onError={(e) => {
+                        e.currentTarget.src = SVG_FALLBACK_ASSETS.buildCoin;
+                      }}
                       className="w-6 h-6 rounded-full object-cover shrink-0"
                     />
                     <div className="min-w-0">
@@ -1386,11 +1463,16 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
                 <div className="pt-1 flex items-center justify-center gap-4 text-[11px] text-slate-400">
                   <span className="inline-flex items-center gap-1">
                     <img
-                      src={resolvedSprites.star}
-                      alt="Star"
-                      className="w-3.5 h-3.5 object-contain"
+                      src={resolvedSprites.buildCoin}
+                      alt="BUILD Coin"
+                      onError={(e) => {
+                        e.currentTarget.src = SVG_FALLBACK_ASSETS.buildCoin;
+                      }}
+                      className="w-4 h-4 rounded-full object-cover"
                     />
-                    <span>+0.5 BUILD</span>
+                    <span className="text-emerald-300 font-semibold">
+                      +0.5 BUILD
+                    </span>
                   </span>
                   <span className="inline-flex items-center gap-1">
                     <Heart className="w-3.5 h-3.5 text-rose-400" />
@@ -1416,7 +1498,7 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
                   Loading Galactic Arena...
                 </h2>
                 <p className="text-xs text-slate-400">
-                  Preparing starship thrusters & cosmic objects
+                  Preparing starship thrusters & BUILD coins
                 </p>
               </div>
               <div className="w-64 max-w-full h-2.5 rounded-full bg-[#1C2230] overflow-hidden border border-white/10">
@@ -1441,7 +1523,7 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
                     Mission Complete!
                   </h2>
                   <p className="text-xs text-slate-400">
-                    Your BUILD rewards were added to your wallet
+                    Your BUILD rewards were credited to your wallet
                   </p>
                 </div>
 
@@ -1449,9 +1531,12 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
                 <div className="rounded-2xl bg-gradient-to-r from-[#0F2442] to-[#112A4A] border border-[#38BDF8]/40 p-3.5 flex items-center justify-between">
                   <div className="flex items-center gap-2.5">
                     <img
-                      src={resolvedSprites.buildToken}
+                      src={resolvedSprites.buildCoin}
                       alt="BUILD"
                       referrerPolicy="no-referrer"
+                      onError={(e) => {
+                        e.currentTarget.src = SVG_FALLBACK_ASSETS.buildCoin;
+                      }}
                       className="w-8 h-8 rounded-full object-cover"
                     />
                     <div className="text-left">
@@ -1459,7 +1544,7 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
                         Round Reward (Max {MAX_BUILD_PER_ROUND} BUILD)
                       </span>
                       <span className="font-mono-num text-base font-extrabold text-emerald-300">
-                        +{lastCreditedBuild.toFixed(1)} BUILD
+                        +{roundBuildEarned.toFixed(1)} BUILD
                       </span>
                     </div>
                   </div>
@@ -1493,6 +1578,9 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
                     <img
                       src={resolvedSprites.ticket}
                       alt="Ticket"
+                      onError={(e) => {
+                        e.currentTarget.src = SVG_FALLBACK_ASSETS.ticket;
+                      }}
                       className="w-4 h-4 object-contain"
                     />
                     <span>Tickets Left</span>

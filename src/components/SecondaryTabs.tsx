@@ -413,6 +413,7 @@ export const EarnView: React.FC<{
 
 const AIRDROP_LOGO_URL = '/images/hero-airdrop.webp';
 const AIRDROP_DAILY_CHECKIN_ICON_URL = '/images/feature-daily-credit.webp';
+const AIRDROP_SPACE_GAME_TASK_ICON_URL = '/images/task-space-game.webp';
 const AIRDROP_REFERRAL_TASK_ICON_URL = '/images/task-invite-friends.webp';
 const AIRDROP_TELEGRAM_TASK_ICON_URL = '/images/task-telegram-channel.webp';
 const AIRDROP_DEPOSIT_GRAM_ICON_URL = '/images/task-deposit-gram.webp';
@@ -612,6 +613,7 @@ export interface RewardsViewProps {
   isFirstGramDepositClaimed: boolean;
   canClaimFirstGramDeposit: boolean;
   claimedReferralMilestones?: Record<ReferralMilestoneId, boolean>;
+  onOpenSpaceGame?: () => void;
   onOpenReferrals: () => void;
   onOpenDepositGram: () => void;
   onClaimFirstGramDeposit: () => void;
@@ -639,6 +641,7 @@ export const RewardsView: React.FC<RewardsViewProps> = ({
     ref_5: false,
     ref_10: false,
   },
+  onOpenSpaceGame,
   onOpenReferrals,
   onOpenDepositGram,
   onClaimFirstGramDeposit,
@@ -981,7 +984,70 @@ export const RewardsView: React.FC<RewardsViewProps> = ({
             )}
           </div>
 
-          {/* Task 2: Friend Referrals to get a larger share of BUILD (Frameless Row) */}
+          {/* Task 2 (Directly under Daily Check-in): Space Explorer Game (+5 BUILD / Round, 3 Tickets / 24h) */}
+          <div
+            onClick={() => onOpenSpaceGame?.()}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onOpenSpaceGame?.();
+              }
+            }}
+            className="flex items-center justify-between gap-3.5 py-1 cursor-pointer group transition-opacity active:opacity-80"
+          >
+            <div className="flex items-center gap-3.5 min-w-0 flex-1">
+              <img
+                src={AIRDROP_SPACE_GAME_TASK_ICON_URL}
+                alt="Space Explorer"
+                referrerPolicy="no-referrer"
+                onError={(e) => {
+                  const target = e.currentTarget;
+                  if (!target.src.endsWith('/images/slider-space-game.webp')) {
+                    target.src = '/images/slider-space-game.webp';
+                  }
+                }}
+                className="w-11 h-11 sm:w-12 sm:h-12 object-contain shrink-0 select-none"
+              />
+
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <div className="flex items-center gap-1.5">
+                  <p className="text-[15px] sm:text-[17px] font-semibold text-white leading-snug tracking-tight truncate">
+                    Space Explorer Game
+                  </p>
+                  <span className="font-mono-num text-xs font-semibold text-[#38BDF8] shrink-0">
+                    (3/24h)
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-1.5 text-xs sm:text-[13px] leading-snug">
+                  <span className="inline-flex items-center gap-1 font-mono-num font-bold text-emerald-400">
+                    <img
+                      src={BUILD_TOKEN_LOGO_URL}
+                      alt="BUILD"
+                      referrerPolicy="no-referrer"
+                      className="w-4 h-4 rounded-full object-cover shrink-0"
+                    />
+                    <span>Up to +5 BUILD / Round</span>
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onOpenSpaceGame?.();
+              }}
+              className="min-w-[78px] px-4 py-2 rounded-xl bg-gradient-to-r from-[#2AABEE] to-[#0284C7] hover:brightness-110 text-xs font-semibold text-white text-center shrink-0 shadow-[0_6px_16px_rgba(42,171,238,0.28)] transition-all active:scale-95"
+            >
+              Play
+            </button>
+          </div>
+
+          {/* Task 3: Friend Referrals to get a larger share of BUILD (Frameless Row) */}
           <div
             onClick={onOpenReferrals}
             role="button"

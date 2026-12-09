@@ -1929,6 +1929,7 @@ export default function App() {
             ) >= 10
           }
           claimedReferralMilestones={claimedReferralMilestones}
+          onOpenSpaceGame={() => setActiveTab('space_game')}
           onOpenReferrals={() => setActiveTab('referrals')}
           onOpenDepositGram={() =>
             setSheet({

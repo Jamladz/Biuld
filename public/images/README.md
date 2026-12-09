@@ -38,6 +38,7 @@
 - `feature-daily-credit.webp` : أيقونة (Credited Daily) وأيقونة مهمة التسجيل اليومي (Daily Check-in)
 - `feature-zero-fees.webp` : أيقونة ميزة (Zero Fees) في صفحات Staking
 - `feature-unlocked-airdrop.webp` : أيقونة ميزة (Unlocked at the End of the Airdrop) في صفحات Staking
+- `task-space-game.webp` : أيقونة مهمة الدخول إلى لعبة الفضاء (Space Explorer Game) في صفحة Airdrop تحت Daily Check-in
 - `task-invite-friends.webp` : أيقونة مهمة دعوة الأصدقاء (Invite Friends) في صفحتي Airdrop و Winter Season
 - `task-deposit-gram.webp` : أيقونة مهمة إيداع 10 GRAM (Deposit First 10 GRAM) في صفحة Airdrop
 - `task-telegram-channel.webp` : أيقونة مهام الاشتراك في قنوات تلجرام في صفحة Airdrop
@@ -46,10 +47,11 @@
 
 ## 6. صور وأيقونات لعبة الفضاء (Space Explorer Game Icons)
 - `slider-space-game.webp` : صورة بطاقة الدخول للعبة في الصفحة الرئيسية
+- `task-space-game.webp` : أيقونة مهمة الدخول للعبة في صفحة Airdrop (تحت Daily Check-in)
 - `game-ticket.webp` : صورة التذكرة (Ticket - 3 تذاكر كل 24 ساعة)
+- `game-build.webp` (أو تستخدم تلقائياً `token-build.webp`) : صورة عملة BUILD التي يجمعها اللاعب داخل اللعبة
 - `game-player.webp` : صورة سفينة الفضاء الخاصة باللاعب (Spaceship)
 - `game-meteor.webp` : صورة النيزك / الكويكب (Meteor)
-- `game-star.webp` : صورة النجمة التي تمنح نقاط وعملة BUILD داخل اللعبة (Star)
 - `game-life.webp` : صورة القلب / الحياة الإضافية (Extra Life)
 - `game-shield.webp` : صورة الدرع الواقي لمدة 5 ثوانٍ (Energy Shield)
 
