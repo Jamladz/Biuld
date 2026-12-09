@@ -17,11 +17,12 @@
 - `token-not.webp` : أيقونة عملة NOT (Notcoin)
 
 ## 3. بطاقات العرض المتحركة في الصفحة الرئيسية (Home Promo Slider)
-- `slider-winter-season.webp` : صورة البطاقة الأولى (Winter Season)
-- `slider-referrals.webp` : صورة البطاقة الثانية (Friend Referrals)
-- `slider-google-play.webp` : صورة البطاقة الثالثة (Launching Soon on Google Play)
-- `slider-usd-apy.webp` : صورة البطاقة الرابعة (Earn Up to 9% APY on USD + بطاقة صفحة Earn)
-- `slider-community.webp` : صورة البطاقة الخامسة (Join the BUILD Community)
+- `slider-space-game.webp` : صورة البطاقة الأولى الخاصة بالدخول إلى لعبة الفضاء (Space Explorer: Galactic Adventure)
+- `slider-winter-season.webp` : صورة بطاقة (Winter Season)
+- `slider-referrals.webp` : صورة بطاقة (Friend Referrals)
+- `slider-google-play.webp` : صورة بطاقة (Launching Soon on Google Play)
+- `slider-usd-apy.webp` : صورة بطاقة (Earn Up to 9% APY on USD + بطاقة صفحة Earn)
+- `slider-community.webp` : صورة بطاقة (Join the BUILD Community)
 
 ## 4. الشعارات الكبيرة أعلى الصفحات وأحواض التخزين (Hero Logos & Staking Pools)
 - `hero-winter-season.webp` : الشعار الكبير أعلى صفحة Winter Season

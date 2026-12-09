@@ -4,6 +4,7 @@ import { SliderFrame } from '../types/wallet';
 
 interface PromoSliderProps {
   frames: SliderFrame[];
+  onOpenSpaceGame?: () => void;
   onClickFirstSlide?: () => void;
   onClickSecondSlide?: () => void;
   onClickThirdSlide?: () => void;
@@ -12,6 +13,7 @@ interface PromoSliderProps {
 
 export const PromoSlider: React.FC<PromoSliderProps> = ({
   frames,
+  onOpenSpaceGame,
   onClickFirstSlide,
   onClickSecondSlide,
   onClickThirdSlide,
@@ -48,16 +50,17 @@ export const PromoSlider: React.FC<PromoSliderProps> = ({
           className="flex w-full overflow-x-auto snap-x snap-mandatory no-scrollbar pt-8"
         >
           {frames.map((frame, index) => {
-            const isFirstSlide = index === 0;
-            const isSecondSlide = index === 1;
-            const isThirdSlide = index === 2;
-            const isFourthSlide = index === 3;
             const hasHref = Boolean(frame.href);
             const isButtonSlide =
-              isFirstSlide || isSecondSlide || isThirdSlide || isFourthSlide;
+              frame.id === 'slide-space-game' ||
+              frame.id === 'slide-1' ||
+              frame.id === 'slide-2' ||
+              frame.id === 'slide-3' ||
+              frame.id === 'slide-4';
             const isInteractive = isButtonSlide || hasHref;
             const hasValidImage = Boolean(frame.imageUrl) && !brokenImages[frame.id];
             const isFeatured =
+              frame.variant === 'space-cosmic' ||
               frame.variant === 'telegram-blue' ||
               frame.variant === 'grass-green' ||
               frame.variant === 'light-blue' ||
@@ -65,19 +68,23 @@ export const PromoSlider: React.FC<PromoSliderProps> = ({
               frame.variant === 'light-purple';
 
             const handleFrameActivation = () => {
-              if (isFirstSlide) {
+              if (frame.id === 'slide-space-game') {
+                onOpenSpaceGame?.();
+                return;
+              }
+              if (frame.id === 'slide-1') {
                 onClickFirstSlide?.();
                 return;
               }
-              if (isSecondSlide) {
+              if (frame.id === 'slide-2') {
                 onClickSecondSlide?.();
                 return;
               }
-              if (isThirdSlide) {
+              if (frame.id === 'slide-3') {
                 onClickThirdSlide?.();
                 return;
               }
-              if (isFourthSlide) {
+              if (frame.id === 'slide-4') {
                 onClickFourthSlide?.();
                 return;
               }
@@ -102,7 +109,9 @@ export const PromoSlider: React.FC<PromoSliderProps> = ({
 
             if (isFeatured) {
               const bgGradient =
-                frame.variant === 'grass-green'
+                frame.variant === 'space-cosmic'
+                  ? 'bg-gradient-to-r from-[#0F2042] via-[#1D4ED8] to-[#0EA5E9]'
+                  : frame.variant === 'grass-green'
                   ? 'bg-gradient-to-r from-[#16A34A] via-[#1D9E4A] to-[#15803D]'
                   : frame.variant === 'light-blue'
                   ? 'bg-gradient-to-r from-[#0EA5E9] via-[#38BDF8] to-[#7DD3FC]'
@@ -201,6 +210,53 @@ export const PromoSlider: React.FC<PromoSliderProps> = ({
                         }
                         className="h-[134px] sm:h-[154px] w-auto max-w-[152px] sm:max-w-[178px] object-contain object-bottom drop-shadow-[0_12px_20px_rgba(0,0,0,0.4)]"
                       />
+                    ) : frame.variant === 'space-cosmic' ? (
+                      <svg
+                        viewBox="0 0 120 120"
+                        className="h-[118px] sm:h-[136px] w-auto drop-shadow-[0_12px_20px_rgba(0,0,0,0.45)]"
+                        fill="none"
+                      >
+                        <defs>
+                          <linearGradient id="shipBody" x1="0" y1="0" x2="1" y2="1">
+                            <stop offset="0%" stopColor="#E0F2FE" />
+                            <stop offset="55%" stopColor="#38BDF8" />
+                            <stop offset="100%" stopColor="#0284C7" />
+                          </linearGradient>
+                          <linearGradient id="thrusterFlame" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stopColor="#FEF08A" />
+                            <stop offset="50%" stopColor="#F59E0B" />
+                            <stop offset="100%" stopColor="#EF4444" stopOpacity="0" />
+                          </linearGradient>
+                        </defs>
+                        {/* Star coins around the spaceship */}
+                        <polygon
+                          points="24,24 27,31 35,32 29,37 31,44 24,40 17,44 19,37 13,32 21,31"
+                          fill="#FACC15"
+                        />
+                        <circle cx="96" cy="28" r="6" fill="#FACC15" fillOpacity="0.9" />
+                        {/* Spaceship */}
+                        <g transform="rotate(-18 64 62)">
+                          <path
+                            d="M54 88 L64 114 L74 88 Z"
+                            fill="url(#thrusterFlame)"
+                          />
+                          <path
+                            d="M64 14 C76 30 82 50 82 72 L98 86 L78 88 L72 94 H56 L50 88 L30 86 L46 72 C46 50 52 30 64 14 Z"
+                            fill="url(#shipBody)"
+                            stroke="#FFFFFF"
+                            strokeWidth="2"
+                          />
+                          <circle
+                            cx="64"
+                            cy="48"
+                            r="10"
+                            fill="#0F172A"
+                            stroke="#E0F2FE"
+                            strokeWidth="2.5"
+                          />
+                          <circle cx="61" cy="45" r="3" fill="#38BDF8" />
+                        </g>
+                      </svg>
                     ) : (
                       <div className="mb-3 w-16 h-16 rounded-xl bg-white/15 flex items-center justify-center text-white/80">
                         <Layers className="w-6 h-6" />

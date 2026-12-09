@@ -5,6 +5,7 @@ export type WalletTab =
   | 'earn'
   | 'rewards'
   | 'analytics'
+  | 'space_game'
   | 'winter_season'
   | 'usd_apy'
   | 'gram_staking'
@@ -49,6 +50,7 @@ export interface SliderFrame {
   accentHue: 'azure' | 'steel' | 'midnight';
   imageUrl?: string;
   variant?:
+    | 'space-cosmic'
     | 'telegram-blue'
     | 'grass-green'
     | 'light-blue'

@@ -25,6 +25,7 @@ import { BuildPoolView } from './components/BuildPoolView';
 import { ReferralView } from './components/ReferralView';
 import { ProfileView } from './components/ProfileView';
 import { AdminDashboardView } from './components/AdminDashboardView';
+import { SpaceExplorerGameView } from './components/SpaceExplorerGameView';
 import {
   CryptoAsset,
   ReferralRecord,
@@ -141,8 +142,18 @@ const INITIAL_ASSETS: CryptoAsset[] = [
 
 const INITIAL_SLIDER_FRAMES: SliderFrame[] = [
   {
-    id: 'slide-1',
+    id: 'slide-space-game',
     indexLabel: '01',
+    title: 'Space Explorer: Galactic Adventure',
+    subtitle: 'Play Now',
+    accentHue: 'azure',
+    variant: 'space-cosmic',
+    hasStars: true,
+    imageUrl: '/images/slider-space-game.webp',
+  },
+  {
+    id: 'slide-1',
+    indexLabel: '02',
     title: '$50,000 Awaits You in Winter Season',
     subtitle: 'Join Winter Season',
     accentHue: 'steel',
@@ -152,7 +163,7 @@ const INITIAL_SLIDER_FRAMES: SliderFrame[] = [
   },
   {
     id: 'slide-2',
-    indexLabel: '02',
+    indexLabel: '03',
     title: 'Invite Friends & Earn $1,000',
     subtitle: 'Invite Friends',
     accentHue: 'midnight',
@@ -162,7 +173,7 @@ const INITIAL_SLIDER_FRAMES: SliderFrame[] = [
   },
   {
     id: 'slide-3',
-    indexLabel: '03',
+    indexLabel: '04',
     title: 'Say Hello to Build App',
     subtitle: 'Download App',
     accentHue: 'azure',
@@ -172,7 +183,7 @@ const INITIAL_SLIDER_FRAMES: SliderFrame[] = [
   },
   {
     id: 'slide-4',
-    indexLabel: '04',
+    indexLabel: '05',
     title: 'Earn Up to 9% APY on USD',
     subtitle: 'Start Earning',
     accentHue: 'azure',
@@ -182,7 +193,7 @@ const INITIAL_SLIDER_FRAMES: SliderFrame[] = [
   },
   {
     id: 'slide-5',
-    indexLabel: '05',
+    indexLabel: '06',
     title: 'Get Build News First',
     subtitle: 'Subscribe',
     accentHue: 'steel',
@@ -1659,6 +1670,7 @@ export default function App() {
   const isAdminUser = isAdminTelegramUser(telegramUser);
 
   const isFullPageStandalone =
+    activeTab === 'space_game' ||
     activeTab === 'winter_season' ||
     activeTab === 'usd_apy' ||
     activeTab === 'gram_staking' ||
@@ -1745,6 +1757,11 @@ export default function App() {
           isRefreshing={isAdminRefreshing}
           onRefresh={() => void refreshAdminData()}
           onUpdateWithdrawalStatus={handleUpdateWithdrawalStatus}
+          onBack={() => setActiveTab('walt')}
+        />
+      ) : activeTab === 'space_game' ? (
+        <SpaceExplorerGameView
+          telegramId={telegramUser.id}
           onBack={() => setActiveTab('walt')}
         />
       ) : activeTab === 'winter_season' ? (
@@ -1900,6 +1917,7 @@ export default function App() {
 
                 <PromoSlider
                   frames={INITIAL_SLIDER_FRAMES}
+                  onOpenSpaceGame={() => setActiveTab('space_game')}
                   onClickFirstSlide={() => setActiveTab('winter_season')}
                   onClickSecondSlide={() => setActiveTab('referrals')}
                   onClickThirdSlide={() => setSheet({ kind: 'play_store' })}

@@ -1,0 +1,866 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <title>Space Explorer - Galactic Adventure</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+        }
+        
+        body {
+            background-color: #000;
+            color: #fff;
+            font-family: 'Arial', sans-serif;
+            overflow: hidden;
+            position: fixed;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+        }
+        
+        #game-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(ellipse at center, #0a0e24 0%, #000000 100%);
+            overflow: hidden;
+        }
+        
+        #stars-layer {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background-image: 
+                radial-gradient(2px 2px at 20px 30px, #fff, rgba(0,0,0,0)),
+                radial-gradient(2px 2px at 40px 70px, #fff, rgba(0,0,0,0)),
+                radial-gradient(2px 2px at 90px 40px, #fff, rgba(0,0,0,0));
+            background-size: 100px 100px;
+            animation: starsMove 50s linear infinite;
+        }
+        
+        @keyframes starsMove {
+            from { background-position: 0 0; }
+            to { background-position: 1000px 1000px; }
+        }
+        
+        #player {
+            position: absolute;
+            width: 12vmin;
+            height: 12vmin;
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: center;
+            transition: transform 0.1s ease-out;
+            z-index: 10;
+            will-change: transform;
+            filter: drop-shadow(0 0 5px rgba(68, 204, 255, 0.8));
+        }
+        
+        .meteor {
+            position: absolute;
+            width: 10vmin;
+            height: 10vmin;
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: center;
+            z-index: 5;
+            will-change: transform;
+            animation: rotate 5s infinite linear;
+        }
+        
+        .star {
+            position: absolute;
+            width: 8vmin;
+            height: 8vmin;
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: center;
+            animation: pulse 1s infinite alternate;
+            z-index: 5;
+            will-change: transform;
+        }
+        
+        @keyframes pulse {
+            0% { transform: scale(1); opacity: 0.8; }
+            50% { transform: scale(1.2); opacity: 1; }
+            100% { transform: scale(1); opacity: 0.8; }
+        }
+        
+        @keyframes rotate {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        
+        #hud {
+            position: absolute;
+            top: 2vmin;
+            left: 2vmin;
+            right: 2vmin;
+            display: flex;
+            justify-content: space-between;
+            z-index: 20;
+            pointer-events: none;
+        }
+        
+        .hud-panel {
+            background-color: rgba(0, 0, 0, 0.6);
+            padding: 1.5vmin 3vmin;
+            border-radius: 2vmin;
+            font-size: 4vmin;
+            color: white;
+            display: flex;
+            align-items: center;
+            backdrop-filter: blur(5px);
+        }
+        
+        .hud-icon {
+            width: 5vmin;
+            height: 5vmin;
+            margin-left: 2vmin;
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: center;
+        }
+        
+        #controls {
+            position: absolute;
+            bottom: 4vmin;
+            left: 0;
+            right: 0;
+            display: flex;
+            justify-content: center;
+            z-index: 20;
+        }
+        
+        .control-btn {
+            background: linear-gradient(to bottom, #4d79ff, #3a5fcc);
+            color: white;
+            border: none;
+            padding: 2vmin 4vmin;
+            margin: 0 2vmin;
+            border-radius: 2vmin;
+            font-size: 4vmin;
+            cursor: pointer;
+            box-shadow: 0 1vmin 2vmin rgba(0,0,0,0.3);
+            transition: transform 0.1s, box-shadow 0.1s;
+            user-select: none;
+            min-width: 25vmin;
+            text-align: center;
+        }
+        
+        .control-btn:active {
+            transform: translateY(1vmin);
+            box-shadow: 0 0.5vmin 1vmin rgba(0,0,0,0.3);
+        }
+        
+        #game-over {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.85);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            display: none;
+            backdrop-filter: blur(5px);
+        }
+        
+        .game-over-title {
+            color: #4d79ff;
+            font-size: 8vmin;
+            margin-bottom: 4vmin;
+            text-shadow: 0 0 2vmin #4d79ff;
+        }
+        
+        .game-over-score {
+            font-size: 6vmin;
+            margin-bottom: 6vmin;
+        }
+        
+        #touch-controls {
+            position: absolute;
+            bottom: 15vmin;
+            left: 0;
+            width: 100%;
+            height: 30vmin;
+            z-index: 15;
+            display: none;
+        }
+        
+        #touch-pad {
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 70vmin;
+            height: 20vmin;
+            background-color: rgba(255, 255, 255, 0.1);
+            border-radius: 10vmin;
+            backdrop-filter: blur(5px);
+        }
+        
+        .explosion {
+            position: absolute;
+            width: 15vmin;
+            height: 15vmin;
+            background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><radialGradient id="explosionGrad" cx="50%" cy="50%" r="50%" fx="50%" fy="50%"><stop offset="0%" style="stop-color:%23ff8800;stop-opacity:1" /><stop offset="100%" style="stop-color:%23ff0000;stop-opacity:0" /></radialGradient></defs><circle cx="50" cy="50" r="50" fill="url(%23explosionGrad)" /></svg>');
+            background-size: contain;
+            z-index: 8;
+            animation: explode 0.5s forwards;
+        }
+        
+        @keyframes explode {
+            0% { transform: scale(0.1); opacity: 1; }
+            100% { transform: scale(1.5); opacity: 0; }
+        }
+        
+        .power-up {
+            position: absolute;
+            width: 8vmin;
+            height: 8vmin;
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: center;
+            animation: float 3s ease-in-out infinite;
+            z-index: 6;
+        }
+        
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-2vmin); }
+        }
+        
+        .loading-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #000;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+        
+        .progress-bar {
+            width: 80%;
+            max-width: 300px;
+            height: 20px;
+            background-color: #333;
+            border-radius: 10px;
+            margin-top: 20px;
+            overflow: hidden;
+        }
+        
+        .progress {
+            height: 100%;
+            background: linear-gradient(to right, #3a5fcc, #4d79ff);
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+        
+        .shield-effect {
+            position: absolute;
+            width: 16vmin;
+            height: 16vmin;
+            border-radius: 50%;
+            border: 3px solid rgba(68, 204, 255, 0.8);
+            box-shadow: 0 0 20px 5px rgba(68, 204, 255, 0.5);
+            z-index: 9;
+            pointer-events: none;
+            animation: shieldPulse 2s infinite;
+        }
+        
+        @keyframes shieldPulse {
+            0% { transform: scale(1); opacity: 0.8; }
+            50% { transform: scale(1.1); opacity: 1; }
+            100% { transform: scale(1); opacity: 0.8; }
+        }
+    </style>
+</head>
+<body>
+    <div class="loading-screen">
+        <h2>Loading Game...</h2>
+        <div class="progress-bar">
+            <div class="progress" id="loading-progress"></div>
+        </div>
+    </div>
+    
+    <div id="game-container">
+        <div id="stars-layer"></div>
+        <div id="player"></div>
+        <div id="touch-controls">
+            <div id="touch-pad"></div>
+        </div>
+        
+        <div id="hud">
+            <div class="hud-panel">
+                <span id="score">0</span>
+                <div class="hud-icon" style="background-image: url('https://i.suar.me/3AJBm/l')"></div>
+            </div>
+            <div class="hud-panel">
+                <span id="lives">3</span>
+                <div class="hud-icon" style="background-image: url('https://i.suar.me/7aEB2/l')"></div>
+            </div>
+        </div>
+        
+        <div id="controls">
+            <button id="start-btn" class="control-btn">Start Game</button>
+            <button id="reset-btn" class="control-btn">Reset</button>
+        </div>
+        
+        <div id="game-over">
+            <h2 class="game-over-title">Game Over!</h2>
+            <p class="game-over-score">Final Score: <span id="final-score">0</span></p>
+            <button id="restart-btn" class="control-btn">Play Again</button>
+        </div>
+    </div>
+    
+    <script>
+        // DOM elements
+        const gameContainer = document.getElementById('game-container');
+        const player = document.getElementById('player');
+        const scoreElement = document.getElementById('score');
+        const livesElement = document.getElementById('lives');
+        const startBtn = document.getElementById('start-btn');
+        const resetBtn = document.getElementById('reset-btn');
+        const restartBtn = document.getElementById('restart-btn');
+        const gameOverScreen = document.getElementById('game-over');
+        const finalScoreElement = document.getElementById('final-score');
+        const touchControls = document.getElementById('touch-controls');
+        const touchPad = document.getElementById('touch-pad');
+        const starsLayer = document.getElementById('stars-layer');
+        const loadingScreen = document.querySelector('.loading-screen');
+        const loadingProgress = document.getElementById('loading-progress');
+        
+        // Game assets
+        const assets = {
+            player: 'https://i.suar.me/rpaLz/l',
+            meteor: 'https://i.suar.me/opyZ7/l',
+            star: 'https://i.suar.me/3AJBm/l',
+            life: 'https://i.suar.me/7aEB2/l',
+            energy: 'https://i.suar.me/xpreX/l',
+            explosion: 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><radialGradient id="explosionGrad" cx="50%" cy="50%" r="50%" fx="50%" fy="50%"><stop offset="0%" style="stop-color:%23ff8800;stop-opacity:1" /><stop offset="100%" style="stop-color:%23ff0000;stop-opacity:0" /></radialGradient></defs><circle cx="50" cy="50" r="50" fill="url(%23explosionGrad)" /></svg>'
+        };
+        
+        // Initialize starfield background
+        function initStars() {
+            let starsBg = '';
+            for (let i = 0; i < 200; i++) {
+                const x = Math.random() * 100;
+                const y = Math.random() * 100;
+                const size = Math.random() * 2 + 1;
+                const opacity = Math.random() * 0.8 + 0.2;
+                starsBg += `radial-gradient(${size}px ${size}px at ${x}% ${y}%, rgba(255,255,255,${opacity}), `;
+            }
+            starsLayer.style.backgroundImage = starsBg.slice(0, -2);
+        }
+        
+        // Load game assets
+        function loadAssets() {
+            const totalAssets = Object.keys(assets).length;
+            let loadedAssets = 0;
+            
+            return new Promise((resolve) => {
+                Object.keys(assets).forEach(key => {
+                    const img = new Image();
+                    img.onload = () => {
+                        loadedAssets++;
+                        loadingProgress.style.width = `${(loadedAssets / totalAssets) * 100}%`;
+                        
+                        if (loadedAssets === totalAssets) {
+                            setTimeout(() => {
+                                loadingScreen.style.opacity = '0';
+                                setTimeout(() => {
+                                    loadingScreen.style.display = 'none';
+                                    resolve();
+                                }, 300);
+                            }, 500);
+                        }
+                    };
+                    img.src = assets[key];
+                });
+            });
+        }
+        
+        // Game variables
+        let gameWidth, gameHeight;
+        let playerX, playerY, playerWidth, playerHeight;
+        let score = 0;
+        let lives = 3;
+        let gameRunning = false;
+        let meteors = [];
+        let stars = [];
+        let powerUps = [];
+        let gameLoop;
+        let meteorInterval;
+        let starInterval;
+        let powerUpInterval;
+        let shieldActive = false;
+        let shieldElement = null;
+        
+        // Touch control variables
+        let touchStartX = 0;
+        let touchStartY = 0;
+        let touchId = null;
+        
+        // Set game dimensions
+        function setGameSize() {
+            gameWidth = gameContainer.offsetWidth;
+            gameHeight = gameContainer.offsetHeight;
+            playerWidth = player.offsetWidth;
+            playerHeight = player.offsetHeight;
+            
+            // Adjust star size for larger screens
+            if (gameWidth > 800) {
+                starsLayer.style.backgroundSize = '200px 200px';
+            }
+        }
+        
+        // Initialize player position
+        function initPlayerPosition() {
+            playerX = gameWidth / 2 - playerWidth / 2;
+            playerY = gameHeight - playerHeight - 5;
+            updatePlayerPosition();
+        }
+        
+        // Update player position
+        function updatePlayerPosition() {
+            player.style.left = `${playerX}px`;
+            player.style.top = `${playerY}px`;
+            
+            // Update shield position if active
+            if (shieldActive && shieldElement) {
+                shieldElement.style.left = `${playerX - (shieldElement.offsetWidth - playerWidth)/2}px`;
+                shieldElement.style.top = `${playerY - (shieldElement.offsetHeight - playerHeight)/2}px`;
+            }
+        }
+        
+        // Create meteors
+        function createMeteor() {
+            if (!gameRunning) return;
+            
+            const meteor = document.createElement('div');
+            meteor.className = 'meteor';
+            meteor.style.backgroundImage = `url('${assets.meteor}')`;
+            const x = Math.random() * (gameWidth - 50);
+            const size = 8 + Math.random() * 7;
+            meteor.style.width = `${size}vmin`;
+            meteor.style.height = `${size}vmin`;
+            meteor.style.left = `${x}px`;
+            meteor.style.top = '-100px';
+            gameContainer.appendChild(meteor);
+            
+            const speed = 3 + Math.random() * 4;
+            const rotationSpeed = (Math.random() - 0.5) * 10;
+            
+            meteors.push({
+                element: meteor,
+                x: x,
+                y: -100,
+                speed: speed,
+                rotation: 0,
+                rotationSpeed: rotationSpeed,
+                width: size,
+                height: size
+            });
+        }
+        
+        // Create stars (coins)
+        function createStar() {
+            if (!gameRunning) return;
+            
+            const star = document.createElement('div');
+            star.className = 'star';
+            star.style.backgroundImage = `url('${assets.star}')`;
+            const x = Math.random() * (gameWidth - 40);
+            star.style.left = `${x}px`;
+            star.style.top = '-50px';
+            gameContainer.appendChild(star);
+            
+            stars.push({
+                element: star,
+                x: x,
+                y: -50,
+                speed: 2 + Math.random() * 3,
+                width: 8,
+                height: 8
+            });
+        }
+        
+        // Create power-ups
+        function createPowerUp() {
+            if (!gameRunning || Math.random() > 0.2) return;
+            
+            const powerUp = document.createElement('div');
+            powerUp.className = 'power-up';
+            const type = Math.random() > 0.5 ? 'life' : 'energy';
+            powerUp.style.backgroundImage = type === 'life' ? 
+                `url('${assets.life}')` : `url('${assets.energy}')`;
+            const x = Math.random() * (gameWidth - 40);
+            powerUp.style.left = `${x}px`;
+            powerUp.style.top = '-50px';
+            gameContainer.appendChild(powerUp);
+            
+            powerUps.push({
+                element: powerUp,
+                x: x,
+                y: -50,
+                speed: 1 + Math.random() * 2,
+                width: 8,
+                height: 8,
+                type: type
+            });
+        }
+        
+        // Update meteors positions
+        function updateMeteors() {
+            for (let i = meteors.length - 1; i >= 0; i--) {
+                const meteor = meteors[i];
+                meteor.y += meteor.speed;
+                meteor.rotation += meteor.rotationSpeed;
+                meteor.element.style.top = `${meteor.y}px`;
+                meteor.element.style.transform = `rotate(${meteor.rotation}deg)`;
+                
+                // Check collision with player
+                if (checkCollision(playerX, playerY, playerWidth, playerHeight, 
+                                 meteor.x, meteor.y, meteor.width, meteor.height)) {
+                    if (shieldActive) {
+                        // Shield protects from damage
+                        createExplosion(meteor.x + meteor.width/2, meteor.y + meteor.height/2);
+                        gameContainer.removeChild(meteor.element);
+                        meteors.splice(i, 1);
+                        continue;
+                    }
+                    
+                    createExplosion(meteor.x + meteor.width/2, meteor.y + meteor.height/2);
+                    lives--;
+                    livesElement.textContent = lives;
+                    gameContainer.removeChild(meteor.element);
+                    meteors.splice(i, 1);
+                    
+                    // Screen shake effect
+                    gameContainer.style.transform = 'translateX(10px)';
+                    setTimeout(() => gameContainer.style.transform = 'translateX(-10px)', 50);
+                    setTimeout(() => gameContainer.style.transform = 'translateX(0)', 100);
+                    
+                    if (lives <= 0) {
+                        endGame();
+                    }
+                    continue;
+                }
+                
+                // Remove meteors that are off-screen
+                if (meteor.y > gameHeight) {
+                    gameContainer.removeChild(meteor.element);
+                    meteors.splice(i, 1);
+                }
+            }
+        }
+        
+        // Update stars positions
+        function updateStars() {
+            for (let i = stars.length - 1; i >= 0; i--) {
+                const star = stars[i];
+                star.y += star.speed;
+                star.element.style.top = `${star.y}px`;
+                
+                // Check if player collected the star
+                if (checkCollision(playerX, playerY, playerWidth, playerHeight, 
+                                 star.x, star.y, star.width, star.height)) {
+                    score += 10;
+                    scoreElement.textContent = score;
+                    gameContainer.removeChild(star.element);
+                    stars.splice(i, 1);
+                    
+                    // Score effect
+                    createScoreEffect(star.x + star.width/2, star.y + star.height/2, '+10');
+                    continue;
+                }
+                
+                // Remove stars that are off-screen
+                if (star.y > gameHeight) {
+                    gameContainer.removeChild(star.element);
+                    stars.splice(i, 1);
+                }
+            }
+        }
+        
+        // Update power-ups positions
+        function updatePowerUps() {
+            for (let i = powerUps.length - 1; i >= 0; i--) {
+                const powerUp = powerUps[i];
+                powerUp.y += powerUp.speed;
+                powerUp.element.style.top = `${powerUp.y}px`;
+                
+                // Check if player collected the power-up
+                if (checkCollision(playerX, playerY, playerWidth, playerHeight, 
+                                 powerUp.x, powerUp.y, powerUp.width, powerUp.height)) {
+                    if (powerUp.type === 'life') {
+                        lives++;
+                        livesElement.textContent = lives;
+                        createScoreEffect(powerUp.x + powerUp.width/2, powerUp.y + powerUp.height/2, 'Life +1');
+                    } else {
+                        // Activate energy shield
+                        activateShield();
+                        createScoreEffect(powerUp.x + powerUp.width/2, powerUp.y + powerUp.height/2, 'Shield!');
+                    }
+                    
+                    gameContainer.removeChild(powerUp.element);
+                    powerUps.splice(i, 1);
+                    continue;
+                }
+                
+                // Remove power-ups that are off-screen
+                if (powerUp.y > gameHeight) {
+                    gameContainer.removeChild(powerUp.element);
+                    powerUps.splice(i, 1);
+                }
+            }
+        }
+        
+        // Activate shield power-up
+        function activateShield() {
+            if (shieldActive) return;
+            
+            shieldActive = true;
+            
+            // Create shield element
+            shieldElement = document.createElement('div');
+            shieldElement.className = 'shield-effect';
+            shieldElement.style.left = `${playerX - 2}px`;
+            shieldElement.style.top = `${playerY - 2}px`;
+            gameContainer.appendChild(shieldElement);
+            
+            // Shield lasts for 5 seconds
+            setTimeout(() => {
+                if (shieldElement && shieldElement.parentNode) {
+                    gameContainer.removeChild(shieldElement);
+                }
+                shieldElement = null;
+                shieldActive = false;
+            }, 5000);
+        }
+        
+        // Create explosion effect
+        function createExplosion(x, y) {
+            const explosion = document.createElement('div');
+            explosion.className = 'explosion';
+            explosion.style.left = `${x - 7.5}px`;
+            explosion.style.top = `${y - 7.5}px`;
+            gameContainer.appendChild(explosion);
+            
+            setTimeout(() => {
+                if (explosion.parentNode) {
+                    gameContainer.removeChild(explosion);
+                }
+            }, 500);
+        }
+        
+        // Create score effect
+        function createScoreEffect(x, y, text) {
+            const effect = document.createElement('div');
+            effect.textContent = text;
+            effect.style.position = 'absolute';
+            effect.style.left = `${x}px`;
+            effect.style.top = `${y}px`;
+            effect.style.color = text.includes('Life') ? '#ff5555' : '#ffff00';
+            effect.style.fontSize = '4vmin';
+            effect.style.fontWeight = 'bold';
+            effect.style.transform = 'translate(-50%, -50%)';
+            effect.style.zIndex = '15';
+            effect.style.textShadow = '0 0 5px #000';
+            effect.style.transition = 'all 0.5s ease-out';
+            effect.style.opacity = '1';
+            gameContainer.appendChild(effect);
+            
+            setTimeout(() => {
+                effect.style.transform = 'translate(-50%, -150%)';
+                effect.style.opacity = '0';
+                setTimeout(() => {
+                    if (effect.parentNode) {
+                        gameContainer.removeChild(effect);
+                    }
+                }, 500);
+            }, 10);
+        }
+        
+        // Check collision between objects
+        function checkCollision(x1, y1, w1, h1, x2, y2, w2, h2) {
+            return x1 < x2 + w2 &&
+                   x1 + w1 > x2 &&
+                   y1 < y2 + h2 &&
+                   y1 + h1 > y2;
+        }
+        
+        // Main game loop
+        function gameUpdate() {
+            if (!gameRunning) return;
+            
+            updateMeteors();
+            updateStars();
+            updatePowerUps();
+        }
+        
+        // Start the game
+        function startGame() {
+            resetGame();
+            gameRunning = true;
+            
+            meteorInterval = setInterval(createMeteor, 800);
+            starInterval = setInterval(createStar, 1500);
+            powerUpInterval = setInterval(createPowerUp, 10000);
+            gameLoop = setInterval(gameUpdate, 1000/60);
+            
+            startBtn.disabled = true;
+            touchControls.style.display = 'block';
+        }
+        
+        // End the game
+        function endGame() {
+            gameRunning = false;
+            clearInterval(meteorInterval);
+            clearInterval(starInterval);
+            clearInterval(powerUpInterval);
+            clearInterval(gameLoop);
+            
+            finalScoreElement.textContent = score;
+            gameOverScreen.style.display = 'flex';
+            touchControls.style.display = 'none';
+        }
+          // Reset the game
+        function resetGame() {
+            // Remove all game elements
+            meteors.forEach(meteor => gameContainer.removeChild(meteor.element));
+            stars.forEach(star => gameContainer.removeChild(star.element));
+            powerUps.forEach(powerUp => gameContainer.removeChild(powerUp.element));
+            
+            if (shieldElement && shieldElement.parentNode) {
+                gameContainer.removeChild(shieldElement);
+            }
+            
+            meteors = [];
+            stars = [];
+            powerUps = [];
+            shieldElement = null;
+            shieldActive = false;
+            
+            // Reset player
+            setGameSize();
+            initPlayerPosition();
+            player.style.transform = 'rotate(0deg)';
+            
+            // Reset score and lives
+            score = 0;
+            lives = 3;
+            scoreElement.textContent = score;
+            livesElement.textContent = lives;
+            
+            // Hide game over screen
+            gameOverScreen.style.display = 'none';
+            
+            // Enable start button
+            startBtn.disabled = false;
+            
+            // Reset effects
+            gameContainer.style.transform = 'translateX(0)';
+        }
+        
+        // Setup touch controls
+        function setupTouchControls() {
+            gameContainer.addEventListener('touchstart', (e) => {
+                if (!gameRunning) return;
+                
+                e.preventDefault();
+                const touch = e.touches[0];
+                touchId = touch.identifier;
+                touchStartX = touch.clientX - playerX - playerWidth/2;
+                touchStartY = touch.clientY - playerY - playerHeight/2;
+            });
+            
+            gameContainer.addEventListener('touchmove', (e) => {
+                if (!gameRunning) return;
+                
+                e.preventDefault();
+                for (let i = 0; i < e.changedTouches.length; i++) {
+                    const touch = e.changedTouches[i];
+                    if (touch.identifier === touchId) {
+                        playerX = touch.clientX - touchStartX - playerWidth/2;
+                        playerY = touch.clientY - touchStartY - playerHeight/2;
+                        
+                        // Boundary checks
+                        playerX = Math.max(0, Math.min(gameWidth - playerWidth, playerX));
+                        playerY = Math.max(0, Math.min(gameHeight - playerHeight, playerY));
+                        
+                        updatePlayerPosition();
+                        
+                        // Tilt effect
+                        const tilt = (touch.clientX - (playerX + playerWidth/2)) / 10;
+                        player.style.transform = `rotate(${tilt}deg)`;
+                    }
+                }
+            });
+            
+            gameContainer.addEventListener('touchend', (e) => {
+                if (!gameRunning) return;
+                
+                e.preventDefault();
+                for (let i = 0; i < e.changedTouches.length; i++) {
+                    const touch = e.changedTouches[i];
+                    if (touch.identifier === touchId) {
+                        player.style.transform = 'rotate(0deg)';
+                        touchId = null;
+                    }
+                }
+            });
+        }
+        
+        // Button events
+        startBtn.addEventListener('click', startGame);
+        resetBtn.addEventListener('click', resetGame);
+        restartBtn.addEventListener('click', startGame);
+        
+        // Initialize game when page loads
+        window.addEventListener('load', async () => {
+            initStars();
+            await loadAssets();
+            
+            // Set player image after loading
+            player.style.backgroundImage = `url('${assets.player}')`;
+            
+            setGameSize();
+            initPlayerPosition();
+            setupTouchControls();
+            
+            // Request fullscreen
+            document.documentElement.requestFullscreen().catch(err => {
+                console.log('Fullscreen error:', err);
+            });
+        });
+        
+        // Update game size when window resizes
+        window.addEventListener('resize', () => {
+            setGameSize();
+            playerX = Math.max(0, Math.min(gameWidth - playerWidth, playerX));
+            playerY = Math.max(0, Math.min(gameHeight - playerHeight, playerY));
+            updatePlayerPosition();
+        });
+    </script>
+</body>
+</html>
