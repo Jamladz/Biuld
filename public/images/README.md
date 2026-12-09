@@ -46,6 +46,8 @@
 - `modal-play-store.webp` : صورة نافذة متجر تطبيقات جوجل (Google Play Store)
 - `modal-unlock-withdraw.webp` : صورة نافذة فتح سحب عملة BUILD عبر إحالة 3 أصدقاء (Invite 3 Friends to Unlock Withdrawal)
 - `profile-withdraw-history.webp` : أيقونة سجل السحوبات وحالة السحب (Withdrawal History) في صفحة البروفايل
+- `profile-plan.webp` : أيقونة الباقة (Account Plan) في صفحة البروفايل
+- `profile-kyc-level.webp` : أيقونة مستوى تحديد الهوية (Identity Verification Level) في صفحة البروفايل
 
 ## 6. صور وأيقونات لعبة جمع عملات BUILD (BUILD Coin Drop Game Icons)
 - `slider-space-game.webp` : صورة بطاقة الدخول للعبة في الصفحة الرئيسية

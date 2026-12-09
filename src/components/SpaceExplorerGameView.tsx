@@ -6,7 +6,6 @@ import {
   Heart,
   Play,
   Shield,
-  Sparkles,
   Square,
   Ticket,
   Trophy,
@@ -202,15 +201,13 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
     [ticketStorageKey]
   );
 
-  const [isLoadingAssets, setIsLoadingAssets] = useState(true);
-  const [loadingProgress, setLoadingProgress] = useState(0);
   const [resolvedSprites, setResolvedSprites] = useState<
     Record<AssetKey, string>
   >({
-    bomb: SVG_FALLBACK_ASSETS.bomb,
+    bomb: LOCAL_WEBP_ASSETS.bomb,
     buildCoin: '/images/token-build.webp',
-    life: SVG_FALLBACK_ASSETS.life,
-    shield: SVG_FALLBACK_ASSETS.shield,
+    life: LOCAL_WEBP_ASSETS.life,
+    shield: LOCAL_WEBP_ASSETS.shield,
     ticket: '/images/game-ticket.webp',
     buildToken: '/images/token-build.webp',
   });
@@ -279,7 +276,7 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
       ? Math.max(0, ticketState.cycleStartMs + TICKET_RESET_WINDOW_MS - nowMs)
       : 0;
 
-  // Preload local .webp assets first -> secondary fallback -> SVG Data-URI fallback
+  // Resolve local .webp assets silently in the background with secondary/SVG fallbacks
   useEffect(() => {
     let isCancelled = false;
     const keys = Object.keys(LOCAL_WEBP_ASSETS) as AssetKey[];
@@ -291,14 +288,8 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
       if (isCancelled) return;
       resolved[key] = finalSrc;
       completed += 1;
-      setLoadingProgress(Math.round((completed / total) * 100));
       if (completed >= total) {
         setResolvedSprites({ ...resolved });
-        window.setTimeout(() => {
-          if (!isCancelled) {
-            setIsLoadingAssets(false);
-          }
-        }, 120);
       }
     };
 
@@ -356,11 +347,10 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
   }, []);
 
   useEffect(() => {
-    if (isLoadingAssets) return;
     measureArena();
     window.addEventListener('resize', measureArena);
     return () => window.removeEventListener('resize', measureArena);
-  }, [isLoadingAssets, measureArena]);
+  }, [measureArena]);
 
   const clearDynamicEntities = useCallback(() => {
     const container = containerRef.current;
@@ -1161,7 +1151,7 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
           </div>
 
           {/* Pre-Game Launch Card Overlay */}
-          {!gameRunning && !isGameOver && !isLoadingAssets && (
+          {!gameRunning && !isGameOver && (
             <div className="absolute inset-0 z-25 bg-[#131722]/80 backdrop-blur-sm flex flex-col items-center justify-center p-5 text-center">
               <div className="w-full max-w-xs rounded-3xl bg-[#1C2230] border border-white/[0.1] p-5 space-y-4 shadow-[0_24px_60px_rgba(0,0,0,0.75)]">
                 {/* Dual Icon Header: BUILD Coin + Bomb */}
@@ -1321,29 +1311,6 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
                     <span>Shield</span>
                   </span>
                 </div>
-              </div>
-            </div>
-          )}
-
-          {/* Asset Loading Screen Overlay */}
-          {isLoadingAssets && (
-            <div className="absolute inset-0 z-40 bg-[#131722] flex flex-col items-center justify-center p-6 text-center space-y-4">
-              <div className="w-14 h-14 rounded-2xl bg-[#2AABEE]/15 border border-[#38BDF8]/30 flex items-center justify-center text-[#38BDF8]">
-                <Sparkles className="w-7 h-7 animate-spin" />
-              </div>
-              <div className="space-y-1">
-                <h2 className="font-display text-lg font-bold text-white">
-                  Loading BUILD Coin Drop...
-                </h2>
-                <p className="text-xs text-slate-400">
-                  Preparing BUILD coins & arena effects
-                </p>
-              </div>
-              <div className="w-64 max-w-full h-2.5 rounded-full bg-[#1C2230] overflow-hidden border border-white/10">
-                <div
-                  style={{ width: `${loadingProgress}%` }}
-                  className="h-full bg-gradient-to-r from-[#2AABEE] to-[#38BDF8] transition-all duration-200"
-                />
               </div>
             </div>
           )}

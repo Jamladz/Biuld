@@ -8,8 +8,10 @@ import {
   Copy,
   RefreshCw,
   ShieldCheck,
+  X,
   XCircle,
 } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   TelegramUserInfo,
   WithdrawalRequestRecord,
@@ -21,6 +23,8 @@ import { TelegramUserAvatar } from './TelegramUserAvatar';
 
 export const PROFILE_WITHDRAW_HISTORY_ICON_URL =
   '/images/profile-withdraw-history.webp';
+export const PROFILE_PLAN_ICON_URL = '/images/profile-plan.webp';
+export const PROFILE_KYC_LEVEL_ICON_URL = '/images/profile-kyc-level.webp';
 
 interface ProfileViewProps {
   user: TelegramUserInfo;
@@ -74,6 +78,9 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   onBack,
 }) => {
   const [isHistoryPageOpen, setIsHistoryPageOpen] = useState(false);
+  const [activeProfileSheet, setActiveProfileSheet] = useState<
+    'none' | 'plan' | 'kyc'
+  >('none');
   const [statusFilter, setStatusFilter] = useState<'all' | WithdrawalStatus>(
     'all'
   );
@@ -535,10 +542,10 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         </div>
       </div>
 
-      {/* Bottom Half: Rounded Edges in App Color (#131722) with Withdrawal History Row */}
+      {/* Bottom Half: Rounded Edges in App Color (#131722) with Withdrawal History, Account Plan & Identity Verification Level */}
       <div className="relative z-20 flex-1 -mt-6 rounded-t-[34px] bg-[#131722] border-t border-white/[0.08] px-5 sm:px-6 pt-8 pb-12 shadow-[0_-16px_40px_rgba(0,0,0,0.65)]">
-        <div className="max-w-md w-full mx-auto space-y-4">
-          {/* Withdrawal History Row (Opens Withdrawal Status Page on Click) */}
+        <div className="max-w-md w-full mx-auto space-y-3.5">
+          {/* Row 1: Withdrawal History (Opens Withdrawal Status Page on Click) */}
           <div
             onClick={() => setIsHistoryPageOpen(true)}
             role="button"
@@ -600,8 +607,284 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               </div>
             </div>
           </div>
+
+          {/* Row 2: Account Plan (الباقة) */}
+          <div
+            onClick={() => setActiveProfileSheet('plan')}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                setActiveProfileSheet('plan');
+              }
+            }}
+            className="rounded-2xl bg-[#1C2230] hover:bg-[#22293A] border border-white/[0.08] hover:border-[#2AABEE]/40 p-4 flex items-center justify-between gap-3.5 cursor-pointer group transition-all active:scale-[0.99]"
+          >
+            <div className="flex items-center gap-3.5 min-w-0 flex-1">
+              <img
+                src={PROFILE_PLAN_ICON_URL}
+                alt="Account Plan"
+                referrerPolicy="no-referrer"
+                onError={(e) => {
+                  const target = e.currentTarget;
+                  if (!target.dataset.fallbackApplied) {
+                    target.dataset.fallbackApplied = '1';
+                    target.src = '/images/feature-apy-token.webp';
+                  }
+                }}
+                className="w-12 h-12 object-contain shrink-0 select-none"
+              />
+
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <div className="flex items-center gap-2">
+                  <p className="text-[15px] sm:text-base font-semibold text-white leading-snug tracking-tight truncate">
+                    Account Plan
+                  </p>
+                </div>
+
+                <p className="text-xs text-slate-400 truncate">
+                  Standard Plan • Zero-fee TON & Airdrop access
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[#2AABEE]/15 border border-[#2AABEE]/35 text-[#38BDF8] text-[11px] font-semibold">
+                <span>Standard</span>
+              </span>
+              <div className="w-8 h-8 rounded-xl bg-[#131722] border border-white/[0.08] group-hover:border-[#2AABEE]/40 flex items-center justify-center text-slate-300 group-hover:text-white transition-colors">
+                <ChevronRight className="w-4 h-4" />
+              </div>
+            </div>
+          </div>
+
+          {/* Row 3 (Directly under Account Plan): Identity Verification Level (مستوى تحديد الهوية) */}
+          <div
+            onClick={() => setActiveProfileSheet('kyc')}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                setActiveProfileSheet('kyc');
+              }
+            }}
+            className="rounded-2xl bg-[#1C2230] hover:bg-[#22293A] border border-white/[0.08] hover:border-[#2AABEE]/40 p-4 flex items-center justify-between gap-3.5 cursor-pointer group transition-all active:scale-[0.99]"
+          >
+            <div className="flex items-center gap-3.5 min-w-0 flex-1">
+              <img
+                src={PROFILE_KYC_LEVEL_ICON_URL}
+                alt="Identity Verification Level"
+                referrerPolicy="no-referrer"
+                onError={(e) => {
+                  const target = e.currentTarget;
+                  if (!target.dataset.fallbackApplied) {
+                    target.dataset.fallbackApplied = '1';
+                    target.src = '/images/feature-unlocked-airdrop.webp';
+                  }
+                }}
+                className="w-12 h-12 object-contain shrink-0 select-none"
+              />
+
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <div className="flex items-center gap-2">
+                  <p className="text-[15px] sm:text-base font-semibold text-white leading-snug tracking-tight truncate">
+                    Identity Verification
+                  </p>
+                </div>
+
+                <p className="text-xs text-slate-400 truncate">
+                  Level 1 • Telegram Verified Identity
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-emerald-500/15 border border-emerald-400/35 text-emerald-300 text-[11px] font-semibold">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                <span>Level 1</span>
+              </span>
+              <div className="w-8 h-8 rounded-xl bg-[#131722] border border-white/[0.08] group-hover:border-[#2AABEE]/40 flex items-center justify-center text-slate-300 group-hover:text-white transition-colors">
+                <ChevronRight className="w-4 h-4" />
+              </div>
+            </div>
+          </div>
         </div>
       </div>
+
+      {/* Interactive Bottom-to-Top Detail Sheets for Account Plan & Identity Verification Level */}
+      <AnimatePresence>
+        {activeProfileSheet !== 'none' && (
+          <div className="fixed inset-0 z-50 flex items-end justify-center">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setActiveProfileSheet('none')}
+              className="absolute inset-0 bg-black/75 backdrop-blur-sm"
+            />
+
+            <motion.div
+              initial={{ y: '100%' }}
+              animate={{ y: 0 }}
+              exit={{ y: '100%' }}
+              transition={{ type: 'spring', damping: 28, stiffness: 300 }}
+              className="relative z-10 w-full max-w-lg rounded-t-[32px] bg-[#161E2E] border-t border-white/[0.12] px-6 pt-5 pb-9 overflow-hidden shadow-2xl"
+            >
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 top-0 h-52 bg-gradient-to-b from-[#2AABEE]/30 via-[#1C96D9]/10 to-transparent"
+              />
+
+              <div className="relative z-10">
+                <div className="w-11 h-1 rounded-full bg-white/25 mx-auto mb-4" />
+
+                <div className="flex items-center justify-between mb-4">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-sky-300">
+                    {activeProfileSheet === 'plan'
+                      ? 'Membership Tier'
+                      : 'Account Security & KYC'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setActiveProfileSheet('none')}
+                    aria-label="Close"
+                    className="w-8 h-8 rounded-full bg-black/25 hover:bg-black/40 border border-white/20 flex items-center justify-center text-white transition-colors"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                {activeProfileSheet === 'plan' ? (
+                  <div className="flex flex-col items-center text-center space-y-4">
+                    <img
+                      src={PROFILE_PLAN_ICON_URL}
+                      alt="Account Plan"
+                      referrerPolicy="no-referrer"
+                      onError={(e) => {
+                        const target = e.currentTarget;
+                        if (!target.dataset.fallbackApplied) {
+                          target.dataset.fallbackApplied = '1';
+                          target.src = '/images/feature-apy-token.webp';
+                        }
+                      }}
+                      className="w-24 h-24 object-contain select-none drop-shadow-[0_12px_24px_rgba(0,0,0,0.4)]"
+                    />
+
+                    <div className="space-y-1">
+                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#2AABEE]/20 border border-[#38BDF8]/40 text-xs font-semibold text-[#38BDF8]">
+                        Active Plan
+                      </span>
+                      <h3 className="text-xl font-bold text-white pt-1">
+                        BUILD Standard Plan
+                      </h3>
+                      <p className="text-xs sm:text-sm text-slate-300 max-w-xs mx-auto leading-relaxed">
+                        Your account is enrolled in the official BUILD Standard
+                        Plan with full access to staking pools, daily airdrops,
+                        and zero platform fees.
+                      </p>
+                    </div>
+
+                    <div className="w-full rounded-2xl bg-[#131722]/90 border border-white/[0.08] p-4 space-y-2.5 text-left text-xs">
+                      <div className="flex items-center justify-between">
+                        <span className="text-slate-400">Platform Fee</span>
+                        <span className="font-mono-num font-semibold text-emerald-400">
+                          0.00% (Zero Fees)
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-slate-400">Max Staking APY</span>
+                        <span className="font-mono-num font-semibold text-[#38BDF8]">
+                          Up to 9.00% APY
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-slate-400">
+                          Daily Game Tickets
+                        </span>
+                        <span className="font-mono-num font-semibold text-amber-300">
+                          3 Tickets / 24h
+                        </span>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setActiveProfileSheet('none')}
+                      className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#2AABEE] to-[#0284C7] text-sm font-semibold text-white shadow-[0_8px_20px_rgba(42,171,238,0.3)] transition-all active:scale-[0.99]"
+                    >
+                      Done
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex flex-col items-center text-center space-y-4">
+                    <img
+                      src={PROFILE_KYC_LEVEL_ICON_URL}
+                      alt="Identity Verification Level"
+                      referrerPolicy="no-referrer"
+                      onError={(e) => {
+                        const target = e.currentTarget;
+                        if (!target.dataset.fallbackApplied) {
+                          target.dataset.fallbackApplied = '1';
+                          target.src = '/images/feature-unlocked-airdrop.webp';
+                        }
+                      }}
+                      className="w-24 h-24 object-contain select-none drop-shadow-[0_12px_24px_rgba(0,0,0,0.4)]"
+                    />
+
+                    <div className="space-y-1">
+                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-xs font-semibold text-emerald-300">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                        <span>Level 1 Verified</span>
+                      </span>
+                      <h3 className="text-xl font-bold text-white pt-1">
+                        Telegram Identity Verified
+                      </h3>
+                      <p className="text-xs sm:text-sm text-slate-300 max-w-xs mx-auto leading-relaxed">
+                        Your wallet identity is cryptographically linked to your
+                        Telegram account, enabling instant TON deposits, staking,
+                        and airdrop rewards.
+                      </p>
+                    </div>
+
+                    <div className="w-full rounded-2xl bg-[#131722]/90 border border-white/[0.08] p-4 space-y-2.5 text-left text-xs">
+                      <div className="flex items-center justify-between">
+                        <span className="text-slate-400">Telegram ID</span>
+                        <span className="font-mono-num font-semibold text-white">
+                          #{user.id}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-slate-400">Verification Tier</span>
+                        <span className="font-mono-num font-semibold text-emerald-400">
+                          Level 1 (Telegram Auth)
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-slate-400">
+                          TON Deposit & Staking
+                        </span>
+                        <span className="font-mono-num font-semibold text-[#38BDF8]">
+                          Unlimited
+                        </span>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setActiveProfileSheet('none')}
+                      className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#2AABEE] to-[#0284C7] text-sm font-semibold text-white shadow-[0_8px_20px_rgba(42,171,238,0.3)] transition-all active:scale-[0.99]"
+                    >
+                      Done
+                    </button>
+                  </div>
+                )}
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </section>
   );
 };
