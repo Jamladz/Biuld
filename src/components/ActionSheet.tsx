@@ -177,31 +177,24 @@ export const ActionSheet: React.FC<ActionSheetProps> = ({
     setErrorMessage(null);
 
     try {
-      await executeTonConnectDeposit({
+      const completed = await executeTonConnectDeposit({
         asset: selectedAsset,
         amount: numericAmount,
         senderRawAddress: tonRawAddress,
         gramPriceUsd,
       });
 
+      if (!completed) {
+        return;
+      }
+
       onExecuteDeposit?.(selectedAsset.id, numericAmount);
       setDepositSuccess({
         amount: numericAmount,
         symbol: selectedAsset.symbol,
       });
-    } catch (err) {
-      const msg =
-        err instanceof Error ? err.message : 'Transaction cancelled or failed.';
-      if (
-        msg.toLowerCase().includes('cancel') ||
-        msg.toLowerCase().includes('reject')
-      ) {
-        setErrorMessage('Deposit transaction was cancelled in your TON wallet.');
-      } else {
-        setErrorMessage(
-          'Could not complete the TON Connect deposit transaction. Please verify your wallet balance and try again.'
-        );
-      }
+    } catch {
+      // Silently ignore TON wallet cancellation or insufficient balance rejection
     } finally {
       setIsSubmitting(false);
     }

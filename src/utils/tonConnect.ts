@@ -15,14 +15,103 @@ const TOKEN_DECIMALS: Record<string, number> = {
 };
 
 let singletonTonConnectUI: TonConnectUI | null = null;
+let tonConnectErrorSilencerInstalled = false;
+
+function isTonConnectNoiseError(value: unknown): boolean {
+  const text =
+    value instanceof Error
+      ? `${value.name} ${value.message}`
+      : typeof value === 'string'
+      ? value
+      : String(value ?? '');
+  const lower = text.toLowerCase();
+  return (
+    lower.includes('ton_connect') ||
+    lower.includes('tonconnect') ||
+    lower.includes('manifestcontenterror') ||
+    lower.includes('manifestnotfounderror') ||
+    lower.includes('app manifest content error') ||
+    lower.includes('userrejectserror') ||
+    lower.includes('transaction was not sent') ||
+    lower.includes('transaction was cancelled') ||
+    lower.includes('transaction canceled') ||
+    lower.includes('reject request') ||
+    lower.includes('user declined') ||
+    lower.includes('aborted')
+  );
+}
+
+function installTonConnectErrorSilencer(): void {
+  if (typeof window === 'undefined' || tonConnectErrorSilencerInstalled) return;
+  tonConnectErrorSilencerInstalled = true;
+
+  window.addEventListener('unhandledrejection', (event) => {
+    if (isTonConnectNoiseError(event.reason)) {
+      event.preventDefault();
+    }
+  });
+
+  window.addEventListener(
+    'error',
+    (event) => {
+      if (
+        isTonConnectNoiseError(event.error) ||
+        isTonConnectNoiseError(event.message)
+      ) {
+        event.preventDefault();
+      }
+    },
+    true
+  );
+}
+
+function resolveTonConnectManifestUrl(): string {
+  const { hostname, origin } = window.location;
+  const isPreviewOrLocal =
+    hostname === 'localhost' ||
+    hostname === '127.0.0.1' ||
+    hostname.endsWith('.run.app');
+
+  if (isPreviewOrLocal) {
+    return 'https://ton-connect.github.io/demo-dapp-with-react-ui/tonconnect-manifest.json';
+  }
+
+  return `${origin.replace(/^http:\/\//i, 'https://')}/api/tonconnect-manifest.json`;
+}
 
 export function getTonConnectUIInstance(): TonConnectUI | null {
   if (typeof window === 'undefined') return null;
+  installTonConnectErrorSilencer();
   if (!singletonTonConnectUI) {
-    const manifestUrl = `${window.location.origin}/api/tonconnect-manifest.json`;
+    const manifestUrl = resolveTonConnectManifestUrl();
     singletonTonConnectUI = new TonConnectUI({
       manifestUrl,
+      actionsConfiguration: {
+        modals: [],
+        notifications: [],
+      },
     });
+
+    const connector = (
+      singletonTonConnectUI as unknown as {
+        connector?: {
+          onWalletConnectError?: (err: unknown) => void;
+          statusChangeErrorSubscriptions?: Array<(err: unknown) => void>;
+        };
+      }
+    ).connector;
+
+    if (connector && typeof connector.onWalletConnectError === 'function') {
+      connector.onWalletConnectError = (err: unknown) => {
+        connector.statusChangeErrorSubscriptions?.forEach((handler) => {
+          try {
+            handler(err);
+          } catch {
+            // Ignore subscriber errors
+          }
+        });
+      };
+    }
   }
   return singletonTonConnectUI;
 }
@@ -276,10 +365,10 @@ export async function executeTonConnectDeposit({
   amount,
   senderRawAddress,
   gramPriceUsd,
-}: TonDepositParams): Promise<void> {
+}: TonDepositParams): Promise<boolean> {
   const tonConnectUI = getTonConnectUIInstance();
   if (!tonConnectUI) {
-    throw new Error('TON Connect is not initialized.');
+    return false;
   }
 
   const decimals = TOKEN_DECIMALS[asset.id] ?? 9;
@@ -288,58 +377,76 @@ export async function executeTonConnectDeposit({
   );
   const validUntil = Math.floor(Date.now() / 1000) + 360;
 
-  // Attempt TEP-74 Jetton transfer if the user holds a Jetton wallet for this contract
-  const masterContract = asset.contractAddress || asset.address;
-  const isZeroMaster =
-    masterContract === 'EQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAM9c';
+  try {
+    // Attempt TEP-74 Jetton transfer if the user holds a Jetton wallet for this contract
+    const masterContract = asset.contractAddress || asset.address;
+    const isZeroMaster =
+      masterContract === 'EQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAM9c';
 
-  if (masterContract && !isZeroMaster) {
-    const userJettonWallet = await resolveUserJettonWalletAddress(
-      senderRawAddress,
-      masterContract
-    );
-    if (userJettonWallet) {
-      const payloadBoc = buildJettonTransferPayloadBoc(
-        baseUnits,
-        INTERNAL_VAULT_RECEIVING_ADDRESS,
-        senderRawAddress
+    if (masterContract && !isZeroMaster) {
+      const userJettonWallet = await resolveUserJettonWalletAddress(
+        senderRawAddress,
+        masterContract
       );
-      await tonConnectUI.sendTransaction({
+      if (userJettonWallet) {
+        const payloadBoc = buildJettonTransferPayloadBoc(
+          baseUnits,
+          INTERNAL_VAULT_RECEIVING_ADDRESS,
+          senderRawAddress
+        );
+        await tonConnectUI.sendTransaction(
+          {
+            validUntil,
+            messages: [
+              {
+                address: userJettonWallet,
+                amount: '55000000', // 0.055 TON gas for Jetton transfer
+                payload: payloadBoc,
+              },
+            ],
+          },
+          {
+            modals: [],
+            notifications: [],
+          }
+        );
+        return true;
+      }
+    }
+
+    // Direct transfer to the hidden internal vault address
+    let nanoAmount: bigint;
+    if (asset.id === 'gram') {
+      nanoAmount = BigInt(Math.max(1_000_000, Math.round(amount * 1e9)));
+    } else if (asset.priceUsd > 0 && gramPriceUsd > 0) {
+      const equivalentTon = (amount * asset.priceUsd) / gramPriceUsd;
+      nanoAmount = BigInt(
+        Math.max(10_000_000, Math.round(equivalentTon * 1e9))
+      );
+    } else {
+      nanoAmount = BigInt(Math.max(10_000_000, Math.round(amount * 1e9)));
+    }
+
+    await tonConnectUI.sendTransaction(
+      {
         validUntil,
         messages: [
           {
-            address: userJettonWallet,
-            amount: '55000000', // 0.055 TON gas for Jetton transfer
-            payload: payloadBoc,
+            address: INTERNAL_VAULT_RECEIVING_ADDRESS,
+            amount: nanoAmount.toString(),
           },
         ],
-      });
-      return;
-    }
-  }
-
-  // Direct transfer to the hidden internal vault address
-  let nanoAmount: bigint;
-  if (asset.id === 'gram') {
-    nanoAmount = BigInt(Math.max(1_000_000, Math.round(amount * 1e9)));
-  } else if (asset.priceUsd > 0 && gramPriceUsd > 0) {
-    const equivalentTon = (amount * asset.priceUsd) / gramPriceUsd;
-    nanoAmount = BigInt(
-      Math.max(10_000_000, Math.round(equivalentTon * 1e9))
-    );
-  } else {
-    nanoAmount = BigInt(Math.max(10_000_000, Math.round(amount * 1e9)));
-  }
-
-  await tonConnectUI.sendTransaction({
-    validUntil,
-    messages: [
-      {
-        address: INTERNAL_VAULT_RECEIVING_ADDRESS,
-        amount: nanoAmount.toString(),
       },
-    ],
-  });
+      {
+        modals: [],
+        notifications: [],
+      }
+    );
+    return true;
+  } catch {
+    // Silently suppress TON wallet cancellation, rejection, or insufficient balance errors
+    return false;
+  }
 }
 
 export function useTonConnectWallet() {
@@ -365,9 +472,14 @@ export function useTonConnectWallet() {
     };
 
     syncWallet();
-    const unsubscribe = ui.onStatusChange(() => {
-      syncWallet();
-    });
+    const unsubscribe = ui.onStatusChange(
+      () => {
+        syncWallet();
+      },
+      () => {
+        // Silently absorb TON Connect status/manifest errors without throwing
+      }
+    );
 
     return () => {
       unsubscribe();
@@ -377,13 +489,21 @@ export function useTonConnectWallet() {
   const connectWallet = useCallback(async () => {
     const ui = getTonConnectUIInstance();
     if (!ui) return;
-    await ui.openModal();
+    try {
+      await ui.openModal();
+    } catch {
+      // Ignore modal cancellation
+    }
   }, []);
 
   const disconnectWallet = useCallback(async () => {
     const ui = getTonConnectUIInstance();
     if (!ui) return;
-    await ui.disconnect();
+    try {
+      await ui.disconnect();
+    } catch {
+      // Ignore disconnect errors
+    }
   }, []);
 
   return {

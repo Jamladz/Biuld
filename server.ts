@@ -34,20 +34,20 @@ async function startServer() {
   app.use(express.json());
 
   // GET /api/tonconnect-manifest.json — Dynamic TON Connect manifest matching current deployment origin
-  app.get('/api/tonconnect-manifest.json', (req, res) => {
-    const proto =
-      (req.headers['x-forwarded-proto'] as string)?.split(',')[0]?.trim() ||
-      req.protocol ||
-      'https';
-    const host = req.headers.host || 't.me';
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Cache-Control', 'public, max-age=300');
-    res.status(200).json({
-      url: `${proto}://${host}`,
-      name: 'BUILD Wallet',
-      iconUrl: 'https://i.ibb.co/sJcj1cHH/IMG-20261201-215544-224.jpg',
-    });
-  });
+  app.get(
+    ['/api/tonconnect-manifest.json', '/tonconnect-manifest.json'],
+    (req, res) => {
+      const host = req.headers.host || 't.me/BUILDWALLET_APP';
+      res.setHeader('Access-Control-Allow-Origin', '*');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
+      res.setHeader('Cache-Control', 'public, max-age=300');
+      res.status(200).json({
+        url: `https://${host}`,
+        name: 'BUILD Wallet',
+        iconUrl: 'https://i.ibb.co/sJcj1cHH/IMG-20261201-215544-224.jpg',
+      });
+    }
+  );
 
   // GET /api/telegram/avatar — Resolve Telegram user profile photo via Bot API or public username userpic
   app.get('/api/telegram/avatar', async (req, res) => {

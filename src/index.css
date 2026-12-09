@@ -95,3 +95,16 @@
   backface-visibility: hidden;
 }
 
+/* Block all TON Connect UI transaction toasts and action/cancellation popups */
+[data-tc-notification="true"],
+[data-tc-list-notifications="true"],
+[data-tc-actions-modal-container="true"],
+[data-tc-notification-tx-cancelled="true"],
+[data-tc-notification-confirm-transaction="true"] {
+  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+
