@@ -40,5 +40,5 @@
 - `task-invite-friends.webp` : أيقونة مهمة دعوة الأصدقاء (Invite Friends) في صفحتي Airdrop و Winter Season
 - `task-deposit-gram.webp` : أيقونة مهمة إيداع 10 GRAM (Deposit First 10 GRAM) في صفحة Airdrop
 - `task-telegram-channel.webp` : أيقونة مهام الاشتراك في قنوات تلجرام في صفحة Airdrop
-- `modal-coming-soon.png` : صورة نافذة قريباً (Coming Soon)
-- `modal-play-store.png` : صورة نافذة متجر تطبيقات جوجل (Google Play Store)
+- `modal-coming-soon.webp` : صورة نافذة قريباً (Coming Soon)
+- `modal-play-store.webp` : صورة نافذة متجر تطبيقات جوجل (Google Play Store)

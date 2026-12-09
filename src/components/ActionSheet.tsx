@@ -14,9 +14,9 @@ import { CryptoAsset, WalletAction } from '../types/wallet';
 import { CryptoIcon } from './CryptoIcons';
 import { executeTonConnectDeposit } from '../utils/tonConnect';
 
-const COMING_SOON_LOGO_URL = '/images/modal-coming-soon.png';
+const COMING_SOON_LOGO_URL = '/images/modal-coming-soon.webp';
 
-const PLAY_STORE_LOGO_URL = '/images/modal-play-store.png';
+const PLAY_STORE_LOGO_URL = '/images/modal-play-store.webp';
 
 export type SheetState =
   | { kind: 'closed' }

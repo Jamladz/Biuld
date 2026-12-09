@@ -38,8 +38,8 @@ export const SECONDARY_VIEW_IMAGES: readonly string[] = [
   '/images/task-invite-friends.webp',
   '/images/task-deposit-gram.webp',
   '/images/task-telegram-channel.webp',
-  '/images/modal-coming-soon.png',
-  '/images/modal-play-store.png',
+  '/images/modal-coming-soon.webp',
+  '/images/modal-play-store.webp',
 ];
 
 const pinnedImageElements = new Map<string, HTMLImageElement>();
