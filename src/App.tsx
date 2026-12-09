@@ -715,9 +715,11 @@ export default function App() {
         const next = prev.map((asset) => {
           if (asset.id !== 'build') return asset;
           const baseBalance = Math.max(asset.balance, savedLocal);
-          const updatedBalance = Math.max(
-            baseBalance + deltaBuild,
-            minimumGuaranteedBuild
+          const updatedBalance = Number(
+            Math.max(
+              baseBalance + deltaBuild,
+              minimumGuaranteedBuild
+            ).toFixed(4)
           );
           writeLocalBuildBonus(telegramUser.id, updatedBalance);
           return { ...asset, balance: updatedBalance };

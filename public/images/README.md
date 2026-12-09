@@ -47,13 +47,13 @@
 - `modal-unlock-withdraw.webp` : صورة نافذة فتح سحب عملة BUILD عبر إحالة 3 أصدقاء (Invite 3 Friends to Unlock Withdrawal)
 - `profile-withdraw-history.webp` : أيقونة سجل السحوبات وحالة السحب (Withdrawal History) في صفحة البروفايل
 
-## 6. صور وأيقونات لعبة الفضاء (Space Explorer Game Icons)
+## 6. صور وأيقونات لعبة جمع عملات BUILD (BUILD Coin Drop Game Icons)
 - `slider-space-game.webp` : صورة بطاقة الدخول للعبة في الصفحة الرئيسية
 - `task-space-game.webp` : أيقونة مهمة الدخول للعبة في صفحة Airdrop (تحت Daily Check-in)
 - `game-ticket.webp` : صورة التذكرة (Ticket - 3 تذاكر كل 24 ساعة)
-- `game-build.webp` (أو تستخدم تلقائياً `token-build.webp`) : صورة عملة BUILD التي يجمعها اللاعب داخل اللعبة
-- `game-player.webp` : صورة سفينة الفضاء الخاصة باللاعب (Spaceship)
-- `game-meteor.webp` : صورة النيزك / الكويكب (Meteor)
+- `game-build.webp` (أو تستخدم تلقائياً `token-build.webp`) : صورة عملة BUILD التي يضغط عليها اللاعب لجمع `+0.001 BUILD`
+- `game-bomb.webp` : صورة القنبلة (Bomb) التي يجب تجنب الضغط عليها داخل اللعبة
 - `game-life.webp` : صورة القلب / الحياة الإضافية (Extra Life)
-- `game-shield.webp` : صورة الدرع الواقي لمدة 5 ثوانٍ (Energy Shield)
+- `game-shield.webp` : صورة الدرع الواقي من القنابل لمدة 5 ثوانٍ (Energy Shield)
+
 

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Clock,
+  Flame,
   Heart,
   Play,
   Shield,
@@ -9,10 +10,11 @@ import {
   Square,
   Ticket,
   Trophy,
+  Zap,
 } from 'lucide-react';
 
 export const MAX_BUILD_PER_ROUND = 5;
-export const BUILD_PER_COIN = 0.5;
+export const BUILD_PER_COIN = 0.001;
 export const MAX_DAILY_TICKETS = 3;
 export const TICKET_RESET_WINDOW_MS = 24 * 60 * 60 * 1000;
 
@@ -29,8 +31,7 @@ interface TicketStorageState {
 }
 
 type AssetKey =
-  | 'player'
-  | 'meteor'
+  | 'bomb'
   | 'buildCoin'
   | 'life'
   | 'shield'
@@ -38,10 +39,8 @@ type AssetKey =
   | 'buildToken';
 
 // Primary local .webp paths in public/images/
-// Note: buildCoin checks /images/game-build.webp, /images/game-star.webp, /images/game-star.webp.webp, and /images/token-build.webp
 const LOCAL_WEBP_ASSETS: Record<AssetKey, string> = {
-  player: '/images/game-player.webp',
-  meteor: '/images/game-meteor.webp',
+  bomb: '/images/game-bomb.webp',
   buildCoin: '/images/game-build.webp',
   life: '/images/game-life.webp',
   shield: '/images/game-shield.webp',
@@ -51,8 +50,7 @@ const LOCAL_WEBP_ASSETS: Record<AssetKey, string> = {
 
 // Secondary local/remote fallbacks
 const SECONDARY_FALLBACK_ASSETS: Partial<Record<AssetKey, string>> = {
-  player: 'https://i.suar.me/rpaLz/l',
-  meteor: 'https://i.suar.me/opyZ7/l',
+  bomb: '/images/game-meteor.webp',
   buildCoin: '/images/game-star.webp.webp',
   life: 'https://i.suar.me/7aEB2/l',
   shield: 'https://i.suar.me/xpreX/l',
@@ -60,10 +58,8 @@ const SECONDARY_FALLBACK_ASSETS: Partial<Record<AssetKey, string>> = {
 
 // Final built-in SVG Data-URI fallbacks (guaranteed 100% visibility even offline)
 const SVG_FALLBACK_ASSETS: Record<AssetKey, string> = {
-  player:
-    'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="hull" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="%2338BDF8"/><stop offset="100%" stop-color="%230284C7"/></linearGradient></defs><path d="M32 4 L44 26 L56 44 L42 44 L38 55 L26 55 L22 44 L8 44 L20 26 Z" fill="url(%23hull)" stroke="%23E0F2FE" stroke-width="2"/><circle cx="32" cy="26" r="6" fill="%230F172A" stroke="%23E0F2FE" stroke-width="2"/><path d="M26 55 L32 63 L38 55 Z" fill="%23F59E0B"/></svg>',
-  meteor:
-    'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><polygon points="32,6 50,14 58,32 48,52 28,58 10,46 8,24 20,10" fill="%2364748B" stroke="%2394A3B8" stroke-width="2"/><circle cx="24" cy="24" r="5" fill="%23475569"/><circle cx="40" cy="36" r="7" fill="%23475569"/><circle cx="26" cy="44" r="4" fill="%23475569"/></svg>',
+  bomb:
+    'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><radialGradient id="bbody" cx="35%" cy="32%" r="65%"><stop offset="0%" stop-color="%23475569"/><stop offset="55%" stop-color="%231E293B"/><stop offset="100%" stop-color="%230F172A"/></radialGradient><radialGradient id="bspark" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="%23FEF08A"/><stop offset="55%" stop-color="%23F97316"/><stop offset="100%" stop-color="%23EF4444" stop-opacity="0"/></radialGradient></defs><path d="M37 16 C40 10 47 9 51 13" fill="none" stroke="%23F59E0B" stroke-width="3" stroke-linecap="round"/><circle cx="52" cy="13" r="6" fill="url(%23bspark)"/><path d="M52 7 L53.5 11.5 L58 13 L53.5 14.5 L52 19 L50.5 14.5 L46 13 L50.5 11.5 Z" fill="%23FEF08A"/><rect x="27" y="15" width="10" height="6" rx="2" fill="%2364748B" stroke="%2394A3B8" stroke-width="1.5"/><circle cx="32" cy="38" r="19" fill="url(%23bbody)" stroke="%23F43F5E" stroke-width="2"/><ellipse cx="25" cy="31" rx="5" ry="3" transform="rotate(-28 25 31)" fill="%23FFFFFF" fill-opacity="0.28"/><circle cx="32" cy="38" r="7" fill="%23F43F5E" fill-opacity="0.22"/></svg>',
   buildCoin:
     'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="%2338BDF8"/><stop offset="100%" stop-color="%230284C7"/></linearGradient></defs><circle cx="32" cy="32" r="28" fill="url(%23bg)" stroke="%23FEF08A" stroke-width="3"/><circle cx="32" cy="32" r="22" fill="none" stroke="%23E0F2FE" stroke-opacity="0.4" stroke-width="1.5"/><text x="32" y="41" text-anchor="middle" fill="%23FFFFFF" font-family="Arial, sans-serif" font-weight="900" font-size="26">B</text></svg>',
   life:
@@ -77,39 +73,47 @@ const SVG_FALLBACK_ASSETS: Record<AssetKey, string> = {
 };
 
 const EXPLOSION_DATA_URI =
-  'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><radialGradient id="explosionGrad" cx="50%" cy="50%" r="50%" fx="50%" fy="50%"><stop offset="0%" style="stop-color:%2338BDF8;stop-opacity:1" /><stop offset="45%" style="stop-color:%23ff8800;stop-opacity:0.95" /><stop offset="100%" style="stop-color:%23ff0000;stop-opacity:0" /></radialGradient></defs><circle cx="50" cy="50" r="50" fill="url(%23explosionGrad)" /></svg>';
+  'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><radialGradient id="explosionGrad" cx="50%" cy="50%" r="50%" fx="50%" fy="50%"><stop offset="0%" style="stop-color:%23FEF08A;stop-opacity:1" /><stop offset="42%" style="stop-color:%23F97316;stop-opacity:0.95" /><stop offset="75%" style="stop-color:%23F43F5E;stop-opacity:0.75" /><stop offset="100%" style="stop-color:%23991B1B;stop-opacity:0" /></radialGradient></defs><circle cx="50" cy="50" r="50" fill="url(%23explosionGrad)" /></svg>';
 
-interface MeteorEntity {
+interface ArenaTwinkleStar {
+  id: string;
+  leftPercent: number;
+  topPercent: number;
+  sizePx: number;
+  duration: number;
+  delay: number;
+}
+
+const ARENA_TWINKLE_STARS: readonly ArenaTwinkleStar[] = [
+  { id: 'gs-1', leftPercent: 12, topPercent: 14, sizePx: 14, duration: 2.8, delay: 0.1 },
+  { id: 'gs-2', leftPercent: 28, topPercent: 24, sizePx: 17, duration: 3.2, delay: 0.6 },
+  { id: 'gs-3', leftPercent: 46, topPercent: 12, sizePx: 13, duration: 2.6, delay: 1.1 },
+  { id: 'gs-4', leftPercent: 68, topPercent: 18, sizePx: 18, duration: 3.0, delay: 0.4 },
+  { id: 'gs-5', leftPercent: 86, topPercent: 15, sizePx: 15, duration: 2.7, delay: 1.4 },
+  { id: 'gs-6', leftPercent: 18, topPercent: 48, sizePx: 15, duration: 3.1, delay: 0.8 },
+  { id: 'gs-7', leftPercent: 54, topPercent: 42, sizePx: 16, duration: 2.9, delay: 0.3 },
+  { id: 'gs-8', leftPercent: 82, topPercent: 52, sizePx: 14, duration: 3.3, delay: 1.0 },
+  { id: 'gs-9', leftPercent: 24, topPercent: 76, sizePx: 16, duration: 2.8, delay: 1.5 },
+  { id: 'gs-10', leftPercent: 72, topPercent: 78, sizePx: 15, duration: 3.0, delay: 0.5 },
+];
+
+type FallingItemKind = 'coin' | 'bomb' | 'life' | 'shield';
+
+interface FallingEntity {
   id: number;
+  kind: FallingItemKind;
   el: HTMLDivElement;
   x: number;
   y: number;
+  baseX: number;
+  swayAmp: number;
+  swayFreq: number;
+  swayPhase: number;
   speed: number;
   rotation: number;
   rotationSpeed: number;
-  width: number;
-  height: number;
-}
-
-interface BuildCoinEntity {
-  id: number;
-  el: HTMLDivElement;
-  x: number;
-  y: number;
-  speed: number;
-  width: number;
-  height: number;
-}
-
-interface PowerUpEntity {
-  id: number;
-  el: HTMLDivElement;
-  x: number;
-  y: number;
-  speed: number;
-  width: number;
-  height: number;
-  type: 'life' | 'shield';
+  size: number;
+  collected: boolean;
 }
 
 function formatCountdownMs(ms: number): string {
@@ -156,7 +160,10 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
       const ticketsLeft =
         typeof parsed.ticketsLeft === 'number' &&
         Number.isFinite(parsed.ticketsLeft)
-          ? Math.max(0, Math.min(MAX_DAILY_TICKETS, Math.floor(parsed.ticketsLeft)))
+          ? Math.max(
+              0,
+              Math.min(MAX_DAILY_TICKETS, Math.floor(parsed.ticketsLeft))
+            )
           : MAX_DAILY_TICKETS;
 
       if (
@@ -200,8 +207,7 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
   const [resolvedSprites, setResolvedSprites] = useState<
     Record<AssetKey, string>
   >({
-    player: SVG_FALLBACK_ASSETS.player,
-    meteor: SVG_FALLBACK_ASSETS.meteor,
+    bomb: SVG_FALLBACK_ASSETS.bomb,
     buildCoin: '/images/token-build.webp',
     life: SVG_FALLBACK_ASSETS.life,
     shield: SVG_FALLBACK_ASSETS.shield,
@@ -214,22 +220,21 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
   );
   const [nowMs, setNowMs] = useState(() => Date.now());
 
-  const [score, setScore] = useState(0);
-  const [bestScore, setBestScore] = useState<number>(readBestScore);
+  const [coinsTapped, setCoinsTapped] = useState(0);
+  const [comboStreak, setComboStreak] = useState(0);
+  const [bestCoinsTapped, setBestCoinsTapped] = useState<number>(readBestScore);
   const [roundBuildEarned, setRoundBuildEarned] = useState(0);
   const [lives, setLives] = useState(3);
   const [gameRunning, setGameRunning] = useState(false);
   const [isGameOver, setIsGameOver] = useState(false);
-  const [finalScore, setFinalScore] = useState(0);
+  const [finalCoinsCount, setFinalCoinsCount] = useState(0);
   const [shieldActive, setShieldActive] = useState(false);
+  const [balancePulse, setBalancePulse] = useState(false);
   const [screenShake, setScreenShake] = useState<'none' | 'left' | 'right'>(
     'none'
   );
 
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const playerRef = useRef<HTMLDivElement | null>(null);
-  const shieldRef = useRef<HTMLDivElement | null>(null);
-  const starsLayerRef = useRef<HTMLDivElement | null>(null);
   const onEarnBuildRewardRef = useRef(onEarnBuildReward);
   useEffect(() => {
     onEarnBuildRewardRef.current = onEarnBuildReward;
@@ -238,35 +243,14 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
   // Mutable 60fps engine refs
   const gameRunningRef = useRef(false);
   const shieldActiveRef = useRef(false);
-  const scoreRef = useRef(0);
+  const coinsTappedRef = useRef(0);
+  const comboStreakRef = useRef(0);
   const roundBuildRef = useRef(0);
   const livesRef = useRef(3);
-  const playerPosRef = useRef({
-    x: 0,
-    y: 0,
-    targetX: 0,
-    targetY: 0,
-    width: 56,
-    height: 56,
-    tilt: 0,
-  });
-  const arenaSizeRef = useRef({ width: 360, height: 540 });
-  const meteorsRef = useRef<MeteorEntity[]>([]);
-  const coinsRef = useRef<BuildCoinEntity[]>([]);
-  const powerUpsRef = useRef<PowerUpEntity[]>([]);
+  const arenaSizeRef = useRef({ width: 360, height: 560 });
+  const entitiesRef = useRef<FallingEntity[]>([]);
   const shieldTimeoutRef = useRef<number | null>(null);
-  const activeKeysRef = useRef<Set<string>>(new Set());
-  const pointerDragRef = useRef<{
-    active: boolean;
-    pointerId: number | null;
-    offsetX: number;
-    offsetY: number;
-  }>({
-    active: false,
-    pointerId: null,
-    offsetX: 0,
-    offsetY: 0,
-  });
+  const isPointerDownRef = useRef(false);
 
   // 1-second timer to refresh 24h ticket countdown & auto-refill 3 tickets
   useEffect(() => {
@@ -296,7 +280,6 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
       : 0;
 
   // Preload local .webp assets first -> secondary fallback -> SVG Data-URI fallback
-  // Also verifies image naturalWidth > 1 so 1x1 blank responses are rejected
   useEffect(() => {
     let isCancelled = false;
     const keys = Object.keys(LOCAL_WEBP_ASSETS) as AssetKey[];
@@ -315,7 +298,7 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
           if (!isCancelled) {
             setIsLoadingAssets(false);
           }
-        }, 150);
+        }, 120);
       }
     };
 
@@ -337,11 +320,19 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
           secImg.onload = () => {
             if (secImg.naturalWidth > 1) {
               markLoaded(key, secondaryUrl);
+            } else if (key === 'buildCoin') {
+              markLoaded(key, '/images/token-build.webp');
             } else {
               markLoaded(key, SVG_FALLBACK_ASSETS[key]);
             }
           };
-          secImg.onerror = () => markLoaded(key, SVG_FALLBACK_ASSETS[key]);
+          secImg.onerror = () => {
+            if (key === 'buildCoin') {
+              markLoaded(key, '/images/token-build.webp');
+            } else {
+              markLoaded(key, SVG_FALLBACK_ASSETS[key]);
+            }
+          };
           secImg.src = secondaryUrl;
         } else {
           markLoaded(key, SVG_FALLBACK_ASSETS[key]);
@@ -355,125 +346,30 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
     };
   }, []);
 
-  // Build starfield layer background
-  useEffect(() => {
-    const layer = starsLayerRef.current;
-    if (!layer) return;
-    const gradients: string[] = [];
-    for (let i = 0; i < 110; i++) {
-      const x = (Math.random() * 100).toFixed(1);
-      const y = (Math.random() * 100).toFixed(1);
-      const size = (Math.random() * 1.9 + 0.9).toFixed(1);
-      const opacity = (Math.random() * 0.75 + 0.2).toFixed(2);
-      gradients.push(
-        `radial-gradient(${size}px ${size}px at ${x}% ${y}%, rgba(255,255,255,${opacity}), rgba(0,0,0,0))`
-      );
-    }
-    layer.style.backgroundImage = gradients.join(', ');
+  const measureArena = useCallback(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    arenaSizeRef.current = {
+      width: container.clientWidth || 360,
+      height: container.clientHeight || 560,
+    };
   }, []);
-
-  const syncPlayerDom = useCallback(() => {
-    const playerEl = playerRef.current;
-    if (!playerEl) return;
-    const { x, y, width, height, tilt } = playerPosRef.current;
-    playerEl.style.left = `${x}px`;
-    playerEl.style.top = `${y}px`;
-    playerEl.style.transform = `rotate(${tilt.toFixed(1)}deg)`;
-
-    const shieldEl = shieldRef.current;
-    if (shieldEl && shieldActiveRef.current) {
-      const shieldSize = Math.round(width * 1.42);
-      shieldEl.style.width = `${shieldSize}px`;
-      shieldEl.style.height = `${shieldSize}px`;
-      shieldEl.style.left = `${x - (shieldSize - width) / 2}px`;
-      shieldEl.style.top = `${y - (shieldSize - height) / 2}px`;
-    }
-  }, []);
-
-  const measureArenaAndInitPlayer = useCallback(
-    (preserveNormalizedPos = false) => {
-      const container = containerRef.current;
-      const playerEl = playerRef.current;
-      if (!container || !playerEl) return;
-
-      const prevW = arenaSizeRef.current.width || container.clientWidth || 360;
-      const prevH = arenaSizeRef.current.height || container.clientHeight || 540;
-
-      const width = container.clientWidth || 360;
-      const height = container.clientHeight || 540;
-      const pWidth = playerEl.offsetWidth || 56;
-      const pHeight = playerEl.offsetHeight || 56;
-
-      arenaSizeRef.current = { width, height };
-
-      if (preserveNormalizedPos && prevW > 0 && prevH > 0) {
-        const nextX = Math.max(
-          0,
-          Math.min(width - pWidth, (playerPosRef.current.x / prevW) * width)
-        );
-        const nextY = Math.max(
-          0,
-          Math.min(height - pHeight, (playerPosRef.current.y / prevH) * height)
-        );
-        playerPosRef.current = {
-          x: nextX,
-          y: nextY,
-          targetX: nextX,
-          targetY: nextY,
-          width: pWidth,
-          height: pHeight,
-          tilt: 0,
-        };
-      } else {
-        const startX = width / 2 - pWidth / 2;
-        const startY = Math.max(20, height - pHeight - 36);
-        playerPosRef.current = {
-          x: startX,
-          y: startY,
-          targetX: startX,
-          targetY: startY,
-          width: pWidth,
-          height: pHeight,
-          tilt: 0,
-        };
-      }
-
-      syncPlayerDom();
-    },
-    [syncPlayerDom]
-  );
 
   useEffect(() => {
     if (isLoadingAssets) return;
-    measureArenaAndInitPlayer(false);
-
-    const handleResize = () => {
-      measureArenaAndInitPlayer(true);
-    };
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, [isLoadingAssets, measureArenaAndInitPlayer]);
+    measureArena();
+    window.addEventListener('resize', measureArena);
+    return () => window.removeEventListener('resize', measureArena);
+  }, [isLoadingAssets, measureArena]);
 
   const clearDynamicEntities = useCallback(() => {
     const container = containerRef.current;
-    meteorsRef.current.forEach((m) => {
-      if (container && m.el.parentNode === container) {
-        container.removeChild(m.el);
+    entitiesRef.current.forEach((ent) => {
+      if (container && ent.el.parentNode === container) {
+        container.removeChild(ent.el);
       }
     });
-    coinsRef.current.forEach((c) => {
-      if (container && c.el.parentNode === container) {
-        container.removeChild(c.el);
-      }
-    });
-    powerUpsRef.current.forEach((p) => {
-      if (container && p.el.parentNode === container) {
-        container.removeChild(p.el);
-      }
-    });
-    meteorsRef.current = [];
-    coinsRef.current = [];
-    powerUpsRef.current = [];
+    entitiesRef.current = [];
 
     if (shieldTimeoutRef.current) {
       window.clearTimeout(shieldTimeoutRef.current);
@@ -484,15 +380,15 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
   }, []);
 
   const updateBestScoreIfNeeded = useCallback(
-    (candidateScore: number) => {
-      setBestScore((prevBest) => {
-        if (candidateScore > prevBest) {
+    (candidateCount: number) => {
+      setBestCoinsTapped((prevBest) => {
+        if (candidateCount > prevBest) {
           try {
-            localStorage.setItem(highScoreStorageKey, String(candidateScore));
+            localStorage.setItem(highScoreStorageKey, String(candidateCount));
           } catch {
             // Ignore storage errors
           }
-          return candidateScore;
+          return candidateCount;
         }
         return prevBest;
       });
@@ -504,7 +400,7 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
     const container = containerRef.current;
     if (!container) return;
     const explosion = document.createElement('div');
-    const size = 68;
+    const size = 84;
     explosion.style.position = 'absolute';
     explosion.style.width = `${size}px`;
     explosion.style.height = `${size}px`;
@@ -514,7 +410,7 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
     explosion.style.backgroundSize = 'contain';
     explosion.style.backgroundRepeat = 'no-repeat';
     explosion.style.pointerEvents = 'none';
-    explosion.style.zIndex = '18';
+    explosion.style.zIndex = '24';
     explosion.style.transition =
       'transform 0.42s ease-out, opacity 0.42s ease-out';
     explosion.style.transform = 'scale(0.2)';
@@ -522,7 +418,7 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
     container.appendChild(explosion);
 
     requestAnimationFrame(() => {
-      explosion.style.transform = 'scale(1.6)';
+      explosion.style.transform = 'scale(1.75)';
       explosion.style.opacity = '0';
     });
 
@@ -531,6 +427,39 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
         container.removeChild(explosion);
       }
     }, 440);
+  }, []);
+
+  const spawnCoinCollectRing = useCallback((x: number, y: number) => {
+    const container = containerRef.current;
+    if (!container) return;
+    const ring = document.createElement('div');
+    const size = 54;
+    ring.style.position = 'absolute';
+    ring.style.width = `${size}px`;
+    ring.style.height = `${size}px`;
+    ring.style.left = `${x - size / 2}px`;
+    ring.style.top = `${y - size / 2}px`;
+    ring.style.borderRadius = '9999px';
+    ring.style.border = '2.5px solid #38BDF8';
+    ring.style.boxShadow =
+      '0 0 18px rgba(42,171,238,0.85), inset 0 0 12px rgba(16,185,129,0.65)';
+    ring.style.pointerEvents = 'none';
+    ring.style.zIndex = '23';
+    ring.style.transition = 'transform 0.36s ease-out, opacity 0.36s ease-out';
+    ring.style.transform = 'scale(0.35)';
+    ring.style.opacity = '1';
+    container.appendChild(ring);
+
+    requestAnimationFrame(() => {
+      ring.style.transform = 'scale(1.65)';
+      ring.style.opacity = '0';
+    });
+
+    window.setTimeout(() => {
+      if (ring.parentNode === container) {
+        container.removeChild(ring);
+      }
+    }, 380);
   }, []);
 
   const spawnFloatingText = useCallback(
@@ -543,20 +472,25 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
       effect.style.left = `${x}px`;
       effect.style.top = `${y}px`;
       effect.style.color = colorHex;
-      effect.style.fontSize = '14px';
+      effect.style.fontSize = '13px';
       effect.style.fontWeight = '800';
       effect.style.fontFamily = "'JetBrains Mono', monospace";
-      effect.style.transform = 'translate(-50%, -50%)';
-      effect.style.zIndex = '22';
+      effect.style.padding = '3px 8px';
+      effect.style.borderRadius = '9999px';
+      effect.style.background = 'rgba(19, 23, 34, 0.85)';
+      effect.style.border = `1px solid ${colorHex}55`;
+      effect.style.transform = 'translate(-50%, -50%) scale(0.9)';
+      effect.style.zIndex = '26';
       effect.style.pointerEvents = 'none';
       effect.style.textShadow = '0 2px 8px rgba(0,0,0,0.9)';
+      effect.style.whiteSpace = 'nowrap';
       effect.style.transition =
-        'transform 0.48s ease-out, opacity 0.48s ease-out';
+        'transform 0.48s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.48s ease-out';
       effect.style.opacity = '1';
       container.appendChild(effect);
 
       requestAnimationFrame(() => {
-        effect.style.transform = 'translate(-50%, -175%)';
+        effect.style.transform = 'translate(-50%, -185%) scale(1.04)';
         effect.style.opacity = '0';
       });
 
@@ -572,7 +506,6 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
   const activateEnergyShield = useCallback(() => {
     shieldActiveRef.current = true;
     setShieldActive(true);
-    syncPlayerDom();
 
     if (shieldTimeoutRef.current) {
       window.clearTimeout(shieldTimeoutRef.current);
@@ -582,15 +515,122 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
       setShieldActive(false);
       shieldTimeoutRef.current = null;
     }, 5000);
-  }, [syncPlayerDom]);
+  }, []);
 
   const finishRound = useCallback(() => {
     gameRunningRef.current = false;
     setGameRunning(false);
-    setFinalScore(scoreRef.current);
-    updateBestScoreIfNeeded(scoreRef.current);
+    setFinalCoinsCount(coinsTappedRef.current);
+    updateBestScoreIfNeeded(coinsTappedRef.current);
     setIsGameOver(true);
   }, [updateBestScoreIfNeeded]);
+
+  // Handle tapping/collecting a specific falling entity
+  const triggerEntityTap = useCallback(
+    (ent: FallingEntity, isDirectTap: boolean) => {
+      if (!gameRunningRef.current || ent.collected) return;
+
+      // Bombs only detonate on a direct tap so swiping across coins feels smooth and fair
+      if (ent.kind === 'bomb' && !isDirectTap) return;
+
+      ent.collected = true;
+      const container = containerRef.current;
+      const centerX = ent.x + ent.size / 2;
+      const centerY = ent.y + ent.size / 2;
+
+      if (container && ent.el.parentNode === container) {
+        container.removeChild(ent.el);
+      }
+
+      if (ent.kind === 'coin') {
+        coinsTappedRef.current += 1;
+        comboStreakRef.current += 1;
+        setCoinsTapped(coinsTappedRef.current);
+        setComboStreak(comboStreakRef.current);
+        updateBestScoreIfNeeded(coinsTappedRef.current);
+
+        const prevBuild = roundBuildRef.current;
+        const remainingAllowance = Math.max(
+          0,
+          Number((MAX_BUILD_PER_ROUND - prevBuild).toFixed(3))
+        );
+        const incrementalBuild = Math.min(BUILD_PER_COIN, remainingAllowance);
+
+        if (incrementalBuild > 0) {
+          const nextBuild = Number(
+            (prevBuild + incrementalBuild).toFixed(3)
+          );
+          roundBuildRef.current = nextBuild;
+          setRoundBuildEarned(nextBuild);
+          onEarnBuildRewardRef.current(incrementalBuild);
+          setBalancePulse(true);
+          window.setTimeout(() => setBalancePulse(false), 180);
+        }
+
+        spawnCoinCollectRing(centerX, centerY);
+        spawnFloatingText(
+          centerX,
+          centerY,
+          incrementalBuild > 0
+            ? `+${incrementalBuild.toFixed(3)} BUILD`
+            : 'MAX 5 BUILD',
+          '#34D399'
+        );
+
+        if (roundBuildRef.current >= MAX_BUILD_PER_ROUND) {
+          finishRound();
+        }
+        return;
+      }
+
+      if (ent.kind === 'bomb') {
+        spawnExplosion(centerX, centerY);
+
+        if (shieldActiveRef.current) {
+          spawnFloatingText(centerX, centerY, 'SHIELD BLOCKED!', '#38BDF8');
+          return;
+        }
+
+        comboStreakRef.current = 0;
+        setComboStreak(0);
+        livesRef.current -= 1;
+        setLives(livesRef.current);
+
+        spawnFloatingText(centerX, centerY, 'BOOM! -1 LIFE', '#FB7185');
+
+        setScreenShake('right');
+        window.setTimeout(() => setScreenShake('left'), 45);
+        window.setTimeout(() => setScreenShake('none'), 100);
+
+        if (livesRef.current <= 0) {
+          finishRound();
+        }
+        return;
+      }
+
+      if (ent.kind === 'life') {
+        livesRef.current = Math.min(5, livesRef.current + 1);
+        setLives(livesRef.current);
+        spawnCoinCollectRing(centerX, centerY);
+        spawnFloatingText(centerX, centerY, '+1 LIFE', '#FB7185');
+        return;
+      }
+
+      if (ent.kind === 'shield') {
+        activateEnergyShield();
+        spawnCoinCollectRing(centerX, centerY);
+        spawnFloatingText(centerX, centerY, '5s BOMB SHIELD!', '#38BDF8');
+      }
+    },
+    [
+      activateEnergyShield,
+      finishRound,
+      spawnCoinCollectRing,
+      spawnExplosion,
+      spawnFloatingText,
+      updateBestScoreIfNeeded,
+    ]
+  );
 
   const startNewRoundWithTicket = useCallback(() => {
     const currentTickets = readAndNormalizeTicketState();
@@ -607,41 +647,38 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
     setTicketState(nextTicketState);
 
     clearDynamicEntities();
-    scoreRef.current = 0;
+    coinsTappedRef.current = 0;
+    comboStreakRef.current = 0;
     roundBuildRef.current = 0;
     livesRef.current = 3;
-    setScore(0);
+    setCoinsTapped(0);
+    setComboStreak(0);
     setRoundBuildEarned(0);
     setLives(3);
     setIsGameOver(false);
     setScreenShake('none');
-    measureArenaAndInitPlayer(false);
+    measureArena();
     gameRunningRef.current = true;
     setGameRunning(true);
   }, [
     clearDynamicEntities,
-    measureArenaAndInitPlayer,
+    measureArena,
     readAndNormalizeTicketState,
     writeTicketState,
   ]);
 
-  // Spawning and 60fps loop when gameRunning is true
+  // Spawning and 60fps falling animation loop
   useEffect(() => {
     if (!gameRunning) return;
 
     let entityCounter = 1;
     let animFrameId = 0;
 
-    // Helper that creates a resilient <img> inside an entity wrapper so CSS background-image hotlink blocks never hide sprites
-    const createEntitySpriteNode = (
+    const createFallingSpriteNode = (
+      kind: FallingItemKind,
       sizePx: number,
       x: number,
-      topPx: number,
-      primarySrc: string,
-      fallbackSvgSrc: string,
-      zIndex: string,
-      glowFilter?: string,
-      isRoundCoin = false
+      topPx: number
     ): HTMLDivElement => {
       const wrapper = document.createElement('div');
       wrapper.style.position = 'absolute';
@@ -649,487 +686,259 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
       wrapper.style.height = `${sizePx}px`;
       wrapper.style.left = `${x}px`;
       wrapper.style.top = `${topPx}px`;
-      wrapper.style.zIndex = zIndex;
-      wrapper.style.pointerEvents = 'none';
-      wrapper.style.willChange = 'transform, top';
-      if (glowFilter) {
-        wrapper.style.filter = glowFilter;
+      wrapper.style.zIndex = kind === 'coin' ? '14' : kind === 'bomb' ? '12' : '15';
+      wrapper.style.cursor = 'pointer';
+      wrapper.style.touchAction = 'none';
+      wrapper.style.userSelect = 'none';
+      wrapper.style.willChange = 'transform, top, left';
+
+      if (kind === 'coin') {
+        wrapper.style.filter =
+          'drop-shadow(0 6px 14px rgba(42, 171, 238, 0.55))';
+      } else if (kind === 'bomb') {
+        wrapper.style.filter =
+          'drop-shadow(0 6px 14px rgba(244, 63, 94, 0.55))';
+      } else if (kind === 'life') {
+        wrapper.style.filter =
+          'drop-shadow(0 0 12px rgba(244, 63, 94, 0.7))';
+      } else {
+        wrapper.style.filter =
+          'drop-shadow(0 0 12px rgba(56, 189, 248, 0.8))';
       }
 
       const img = document.createElement('img');
-      img.src = primarySrc;
       img.alt = '';
       img.referrerPolicy = 'no-referrer';
       img.draggable = false;
       img.style.width = '100%';
       img.style.height = '100%';
-      img.style.objectFit = isRoundCoin ? 'cover' : 'contain';
-      if (isRoundCoin) {
+      img.style.pointerEvents = 'none';
+
+      if (kind === 'coin') {
+        img.src = resolvedSprites.buildCoin;
+        img.style.objectFit = 'cover';
         img.style.borderRadius = '9999px';
-        img.style.border = '2px solid rgba(56, 189, 248, 0.85)';
-        img.style.boxShadow = '0 0 12px rgba(42, 171, 238, 0.75)';
+        img.style.border = '2.5px solid rgba(56, 189, 248, 0.9)';
+        img.style.boxShadow =
+          '0 0 16px rgba(42, 171, 238, 0.75), inset 0 0 8px rgba(255,255,255,0.35)';
+        img.onerror = () => {
+          if (img.src !== SVG_FALLBACK_ASSETS.buildCoin) {
+            img.src = SVG_FALLBACK_ASSETS.buildCoin;
+          }
+        };
+      } else if (kind === 'bomb') {
+        img.src = resolvedSprites.bomb;
+        img.style.objectFit = 'contain';
+        img.onerror = () => {
+          if (img.src !== SVG_FALLBACK_ASSETS.bomb) {
+            img.src = SVG_FALLBACK_ASSETS.bomb;
+          }
+        };
+      } else if (kind === 'life') {
+        img.src = resolvedSprites.life;
+        img.style.objectFit = 'contain';
+        img.onerror = () => {
+          if (img.src !== SVG_FALLBACK_ASSETS.life) {
+            img.src = SVG_FALLBACK_ASSETS.life;
+          }
+        };
+      } else {
+        img.src = resolvedSprites.shield;
+        img.style.objectFit = 'contain';
+        img.onerror = () => {
+          if (img.src !== SVG_FALLBACK_ASSETS.shield) {
+            img.src = SVG_FALLBACK_ASSETS.shield;
+          }
+        };
       }
-      img.onerror = () => {
-        if (img.src !== fallbackSvgSrc) {
-          img.src = fallbackSvgSrc;
-        }
-      };
 
       wrapper.appendChild(img);
       return wrapper;
     };
 
-    const spawnMeteor = () => {
+    const spawnEntity = (kind: FallingItemKind) => {
       if (!gameRunningRef.current) return;
       const container = containerRef.current;
       if (!container) return;
 
       const { width: arenaW } = arenaSizeRef.current;
-      const sizePx = Math.round(36 + Math.random() * 22);
-      const x = Math.random() * Math.max(12, arenaW - sizePx);
+      const sizePx =
+        kind === 'coin'
+          ? Math.round(48 + Math.random() * 10)
+          : kind === 'bomb'
+          ? Math.round(46 + Math.random() * 10)
+          : 44;
 
-      const el = createEntitySpriteNode(
-        sizePx,
-        x,
-        -(sizePx + 10),
-        resolvedSprites.meteor,
-        SVG_FALLBACK_ASSETS.meteor,
-        '8'
-      );
-      container.appendChild(el);
+      const margin = 16;
+      const baseX =
+        margin +
+        Math.random() * Math.max(20, arenaW - sizePx - margin * 2);
+      const startY = -(sizePx + 12);
 
-      const difficultyBoost = Math.min(2.2, scoreRef.current / 180);
-      meteorsRef.current.push({
+      const el = createFallingSpriteNode(kind, sizePx, baseX, startY);
+      const speedBoost = Math.min(1.6, coinsTappedRef.current / 90);
+
+      const entity: FallingEntity = {
         id: entityCounter++,
+        kind,
         el,
-        x,
-        y: -(sizePx + 10),
-        speed: 2.7 + Math.random() * 3.1 + difficultyBoost,
+        x: baseX,
+        y: startY,
+        baseX,
+        swayAmp: kind === 'coin' ? 8 + Math.random() * 12 : 4 + Math.random() * 8,
+        swayFreq: 0.015 + Math.random() * 0.015,
+        swayPhase: Math.random() * Math.PI * 2,
+        speed:
+          kind === 'coin'
+            ? 2.1 + Math.random() * 1.8 + speedBoost
+            : kind === 'bomb'
+            ? 2.4 + Math.random() * 2.0 + speedBoost
+            : 2.0 + Math.random() * 1.4,
         rotation: 0,
-        rotationSpeed: (Math.random() - 0.5) * 8.5,
-        width: sizePx,
-        height: sizePx,
+        rotationSpeed:
+          kind === 'bomb'
+            ? (Math.random() - 0.5) * 4.5
+            : (Math.random() - 0.5) * 1.8,
+        size: sizePx,
+        collected: false,
+      };
+
+      el.addEventListener('pointerdown', (ev) => {
+        ev.stopPropagation();
+        isPointerDownRef.current = true;
+        triggerEntityTap(entity, true);
       });
-    };
 
-    // Spawn collectible BUILD coin
-    const spawnBuildCoin = () => {
-      if (!gameRunningRef.current) return;
-      const container = containerRef.current;
-      if (!container) return;
-
-      const { width: arenaW } = arenaSizeRef.current;
-      const sizePx = 38;
-      const x = Math.random() * Math.max(12, arenaW - sizePx);
-
-      const el = createEntitySpriteNode(
-        sizePx,
-        x,
-        -44,
-        resolvedSprites.buildCoin,
-        SVG_FALLBACK_ASSETS.buildCoin,
-        '9',
-        'drop-shadow(0 0 10px rgba(56, 189, 248, 0.75))',
-        true
-      );
       container.appendChild(el);
-
-      coinsRef.current.push({
-        id: entityCounter++,
-        el,
-        x,
-        y: -44,
-        speed: 2.2 + Math.random() * 2.1,
-        width: sizePx,
-        height: sizePx,
-      });
-    };
-
-    const spawnPowerUp = () => {
-      if (!gameRunningRef.current || Math.random() > 0.5) return;
-      const container = containerRef.current;
-      if (!container) return;
-
-      const { width: arenaW } = arenaSizeRef.current;
-      const sizePx = 36;
-      const x = Math.random() * Math.max(12, arenaW - sizePx);
-      const type: 'life' | 'shield' = Math.random() > 0.5 ? 'life' : 'shield';
-
-      const el = createEntitySpriteNode(
-        sizePx,
-        x,
-        -46,
-        type === 'life' ? resolvedSprites.life : resolvedSprites.shield,
-        type === 'life'
-          ? SVG_FALLBACK_ASSETS.life
-          : SVG_FALLBACK_ASSETS.shield,
-        '9',
-        type === 'life'
-          ? 'drop-shadow(0 0 10px rgba(244, 63, 94, 0.65))'
-          : 'drop-shadow(0 0 10px rgba(56, 189, 248, 0.75))'
-      );
-      container.appendChild(el);
-
-      powerUpsRef.current.push({
-        id: entityCounter++,
-        el,
-        x,
-        y: -46,
-        speed: 1.7 + Math.random() * 1.6,
-        width: sizePx,
-        height: sizePx,
-        type,
-      });
-    };
-
-    const checkOverlap = (
-      x1: number,
-      y1: number,
-      w1: number,
-      h1: number,
-      x2: number,
-      y2: number,
-      w2: number,
-      h2: number,
-      pad = 6
-    ) => {
-      return (
-        x1 + pad < x2 + w2 - pad &&
-        x1 + w1 - pad > x2 + pad &&
-        y1 + pad < y2 + h2 - pad &&
-        y1 + h1 - pad > y2 + pad
-      );
+      entitiesRef.current.push(entity);
     };
 
     const tick = () => {
       if (!gameRunningRef.current) return;
       const container = containerRef.current;
       const { width: arenaW, height: arenaH } = arenaSizeRef.current;
-      const p = playerPosRef.current;
 
-      // Keyboard input updates targetX/targetY
-      const keys = activeKeysRef.current;
-      const moveStep = 6.2;
-      let keyDx = 0;
-      let keyDy = 0;
-      if (keys.has('ArrowLeft') || keys.has('a') || keys.has('A'))
-        keyDx -= moveStep;
-      if (keys.has('ArrowRight') || keys.has('d') || keys.has('D'))
-        keyDx += moveStep;
-      if (keys.has('ArrowUp') || keys.has('w') || keys.has('W'))
-        keyDy -= moveStep;
-      if (keys.has('ArrowDown') || keys.has('s') || keys.has('S'))
-        keyDy += moveStep;
+      for (let i = entitiesRef.current.length - 1; i >= 0; i--) {
+        const ent = entitiesRef.current[i];
+        if (ent.collected) {
+          entitiesRef.current.splice(i, 1);
+          continue;
+        }
 
-      if (keyDx !== 0 || keyDy !== 0) {
-        p.targetX = Math.max(0, Math.min(arenaW - p.width, p.targetX + keyDx));
-        p.targetY = Math.max(
-          48,
-          Math.min(arenaH - p.height, p.targetY + keyDy)
+        ent.y += ent.speed;
+        ent.rotation += ent.rotationSpeed;
+        const swayOffset =
+          Math.sin(ent.y * ent.swayFreq + ent.swayPhase) * ent.swayAmp;
+        ent.x = Math.max(
+          6,
+          Math.min(arenaW - ent.size - 6, ent.baseX + swayOffset)
         );
-      }
 
-      // Silky-smooth interpolation towards target position for effortless control
-      const diffX = p.targetX - p.x;
-      const diffY = p.targetY - p.y;
-      if (Math.abs(diffX) > 0.1 || Math.abs(diffY) > 0.1) {
-        p.x += diffX * 0.34;
-        p.y += diffY * 0.34;
-        p.tilt = Math.max(-24, Math.min(24, diffX * 0.85));
-        syncPlayerDom();
-      } else if (Math.abs(p.tilt) > 0.2) {
-        p.tilt *= 0.82;
-        syncPlayerDom();
-      }
-
-      // 1. Update meteors
-      for (let i = meteorsRef.current.length - 1; i >= 0; i--) {
-        const m = meteorsRef.current[i];
-        m.y += m.speed;
-        m.rotation += m.rotationSpeed;
-        m.el.style.top = `${m.y}px`;
-        m.el.style.transform = `rotate(${m.rotation}deg)`;
-
-        if (
-          checkOverlap(
-            p.x,
-            p.y,
-            p.width,
-            p.height,
-            m.x,
-            m.y,
-            m.width,
-            m.height,
-            7
-          )
-        ) {
-          spawnExplosion(m.x + m.width / 2, m.y + m.height / 2);
-          if (container && m.el.parentNode === container) {
-            container.removeChild(m.el);
-          }
-          meteorsRef.current.splice(i, 1);
-
-          if (shieldActiveRef.current) {
-            spawnFloatingText(
-              m.x + m.width / 2,
-              m.y + m.height / 2,
-              'SHIELD BLOCK',
-              '#38BDF8'
-            );
-            continue;
-          }
-
-          livesRef.current -= 1;
-          setLives(livesRef.current);
-
-          setScreenShake('right');
-          window.setTimeout(() => setScreenShake('left'), 45);
-          window.setTimeout(() => setScreenShake('none'), 100);
-
-          if (livesRef.current <= 0) {
-            finishRound();
-            return;
-          }
-          continue;
+        ent.el.style.top = `${ent.y}px`;
+        ent.el.style.left = `${ent.x}px`;
+        if (ent.kind === 'bomb') {
+          ent.el.style.transform = `rotate(${ent.rotation.toFixed(1)}deg)`;
         }
 
-        if (m.y > arenaH + 60) {
-          if (container && m.el.parentNode === container) {
-            container.removeChild(m.el);
+        if (ent.y > arenaH + 64) {
+          if (container && ent.el.parentNode === container) {
+            container.removeChild(ent.el);
           }
-          meteorsRef.current.splice(i, 1);
-        }
-      }
-
-      // 2. Update collectible BUILD coins (+10 Score & immediate +0.5 BUILD credited to wallet up to 5 BUILD/round)
-      for (let i = coinsRef.current.length - 1; i >= 0; i--) {
-        const c = coinsRef.current[i];
-        c.y += c.speed;
-        c.el.style.top = `${c.y}px`;
-
-        if (
-          checkOverlap(
-            p.x,
-            p.y,
-            p.width,
-            p.height,
-            c.x,
-            c.y,
-            c.width,
-            c.height,
-            2
-          )
-        ) {
-          scoreRef.current += 10;
-          setScore(scoreRef.current);
-          updateBestScoreIfNeeded(scoreRef.current);
-
-          const prevBuild = roundBuildRef.current;
-          const remainingAllowance = Math.max(
-            0,
-            Number((MAX_BUILD_PER_ROUND - prevBuild).toFixed(2))
-          );
-          const incrementalBuild = Math.min(BUILD_PER_COIN, remainingAllowance);
-
-          if (incrementalBuild > 0) {
-            const nextBuild = Number(
-              (prevBuild + incrementalBuild).toFixed(2)
-            );
-            roundBuildRef.current = nextBuild;
-            setRoundBuildEarned(nextBuild);
-            // Credit immediately to wallet so the user sees their BUILD balance increase live inside the game!
-            onEarnBuildRewardRef.current(incrementalBuild);
-          }
-
-          if (container && c.el.parentNode === container) {
-            container.removeChild(c.el);
-          }
-          coinsRef.current.splice(i, 1);
-
-          const floatingLabel =
-            incrementalBuild > 0
-              ? `+${incrementalBuild} BUILD`
-              : 'MAX 5 BUILD (+10 PTS)';
-          const floatingColor =
-            incrementalBuild > 0 ? '#38BDF8' : '#FACC15';
-
-          spawnFloatingText(
-            c.x + c.width / 2,
-            c.y + c.height / 2,
-            floatingLabel,
-            floatingColor
-          );
-          continue;
-        }
-
-        if (c.y > arenaH + 50) {
-          if (container && c.el.parentNode === container) {
-            container.removeChild(c.el);
-          }
-          coinsRef.current.splice(i, 1);
-        }
-      }
-
-      // 3. Update power-ups
-      for (let i = powerUpsRef.current.length - 1; i >= 0; i--) {
-        const pw = powerUpsRef.current[i];
-        pw.y += pw.speed;
-        pw.el.style.top = `${pw.y}px`;
-
-        if (
-          checkOverlap(
-            p.x,
-            p.y,
-            p.width,
-            p.height,
-            pw.x,
-            pw.y,
-            pw.width,
-            pw.height,
-            2
-          )
-        ) {
-          if (pw.type === 'life') {
-            livesRef.current = Math.min(5, livesRef.current + 1);
-            setLives(livesRef.current);
-            spawnFloatingText(
-              pw.x + pw.width / 2,
-              pw.y + pw.height / 2,
-              'LIFE +1',
-              '#FB7185'
-            );
-          } else {
-            activateEnergyShield();
-            spawnFloatingText(
-              pw.x + pw.width / 2,
-              pw.y + pw.height / 2,
-              'SHIELD 5s!',
-              '#38BDF8'
-            );
-          }
-
-          if (container && pw.el.parentNode === container) {
-            container.removeChild(pw.el);
-          }
-          powerUpsRef.current.splice(i, 1);
-          continue;
-        }
-
-        if (pw.y > arenaH + 50) {
-          if (container && pw.el.parentNode === container) {
-            container.removeChild(pw.el);
-          }
-          powerUpsRef.current.splice(i, 1);
+          entitiesRef.current.splice(i, 1);
         }
       }
 
       animFrameId = requestAnimationFrame(tick);
     };
 
-    // Spawn initial BUILD coin right away so the player sees collectible BUILD coins immediately
-    const initialCoinTimer = window.setTimeout(spawnBuildCoin, 250);
-    const meteorTimer = window.setInterval(spawnMeteor, 820);
-    const coinTimer = window.setInterval(spawnBuildCoin, 980);
-    const powerUpTimer = window.setInterval(spawnPowerUp, 6200);
+    // Immediate burst of coins so the user can start tapping right away
+    const t1 = window.setTimeout(() => spawnEntity('coin'), 120);
+    const t2 = window.setTimeout(() => spawnEntity('coin'), 340);
+    const t3 = window.setTimeout(() => spawnEntity('coin'), 580);
+
+    // Continuous coin shower + periodic bombs + bonus power-ups
+    const coinInterval = window.setInterval(() => {
+      spawnEntity('coin');
+      if (Math.random() > 0.42) {
+        window.setTimeout(() => spawnEntity('coin'), 190);
+      }
+    }, 460);
+
+    const bombInterval = window.setInterval(() => {
+      spawnEntity('bomb');
+    }, 1050);
+
+    const powerUpInterval = window.setInterval(() => {
+      if (Math.random() > 0.45) {
+        spawnEntity(Math.random() > 0.5 ? 'shield' : 'life');
+      }
+    }, 6400);
+
     animFrameId = requestAnimationFrame(tick);
 
     return () => {
-      window.clearTimeout(initialCoinTimer);
-      window.clearInterval(meteorTimer);
-      window.clearInterval(coinTimer);
-      window.clearInterval(powerUpTimer);
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+      window.clearTimeout(t3);
+      window.clearInterval(coinInterval);
+      window.clearInterval(bombInterval);
+      window.clearInterval(powerUpInterval);
       cancelAnimationFrame(animFrameId);
     };
   }, [
-    activateEnergyShield,
-    finishRound,
     gameRunning,
+    resolvedSprites.bomb,
     resolvedSprites.buildCoin,
     resolvedSprites.life,
-    resolvedSprites.meteor,
     resolvedSprites.shield,
-    spawnExplosion,
-    spawnFloatingText,
-    syncPlayerDom,
-    updateBestScoreIfNeeded,
+    triggerEntityTap,
   ]);
 
-  // Keyboard listeners
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      activeKeysRef.current.add(e.key);
-    };
-    const onKeyUp = (e: KeyboardEvent) => {
-      activeKeysRef.current.delete(e.key);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    window.addEventListener('keyup', onKeyUp);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('keyup', onKeyUp);
-    };
-  }, []);
-
-  // Effortless relative touch / pointer drag anywhere on the arena
-  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+  // Generous arena tap & swipe hit-testing so fast thumb taps or swipes never miss coins
+  const checkPointerHitAt = (
+    clientX: number,
+    clientY: number,
+    isDirectTap: boolean
+  ) => {
     if (!gameRunningRef.current) return;
     const container = containerRef.current;
     if (!container) return;
 
-    try {
-      container.setPointerCapture(e.pointerId);
-    } catch {
-      // Ignore if pointer capture is unsupported
-    }
-
     const rect = container.getBoundingClientRect();
-    const localX = e.clientX - rect.left;
-    const localY = e.clientY - rect.top;
-    const p = playerPosRef.current;
+    const localX = clientX - rect.left;
+    const localY = clientY - rect.top;
+    const hitPadding = isDirectTap ? 16 : 12;
 
-    pointerDragRef.current = {
-      active: true,
-      pointerId: e.pointerId,
-      offsetX: localX - p.targetX,
-      offsetY: localY - p.targetY,
-    };
+    for (let i = entitiesRef.current.length - 1; i >= 0; i--) {
+      const ent = entitiesRef.current[i];
+      if (ent.collected) continue;
+      if (ent.kind === 'bomb' && !isDirectTap) continue;
+
+      const cx = ent.x + ent.size / 2;
+      const cy = ent.y + ent.size / 2;
+      const radius = ent.size / 2 + hitPadding;
+      const dx = localX - cx;
+      const dy = localY - cy;
+
+      if (dx * dx + dy * dy <= radius * radius) {
+        triggerEntityTap(ent, isDirectTap);
+        if (isDirectTap) break;
+      }
+    }
   };
 
-  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (
-      !gameRunningRef.current ||
-      !pointerDragRef.current.active ||
-      pointerDragRef.current.pointerId !== e.pointerId
-    ) {
-      return;
-    }
-    const container = containerRef.current;
-    if (!container) return;
-
-    const rect = container.getBoundingClientRect();
-    const localX = e.clientX - rect.left;
-    const localY = e.clientY - rect.top;
-    const p = playerPosRef.current;
-    const { width: arenaW, height: arenaH } = arenaSizeRef.current;
-
-    const nextTargetX = Math.max(
-      0,
-      Math.min(arenaW - p.width, localX - pointerDragRef.current.offsetX)
-    );
-    const nextTargetY = Math.max(
-      48,
-      Math.min(arenaH - p.height - 6, localY - pointerDragRef.current.offsetY)
-    );
-
-    p.targetX = nextTargetX;
-    p.targetY = nextTargetY;
+  const handleArenaPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    isPointerDownRef.current = true;
+    checkPointerHitAt(e.clientX, e.clientY, true);
   };
 
-  const handlePointerUpOrCancel = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (pointerDragRef.current.pointerId === e.pointerId) {
-      pointerDragRef.current.active = false;
-      pointerDragRef.current.pointerId = null;
-    }
+  const handleArenaPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isPointerDownRef.current || !gameRunningRef.current) return;
+    checkPointerHitAt(e.clientX, e.clientY, false);
+  };
+
+  const handleArenaPointerUp = () => {
+    isPointerDownRef.current = false;
   };
 
   const handleExitToWallet = () => {
@@ -1139,10 +948,10 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
 
   return (
     <section
-      aria-label="Space Explorer Galactic Adventure"
+      aria-label="BUILD Coin Drop Game"
       className="h-[100dvh] w-full flex flex-col bg-[#131722] text-[#F8FAFC] select-none overflow-hidden"
     >
-      {/* Compact Top App Header — all action buttons stay up here so the gameplay arena has ZERO intrusive controls */}
+      {/* Top App Header Bar — Harmonized with BUILD Wallet */}
       <header className="relative z-30 px-3.5 py-2.5 bg-[#131722]/95 border-b border-white/[0.08] backdrop-blur-md shrink-0">
         <div className="max-w-2xl mx-auto flex items-center justify-between gap-2">
           <button
@@ -1154,7 +963,7 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
             <span>Wallet</span>
           </button>
 
-          {/* Daily Tickets Pill (3 Tickets / 24h) + Live Wallet BUILD Balance */}
+          {/* Daily Tickets Pill (3 Tickets / 24h) + Live Wallet BUILD Balance (3 decimals for +0.001 BUILD taps) */}
           <div className="flex items-center gap-2">
             <div
               title="3 Tickets every 24 hours"
@@ -1180,7 +989,13 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
                 )}
             </div>
 
-            <div className="h-9 px-2.5 rounded-xl bg-[#1C2230] border border-[#38BDF8]/30 flex items-center gap-1.5 text-xs font-semibold">
+            <div
+              className={`h-9 px-3 rounded-xl bg-[#1C2230] border flex items-center gap-1.5 text-xs font-semibold transition-transform duration-150 ${
+                balancePulse
+                  ? 'scale-105 border-emerald-400/65 shadow-[0_0_14px_rgba(16,185,129,0.35)]'
+                  : 'border-[#38BDF8]/35'
+              }`}
+            >
               <img
                 src={resolvedSprites.buildToken}
                 alt="BUILD"
@@ -1192,7 +1007,8 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
               />
               <span className="font-mono-num text-white font-bold">
                 {currentBuildBalance.toLocaleString('en-US', {
-                  maximumFractionDigits: 1,
+                  minimumFractionDigits: 3,
+                  maximumFractionDigits: 3,
                 })}
               </span>
               <span className="text-[10px] text-[#38BDF8] font-bold">
@@ -1200,7 +1016,6 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
               </span>
             </div>
 
-            {/* Tiny End-Round Button ONLY in top bar while playing so bottom screen stays 100% clear */}
             {gameRunning && (
               <button
                 type="button"
@@ -1216,16 +1031,18 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
         </div>
       </header>
 
-      {/* Full-Height Obstacle-Free Galactic Arena */}
+      {/* Main Tap-to-Collect Arena Harmonized with BUILD Wallet Aesthetic */}
       <div className="relative flex-1 flex flex-col max-w-2xl w-full mx-auto p-2.5 sm:p-3.5 min-h-0">
         <div
           ref={containerRef}
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerUpOrCancel}
-          onPointerCancel={handlePointerUpOrCancel}
-          className={`relative flex-1 w-full rounded-3xl overflow-hidden border border-white/[0.1] shadow-[0_20px_50px_rgba(0,0,0,0.65)] touch-none bg-[radial-gradient(ellipse_at_center,#0F1C3F_0%,#070B19_65%,#03050C_100%)] transition-transform duration-75 ${
-            gameRunning ? 'cursor-grab active:cursor-grabbing' : ''
+          onPointerDown={handleArenaPointerDown}
+          onPointerMove={handleArenaPointerMove}
+          onPointerUp={handleArenaPointerUp}
+          onPointerCancel={handleArenaPointerUp}
+          className={`relative flex-1 w-full rounded-[32px] overflow-hidden border touch-none bg-[radial-gradient(125%_75%_at_50%_0%,rgba(42,171,238,0.30)_0%,rgba(2,132,199,0.14)_44%,#131722_100%)] transition-all duration-100 ${
+            shieldActive
+              ? 'border-[#38BDF8]/70 shadow-[0_20px_50px_rgba(0,0,0,0.65),inset_0_0_28px_rgba(56,189,248,0.28)]'
+              : 'border-white/[0.1] shadow-[0_20px_50px_rgba(0,0,0,0.65)]'
           } ${
             screenShake === 'right'
               ? 'translate-x-2'
@@ -1234,31 +1051,57 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
               : 'translate-x-0'
           }`}
         >
-          {/* Animated Starfield Backdrop */}
-          <div
-            ref={starsLayerRef}
-            aria-hidden="true"
-            className="absolute inset-0 pointer-events-none opacity-85"
-          />
-
-          {/* Subtle Cosmic Nebula Glow */}
+          {/* Ambient Top Azure Glow & Subtle Wallet Grid */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-96 h-56 rounded-full bg-[#2AABEE]/15 blur-3xl"
+            className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-96 h-56 rounded-full bg-[#2AABEE]/20 blur-3xl"
           />
 
-          {/* Top Non-Intrusive In-Game HUD (pointer-events-none so it never blocks dragging) */}
+          {/* Signature BUILD Wallet Twinkling 4-Point Stars */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 overflow-hidden z-0"
+          >
+            {ARENA_TWINKLE_STARS.map((star) => (
+              <div
+                key={star.id}
+                style={{
+                  left: `${star.leftPercent}%`,
+                  top: `${star.topPercent}%`,
+                  animationDuration: `${star.duration}s`,
+                  animationDelay: `${star.delay}s`,
+                }}
+                className="airdrop-star-twinkle absolute text-white/75"
+              >
+                <svg
+                  width={star.sizePx}
+                  height={star.sizePx}
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                >
+                  <path d="M12 1.5L14.6 9.4L22.5 12L14.6 14.6L12 22.5L9.4 14.6L1.5 12L9.4 9.4L12 1.5Z" />
+                </svg>
+              </div>
+            ))}
+          </div>
+
+          {/* Top Non-Intrusive Glass HUD */}
           <div className="absolute top-3 inset-x-3 z-20 flex items-center justify-between gap-2 pointer-events-none">
-            {/* Score Pill */}
-            <div className="px-3 py-1.5 rounded-2xl bg-[#131722]/80 backdrop-blur-md border border-white/12 flex items-center gap-2 shadow-lg">
-              <Trophy className="w-4 h-4 text-amber-400 shrink-0" />
+            {/* Coins Tapped & Combo Streak Pill */}
+            <div className="px-3 py-1.5 rounded-2xl bg-[#1C2230]/90 backdrop-blur-md border border-white/12 flex items-center gap-2 shadow-lg">
+              <Zap className="w-4 h-4 text-[#38BDF8] shrink-0" />
               <span className="font-mono-num text-sm sm:text-base font-extrabold text-white">
-                {score}
+                {coinsTapped}
               </span>
+              {comboStreak >= 3 && (
+                <span className="px-1.5 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-400/35 font-mono-num text-[10px] font-bold text-emerald-300">
+                  x{comboStreak}
+                </span>
+              )}
             </div>
 
-            {/* Live Round BUILD Earnings Meter (Max 5 BUILD / Round) */}
-            <div className="px-3 py-1.5 rounded-2xl bg-[#131722]/85 backdrop-blur-md border border-[#38BDF8]/35 flex items-center gap-2 shadow-lg">
+            {/* Live Round BUILD Earnings Meter (+0.001 BUILD per coin, Max 5 BUILD / Round) */}
+            <div className="px-3.5 py-1.5 rounded-2xl bg-[#1C2230]/90 backdrop-blur-md border border-[#38BDF8]/40 flex items-center gap-2.5 shadow-lg">
               <img
                 src={resolvedSprites.buildCoin}
                 alt="BUILD Coin"
@@ -1266,18 +1109,18 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
                 onError={(e) => {
                   e.currentTarget.src = SVG_FALLBACK_ASSETS.buildCoin;
                 }}
-                className="w-5 h-5 rounded-full object-cover border border-[#38BDF8]/60"
+                className="w-5 h-5 rounded-full object-cover border border-[#38BDF8]/70 shrink-0"
               />
               <div className="flex flex-col">
                 <div className="flex items-center gap-1 leading-none">
                   <span className="font-mono-num text-xs sm:text-sm font-extrabold text-emerald-300">
-                    +{roundBuildEarned.toFixed(1)}
+                    +{roundBuildEarned.toFixed(3)}
                   </span>
                   <span className="text-[10px] font-semibold text-slate-300">
                     / {MAX_BUILD_PER_ROUND} BUILD
                   </span>
                 </div>
-                <div className="w-20 h-1 rounded-full bg-white/10 overflow-hidden mt-1">
+                <div className="w-24 h-1 rounded-full bg-white/10 overflow-hidden mt-1">
                   <div
                     style={{
                       width: `${Math.min(
@@ -1300,7 +1143,7 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
                 </div>
               )}
 
-              <div className="px-3 py-1.5 rounded-2xl bg-[#131722]/80 backdrop-blur-md border border-white/12 flex items-center gap-1.5 shadow-lg">
+              <div className="px-3 py-1.5 rounded-2xl bg-[#1C2230]/90 backdrop-blur-md border border-white/12 flex items-center gap-1.5 shadow-lg">
                 <img
                   src={resolvedSprites.life}
                   alt="Lives"
@@ -1317,62 +1160,53 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
             </div>
           </div>
 
-          {/* Player Spaceship (uses resilient <img> inside positioned container) */}
-          <div
-            ref={playerRef}
-            className="absolute w-14 h-14 z-10 pointer-events-none drop-shadow-[0_0_12px_rgba(56,189,248,0.85)]"
-          >
-            <img
-              src={resolvedSprites.player}
-              alt="Spaceship"
-              referrerPolicy="no-referrer"
-              draggable={false}
-              onError={(e) => {
-                e.currentTarget.src = SVG_FALLBACK_ASSETS.player;
-              }}
-              className="w-full h-full object-contain"
-            />
-          </div>
-
-          {/* Energy Shield Ring around Player */}
-          {shieldActive && (
-            <div
-              ref={shieldRef}
-              className="absolute rounded-full border-2 border-[#38BDF8] shadow-[0_0_24px_6px_rgba(56,189,248,0.45)] z-10 pointer-events-none animate-pulse"
-            />
-          )}
-
-          {/* Pre-Game Launch Overlay (ONLY visible before starting so zero buttons clutter the screen during play) */}
+          {/* Pre-Game Launch Card Overlay */}
           {!gameRunning && !isGameOver && !isLoadingAssets && (
-            <div className="absolute inset-0 z-25 bg-[#080C16]/75 backdrop-blur-sm flex flex-col items-center justify-center p-5 text-center">
-              <div className="w-full max-w-xs rounded-3xl bg-[#1C2230]/95 border border-white/12 p-5 space-y-4 shadow-[0_20px_50px_rgba(0,0,0,0.75)]">
+            <div className="absolute inset-0 z-25 bg-[#131722]/80 backdrop-blur-sm flex flex-col items-center justify-center p-5 text-center">
+              <div className="w-full max-w-xs rounded-3xl bg-[#1C2230] border border-white/[0.1] p-5 space-y-4 shadow-[0_24px_60px_rgba(0,0,0,0.75)]">
+                {/* Dual Icon Header: BUILD Coin + Bomb */}
                 <div className="flex items-center justify-center gap-3">
-                  <div className="w-14 h-14 rounded-2xl bg-[#2AABEE]/15 border border-[#38BDF8]/35 flex items-center justify-center">
+                  <div className="relative w-14 h-14 rounded-2xl bg-gradient-to-b from-[#2AABEE]/25 to-[#0284C7]/10 border border-[#38BDF8]/40 flex items-center justify-center shadow-[0_8px_20px_rgba(42,171,238,0.25)]">
                     <img
-                      src={resolvedSprites.player}
-                      alt="Spaceship"
+                      src={resolvedSprites.buildCoin}
+                      alt="BUILD Coin"
                       referrerPolicy="no-referrer"
                       onError={(e) => {
-                        e.currentTarget.src = SVG_FALLBACK_ASSETS.player;
+                        e.currentTarget.src = SVG_FALLBACK_ASSETS.buildCoin;
                       }}
-                      className="w-10 h-10 object-contain drop-shadow-[0_4px_10px_rgba(56,189,248,0.6)]"
+                      className="w-10 h-10 rounded-full object-cover border-2 border-[#38BDF8]"
+                    />
+                  </div>
+
+                  <div className="relative w-14 h-14 rounded-2xl bg-rose-500/15 border border-rose-400/35 flex items-center justify-center shadow-[0_8px_20px_rgba(244,63,94,0.2)]">
+                    <img
+                      src={resolvedSprites.bomb}
+                      alt="Bomb"
+                      referrerPolicy="no-referrer"
+                      onError={(e) => {
+                        e.currentTarget.src = SVG_FALLBACK_ASSETS.bomb;
+                      }}
+                      className="w-10 h-10 object-contain"
                     />
                   </div>
                 </div>
 
                 <div className="space-y-1">
                   <h2 className="font-display text-xl font-extrabold text-white tracking-tight">
-                    Space Explorer
+                    BUILD Coin Drop
                   </h2>
                   <p className="text-xs text-slate-300 leading-relaxed">
-                    Slide your finger anywhere to pilot your ship, dodge meteors,
-                    and collect{' '}
+                    Tap falling{' '}
                     <span className="font-semibold text-[#38BDF8]">BUILD</span>{' '}
-                    coins (up to{' '}
+                    coins to earn{' '}
                     <span className="font-mono-num font-bold text-emerald-300">
+                      +0.001 BUILD
+                    </span>{' '}
+                    per tap (up to{' '}
+                    <span className="font-mono-num font-bold text-white">
                       5 BUILD
                     </span>{' '}
-                    per round).
+                    per round) and avoid tapping bombs!
                   </p>
                 </div>
 
@@ -1410,10 +1244,10 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
                     />
                     <div className="min-w-0">
                       <span className="text-[10px] text-slate-400 block">
-                        Max Reward
+                        Max / Round
                       </span>
                       <span className="font-mono-num text-xs font-extrabold text-[#38BDF8]">
-                        {MAX_BUILD_PER_ROUND} BUILD / Round
+                        {MAX_BUILD_PER_ROUND} BUILD
                       </span>
                     </div>
                   </div>
@@ -1447,7 +1281,7 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
                   {ticketState.ticketsLeft > 0 ? (
                     <>
                       <Play className="w-4 h-4 fill-current" />
-                      <span>Start Mission (1 Ticket)</span>
+                      <span>Start Round (1 Ticket)</span>
                     </>
                   ) : (
                     <>
@@ -1460,7 +1294,7 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
                 </button>
 
                 {/* Quick Item Guide */}
-                <div className="pt-1 flex items-center justify-center gap-4 text-[11px] text-slate-400">
+                <div className="pt-1 flex items-center justify-center gap-3.5 text-[11px] text-slate-400">
                   <span className="inline-flex items-center gap-1">
                     <img
                       src={resolvedSprites.buildCoin}
@@ -1470,9 +1304,13 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
                       }}
                       className="w-4 h-4 rounded-full object-cover"
                     />
-                    <span className="text-emerald-300 font-semibold">
-                      +0.5 BUILD
+                    <span className="font-mono-num text-emerald-300 font-semibold">
+                      +0.001
                     </span>
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <Flame className="w-3.5 h-3.5 text-rose-400" />
+                    <span>Bomb -1</span>
                   </span>
                   <span className="inline-flex items-center gap-1">
                     <Heart className="w-3.5 h-3.5 text-rose-400" />
@@ -1480,7 +1318,7 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
                   </span>
                   <span className="inline-flex items-center gap-1">
                     <Shield className="w-3.5 h-3.5 text-[#38BDF8]" />
-                    <span>5s Shield</span>
+                    <span>Shield</span>
                   </span>
                 </div>
               </div>
@@ -1489,16 +1327,16 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
 
           {/* Asset Loading Screen Overlay */}
           {isLoadingAssets && (
-            <div className="absolute inset-0 z-40 bg-[#0B0F1A] flex flex-col items-center justify-center p-6 text-center space-y-4">
+            <div className="absolute inset-0 z-40 bg-[#131722] flex flex-col items-center justify-center p-6 text-center space-y-4">
               <div className="w-14 h-14 rounded-2xl bg-[#2AABEE]/15 border border-[#38BDF8]/30 flex items-center justify-center text-[#38BDF8]">
                 <Sparkles className="w-7 h-7 animate-spin" />
               </div>
               <div className="space-y-1">
                 <h2 className="font-display text-lg font-bold text-white">
-                  Loading Galactic Arena...
+                  Loading BUILD Coin Drop...
                 </h2>
                 <p className="text-xs text-slate-400">
-                  Preparing starship thrusters & BUILD coins
+                  Preparing BUILD coins & arena effects
                 </p>
               </div>
               <div className="w-64 max-w-full h-2.5 rounded-full bg-[#1C2230] overflow-hidden border border-white/10">
@@ -1510,20 +1348,20 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
             </div>
           )}
 
-          {/* Game Over Overlay Modal */}
+          {/* Round Complete Overlay Modal */}
           {isGameOver && (
-            <div className="absolute inset-0 z-30 bg-[#090D16]/90 backdrop-blur-md flex flex-col items-center justify-center p-5 text-center">
-              <div className="w-full max-w-xs rounded-3xl bg-[#1C2230] border border-white/12 p-5 space-y-4 shadow-[0_20px_50px_rgba(0,0,0,0.75)]">
+            <div className="absolute inset-0 z-30 bg-[#131722]/90 backdrop-blur-md flex flex-col items-center justify-center p-5 text-center">
+              <div className="w-full max-w-xs rounded-3xl bg-[#1C2230] border border-white/12 p-5 space-y-4 shadow-[0_24px_60px_rgba(0,0,0,0.75)]">
                 <div className="w-13 h-13 rounded-2xl bg-[#2AABEE]/15 border border-[#38BDF8]/35 flex items-center justify-center mx-auto text-[#38BDF8]">
                   <Trophy className="w-6 h-6" />
                 </div>
 
                 <div className="space-y-0.5">
                   <h2 className="font-display text-xl font-extrabold text-white tracking-tight">
-                    Mission Complete!
+                    Round Complete!
                   </h2>
                   <p className="text-xs text-slate-400">
-                    Your BUILD rewards were credited to your wallet
+                    Your BUILD rewards were credited directly to your wallet
                   </p>
                 </div>
 
@@ -1537,14 +1375,14 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
                       onError={(e) => {
                         e.currentTarget.src = SVG_FALLBACK_ASSETS.buildCoin;
                       }}
-                      className="w-8 h-8 rounded-full object-cover"
+                      className="w-8 h-8 rounded-full object-cover border border-[#38BDF8]/60"
                     />
                     <div className="text-left">
                       <span className="text-[10px] text-sky-200/80 block">
                         Round Reward (Max {MAX_BUILD_PER_ROUND} BUILD)
                       </span>
                       <span className="font-mono-num text-base font-extrabold text-emerald-300">
-                        +{roundBuildEarned.toFixed(1)} BUILD
+                        +{roundBuildEarned.toFixed(3)} BUILD
                       </span>
                     </div>
                   </div>
@@ -1556,18 +1394,18 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
                 <div className="grid grid-cols-2 gap-2.5">
                   <div className="rounded-2xl bg-[#131722] border border-white/[0.07] p-2.5">
                     <span className="text-[10px] text-slate-400 block">
-                      Final Score
+                      Coins Collected
                     </span>
                     <span className="font-mono-num text-lg font-extrabold text-white">
-                      {finalScore}
+                      {finalCoinsCount}
                     </span>
                   </div>
                   <div className="rounded-2xl bg-[#131722] border border-white/[0.07] p-2.5">
                     <span className="text-[10px] text-slate-400 block">
-                      Best Score
+                      Best Round
                     </span>
                     <span className="font-mono-num text-lg font-extrabold text-amber-400">
-                      {bestScore}
+                      {bestCoinsTapped}
                     </span>
                   </div>
                 </div>
