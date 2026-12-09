@@ -120,12 +120,37 @@ export function clampBalance(val: number): number {
   return Math.min(MAX_TOKEN_BALANCE, val);
 }
 
+let firestoreQuotaCooldownUntilMs = 0;
+
+function isFirestoreQuotaCooldownActive(): boolean {
+  return Date.now() < firestoreQuotaCooldownUntilMs;
+}
+
+function checkAndMarkFirestoreQuotaError(error: unknown): boolean {
+  const msg =
+    error instanceof Error
+      ? `${error.name} ${error.message}`
+      : String(error ?? '');
+  const lower = msg.toLowerCase();
+  if (
+    lower.includes('resource-exhausted') ||
+    lower.includes('resource_exhausted') ||
+    lower.includes('quota') ||
+    lower.includes('429')
+  ) {
+    firestoreQuotaCooldownUntilMs = Date.now() + 5 * 60 * 1000;
+    return true;
+  }
+  return false;
+}
+
 // Warm connection to Firestore on startup without throwing on offline/long-polling fallback
 async function testConnection() {
+  if (isFirestoreQuotaCooldownActive()) return;
   try {
     await getDoc(doc(db, 'test', 'connection'));
-  } catch {
-    // Client operates seamlessly with local persistence until connection is established
+  } catch (err) {
+    checkAndMarkFirestoreQuotaError(err);
   }
 }
 
@@ -148,6 +173,7 @@ export async function initializeZeroWalletDocument(
   telegramId: string,
   telegramUsername: string
 ) {
+  if (isFirestoreQuotaCooldownActive()) return;
   const safeUid = sanitizeIdField(uid, 'user_default', WALLET_ID_MAX_LEN);
   const safeTgId = sanitizeIdField(telegramId, '8429104', TELEGRAM_FIELD_MAX_LEN);
   const safeTgUsername = sanitizeUsernameField(telegramUsername, 'build_wallet');
@@ -167,6 +193,7 @@ export async function initializeZeroWalletDocument(
       updatedAt: serverTimestamp(),
     });
   } catch (error) {
+    if (checkAndMarkFirestoreQuotaError(error)) return;
     handleFirestoreError(error, OperationType.CREATE, path);
   }
 }
@@ -175,6 +202,7 @@ export async function updateWalletBalancesInFirestore(
   uid: string,
   balances: WalletBalancesPayload
 ) {
+  if (isFirestoreQuotaCooldownActive()) return;
   const safeUid = sanitizeIdField(uid, 'user_default', WALLET_ID_MAX_LEN);
   const path = `wallets/${safeUid}`;
 
@@ -188,6 +216,7 @@ export async function updateWalletBalancesInFirestore(
       updatedAt: serverTimestamp(),
     });
   } catch (error) {
+    if (checkAndMarkFirestoreQuotaError(error)) return;
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }
@@ -199,6 +228,9 @@ export async function updateWalletBalancesInFirestore(
 export async function recordReferralInFirestore(
   record: ReferralRecord
 ): Promise<{ ok: boolean; created: boolean }> {
+  if (isFirestoreQuotaCooldownActive()) {
+    return { ok: false, created: false };
+  }
   const referrerId = sanitizeIdField(
     String(record.referrerTelegramId),
     '',
@@ -260,7 +292,7 @@ export async function recordReferralInFirestore(
 
     return { ok: true, created: true };
   } catch (error) {
-    console.warn('Firestore referral write error:', error);
+    checkAndMarkFirestoreQuotaError(error);
     return { ok: false, created: false };
   }
 }
@@ -311,6 +343,7 @@ function parseFirestoreReferralDoc(data: Record<string, unknown>): ReferralRecor
 export async function fetchReferralsFromFirestore(
   referrerTelegramId: string
 ): Promise<ReferralRecord[]> {
+  if (isFirestoreQuotaCooldownActive()) return [];
   const safeReferrerId = sanitizeIdField(
     String(referrerTelegramId),
     '',
@@ -335,7 +368,7 @@ export async function fetchReferralsFromFirestore(
     list.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     return list;
   } catch (error) {
-    console.warn('Firestore referral query error:', error);
+    checkAndMarkFirestoreQuotaError(error);
     return [];
   }
 }
@@ -347,6 +380,9 @@ export function subscribeToReferralsInFirestore(
   referrerTelegramId: string,
   onUpdate: (records: ReferralRecord[]) => void
 ): () => void {
+  if (isFirestoreQuotaCooldownActive()) {
+    return () => {};
+  }
   const safeReferrerId = sanitizeIdField(
     String(referrerTelegramId),
     '',
@@ -376,17 +412,19 @@ export function subscribeToReferralsInFirestore(
       onUpdate(list);
     },
     (error) => {
-      console.warn('Firestore referral onSnapshot warning:', error);
+      checkAndMarkFirestoreQuotaError(error);
     }
   );
 }
 
 /**
  * Synchronizes a Telegram Mini App user's profile, token balances, and referral count to Firestore (`/telegram_users/{telegramId}`).
+ * Uses a single `setDoc` operation (compliant with both `create` and `update` rules) to avoid an extra read unit.
  */
 export async function syncTelegramUserDirectoryInFirestore(
   record: TelegramUserDirectoryRecord
 ): Promise<boolean> {
+  if (isFirestoreQuotaCooldownActive()) return false;
   const safeTgId = sanitizeIdField(
     String(record.telegramId),
     '',
@@ -429,28 +467,10 @@ export async function syncTelegramUserDirectoryInFirestore(
   };
 
   try {
-    const docRef = doc(db, 'telegram_users', safeTgId);
-    const snap = await getDoc(docRef);
-    if (!snap.exists()) {
-      await setDoc(docRef, payload);
-    } else {
-      await updateDoc(docRef, {
-        username: payload.username,
-        firstName: payload.firstName,
-        lastName: payload.lastName,
-        initials: payload.initials,
-        usdtBalance: payload.usdtBalance,
-        buildBalance: payload.buildBalance,
-        gramBalance: payload.gramBalance,
-        dogsBalance: payload.dogsBalance,
-        notBalance: payload.notBalance,
-        referralsCount: payload.referralsCount,
-        updatedAt: payload.updatedAt,
-      });
-    }
+    await setDoc(doc(db, 'telegram_users', safeTgId), payload);
     return true;
   } catch (error) {
-    console.warn('Firestore telegram_users sync warning:', error);
+    checkAndMarkFirestoreQuotaError(error);
     return false;
   }
 }
@@ -510,9 +530,34 @@ function parseTelegramUserDirectoryDoc(
   };
 }
 
+export async function fetchAdminUsersFromFirestore(): Promise<
+  TelegramUserDirectoryRecord[]
+> {
+  if (isFirestoreQuotaCooldownActive()) return [];
+  try {
+    const q = query(collection(db, 'telegram_users'), limit(250));
+    const snap = await getDocs(q);
+    const list: TelegramUserDirectoryRecord[] = [];
+    snap.forEach((docSnap) => {
+      const parsed = parseTelegramUserDirectoryDoc(
+        docSnap.data() as Record<string, unknown>
+      );
+      if (parsed) list.push(parsed);
+    });
+    list.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    return list;
+  } catch (error) {
+    checkAndMarkFirestoreQuotaError(error);
+    return [];
+  }
+}
+
 export function subscribeToAdminUsersInFirestore(
   onUpdate: (users: TelegramUserDirectoryRecord[]) => void
 ): () => void {
+  if (isFirestoreQuotaCooldownActive()) {
+    return () => {};
+  }
   const q = query(collection(db, 'telegram_users'), limit(250));
   return onSnapshot(
     q,
@@ -528,7 +573,7 @@ export function subscribeToAdminUsersInFirestore(
       onUpdate(list);
     },
     (error) => {
-      console.warn('Firestore admin users subscription warning:', error);
+      checkAndMarkFirestoreQuotaError(error);
     }
   );
 }
@@ -539,6 +584,7 @@ export function subscribeToAdminUsersInFirestore(
 export async function recordWithdrawalRequestInFirestore(
   request: WithdrawalRequestRecord
 ): Promise<boolean> {
+  if (isFirestoreQuotaCooldownActive()) return false;
   const safeId = sanitizeIdField(request.id, '', WALLET_ID_MAX_LEN);
   const safeTgId = sanitizeIdField(
     String(request.telegramId),
@@ -586,7 +632,7 @@ export async function recordWithdrawalRequestInFirestore(
     });
     return true;
   } catch (error) {
-    console.warn('Firestore withdrawal write warning:', error);
+    checkAndMarkFirestoreQuotaError(error);
     return false;
   }
 }
@@ -595,6 +641,7 @@ export async function updateWithdrawalStatusInFirestore(
   withdrawalId: string,
   status: 'approved' | 'rejected'
 ): Promise<boolean> {
+  if (isFirestoreQuotaCooldownActive()) return false;
   const safeId = sanitizeIdField(withdrawalId, '', WALLET_ID_MAX_LEN);
   if (!safeId) return false;
 
@@ -605,7 +652,7 @@ export async function updateWithdrawalStatusInFirestore(
     });
     return true;
   } catch (error) {
-    console.warn('Firestore withdrawal status update warning:', error);
+    checkAndMarkFirestoreQuotaError(error);
     return false;
   }
 }
@@ -664,9 +711,34 @@ function parseWithdrawalDoc(
   };
 }
 
+export async function fetchAdminWithdrawalsFromFirestore(): Promise<
+  WithdrawalRequestRecord[]
+> {
+  if (isFirestoreQuotaCooldownActive()) return [];
+  try {
+    const q = query(collection(db, 'withdrawals'), limit(250));
+    const snap = await getDocs(q);
+    const list: WithdrawalRequestRecord[] = [];
+    snap.forEach((docSnap) => {
+      const parsed = parseWithdrawalDoc(
+        docSnap.data() as Record<string, unknown>
+      );
+      if (parsed) list.push(parsed);
+    });
+    list.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    return list;
+  } catch (error) {
+    checkAndMarkFirestoreQuotaError(error);
+    return [];
+  }
+}
+
 export function subscribeToAdminWithdrawalsInFirestore(
   onUpdate: (withdrawals: WithdrawalRequestRecord[]) => void
 ): () => void {
+  if (isFirestoreQuotaCooldownActive()) {
+    return () => {};
+  }
   const q = query(collection(db, 'withdrawals'), limit(250));
   return onSnapshot(
     q,
@@ -682,7 +754,7 @@ export function subscribeToAdminWithdrawalsInFirestore(
       onUpdate(list);
     },
     (error) => {
-      console.warn('Firestore admin withdrawals subscription warning:', error);
+      checkAndMarkFirestoreQuotaError(error);
     }
   );
 }

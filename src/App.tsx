@@ -44,6 +44,8 @@ import { useLiveMarket } from './hooks/useLiveMarket';
 import {
   auth,
   db,
+  fetchAdminUsersFromFirestore,
+  fetchAdminWithdrawalsFromFirestore,
   fetchReferralsFromFirestore,
   handleFirestoreError,
   initializeZeroWalletDocument,
@@ -1026,7 +1028,7 @@ export default function App() {
       applyMergedReferrals([firestoreList, serverList]);
     };
 
-    // Real-time Firestore subscription so new referrals appear immediately
+    // Real-time Firestore subscription so new referrals appear immediately without polling
     const unsubscribeFirestoreReferrals = subscribeToReferralsInFirestore(
       myTelegramId,
       (liveFirestoreReferrals) => {
@@ -1034,12 +1036,24 @@ export default function App() {
       }
     );
 
+    let lastSyncAtMs = Date.now();
     void syncReferrals();
-    const interval = window.setInterval(syncReferrals, 6000);
+
+    const handleVisibilityChange = () => {
+      if (
+        document.visibilityState === 'visible' &&
+        Date.now() - lastSyncAtMs >= 45_000
+      ) {
+        lastSyncAtMs = Date.now();
+        void syncReferrals();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
     return () => {
       isCancelled = true;
       unsubscribeFirestoreReferrals();
-      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
   }, [creditBuildTokens, telegramUser.id]);
 
@@ -1225,6 +1239,15 @@ export default function App() {
   // Keep current Telegram user's coin holdings & referral count synchronized with the Admin Directory
   const lastUserDirectorySyncHashRef = useRef<string>('');
   useEffect(() => {
+    const cleanId = String(telegramUser.id);
+    const cleanUsername = (
+      telegramUser.username || `tg_${telegramUser.id}`
+    ).replace(/^@/, '');
+
+    // Skip syncing the fallback desktop browser preview identity ('8429104' / 'build_wallet')
+    const isDesktopPlaceholder =
+      cleanId === '8429104' && cleanUsername.toLowerCase() === 'build_wallet';
+
     const usdtBal =
       (assets.find((a) => a.id === 'usdt')?.balance ?? 0) +
       (stakedBalances.usdt ?? 0);
@@ -1238,8 +1261,8 @@ export default function App() {
     const notBal = assets.find((a) => a.id === 'not')?.balance ?? 0;
 
     const record: TelegramUserDirectoryRecord = {
-      telegramId: String(telegramUser.id),
-      username: telegramUser.username || `user_${telegramUser.id}`,
+      telegramId: cleanId,
+      username: cleanUsername,
       firstName: telegramUser.firstName || 'Telegram User',
       lastName: telegramUser.lastName || '',
       initials: telegramUser.initials || 'TG',
@@ -1270,34 +1293,81 @@ export default function App() {
     }
     lastUserDirectorySyncHashRef.current = syncSignature;
 
-    setAdminUsers((prev) => {
-      const byId = new Map<string, TelegramUserDirectoryRecord>();
-      for (const item of prev) {
-        if (item?.telegramId) byId.set(String(item.telegramId), item);
-      }
-      byId.set(record.telegramId, record);
-      const merged = Array.from(byId.values());
-      writeLocalAdminUsers(merged);
-      return merged;
-    });
+    if (!isDesktopPlaceholder) {
+      setAdminUsers((prev) => {
+        const byId = new Map<string, TelegramUserDirectoryRecord>();
+        for (const item of prev) {
+          if (
+            item?.telegramId &&
+            !(
+              String(item.telegramId) === '8429104' &&
+              item.username?.toLowerCase() === 'build_wallet'
+            )
+          ) {
+            byId.set(String(item.telegramId), item);
+          }
+        }
+        byId.set(record.telegramId, record);
+        const merged = Array.from(byId.values());
+        writeLocalAdminUsers(merged);
+        return merged;
+      });
+    }
 
     const timer = window.setTimeout(() => {
-      void syncTelegramUserDirectoryInFirestore(record);
-      void fetch('/api/admin/user-sync', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(record),
-      }).catch(() => {
-        // Ignore offline/network error
-      });
-    }, 350);
+      if (!isDesktopPlaceholder) {
+        void syncTelegramUserDirectoryInFirestore(record);
+        void fetch('/api/admin/user-sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(record),
+        }).catch(() => {
+          // Ignore offline/network error
+        });
+      }
+
+      // Also ensure every referred Telegram user from the current user's referrals list is registered in the Admin Directory
+      for (const ref of referrals) {
+        if (
+          ref.referredTelegramId &&
+          !(
+            ref.referredTelegramId === '8429104' &&
+            ref.referredUsername?.toLowerCase() === 'build_wallet'
+          )
+        ) {
+          const refUserRecord: TelegramUserDirectoryRecord = {
+            telegramId: String(ref.referredTelegramId),
+            username: (
+              ref.referredUsername || `tg_${ref.referredTelegramId}`
+            ).replace(/^@/, ''),
+            firstName: ref.referredFirstName || 'Telegram User',
+            lastName: ref.referredLastName || '',
+            initials: ref.referredInitials || 'TU',
+            usdtBalance: 0,
+            buildBalance: REFERRED_WELCOME_BONUS_BUILD,
+            gramBalance: 0,
+            dogsBalance: 0,
+            notBalance: 0,
+            referralsCount: 0,
+            updatedAt: ref.createdAt.slice(0, 16).replace('T', ' '),
+          };
+          void fetch('/api/admin/user-sync', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(refUserRecord),
+          }).catch(() => {
+            // Ignore network error
+          });
+        }
+      }
+    }, 250);
 
     return () => {
       window.clearTimeout(timer);
     };
   }, [
     assets,
-    referrals.length,
+    referrals,
     stakedBalances.build,
     stakedBalances.gram,
     stakedBalances.usdt,
@@ -1310,18 +1380,25 @@ export default function App() {
 
   const mergeAdminUsersList = useCallback(
     (incoming: TelegramUserDirectoryRecord[]) => {
+      const isPlaceholder = (item?: TelegramUserDirectoryRecord) =>
+        !item?.telegramId ||
+        (String(item.telegramId) === '8429104' &&
+          (!item.username || item.username.toLowerCase() === 'build_wallet'));
+
       setAdminUsers((prev) => {
         const byId = new Map<string, TelegramUserDirectoryRecord>();
         for (const item of readLocalAdminUsers()) {
-          if (item?.telegramId) byId.set(String(item.telegramId), item);
+          if (!isPlaceholder(item)) byId.set(String(item.telegramId), item);
         }
         for (const item of prev) {
-          if (item?.telegramId) byId.set(String(item.telegramId), item);
+          if (!isPlaceholder(item)) byId.set(String(item.telegramId), item);
         }
         for (const item of incoming) {
-          if (item?.telegramId) byId.set(String(item.telegramId), item);
+          if (!isPlaceholder(item)) byId.set(String(item.telegramId), item);
         }
-        const merged = Array.from(byId.values());
+        const merged = Array.from(byId.values()).sort((a, b) =>
+          b.updatedAt.localeCompare(a.updatedAt)
+        );
         writeLocalAdminUsers(merged);
         return merged;
       });
@@ -1356,26 +1433,58 @@ export default function App() {
     if (!isAdminTelegramUser(telegramUser)) return;
     setIsAdminRefreshing(true);
     try {
-      const response = await fetch(
-        `/api/admin/overview?adminUsername=${encodeURIComponent(
-          telegramUser.username || ''
-        )}`
-      );
-      if (response.ok) {
-        const data = (await response.json()) as {
-          ok?: boolean;
-          users?: TelegramUserDirectoryRecord[];
-          withdrawals?: WithdrawalRequestRecord[];
-        };
-        if (Array.isArray(data.users)) {
-          mergeAdminUsersList(data.users);
-        }
-        if (Array.isArray(data.withdrawals)) {
-          mergeAdminWithdrawalsList(data.withdrawals);
+      const [apiRes, fsUsersRes, fsWithdrawalsRes] = await Promise.allSettled([
+        fetch(
+          `/api/admin/overview?adminUsername=${encodeURIComponent(
+            telegramUser.username || ''
+          )}`,
+          { cache: 'no-store' }
+        ),
+        fetchAdminUsersFromFirestore(),
+        fetchAdminWithdrawalsFromFirestore(),
+      ]);
+
+      const collectedUsers: TelegramUserDirectoryRecord[] = [];
+      const collectedWithdrawals: WithdrawalRequestRecord[] = [];
+
+      if (apiRes.status === 'fulfilled' && apiRes.value.ok) {
+        try {
+          const data = (await apiRes.value.json()) as {
+            ok?: boolean;
+            users?: TelegramUserDirectoryRecord[];
+            withdrawals?: WithdrawalRequestRecord[];
+          };
+          if (Array.isArray(data.users)) {
+            collectedUsers.push(...data.users);
+          }
+          if (Array.isArray(data.withdrawals)) {
+            collectedWithdrawals.push(...data.withdrawals);
+          }
+        } catch {
+          // Ignore JSON parse error
         }
       }
-    } catch {
-      // Fallback to Firestore & localStorage
+
+      if (
+        fsUsersRes.status === 'fulfilled' &&
+        Array.isArray(fsUsersRes.value)
+      ) {
+        collectedUsers.push(...fsUsersRes.value);
+      }
+
+      if (
+        fsWithdrawalsRes.status === 'fulfilled' &&
+        Array.isArray(fsWithdrawalsRes.value)
+      ) {
+        collectedWithdrawals.push(...fsWithdrawalsRes.value);
+      }
+
+      if (collectedUsers.length > 0) {
+        mergeAdminUsersList(collectedUsers);
+      }
+      if (collectedWithdrawals.length > 0) {
+        mergeAdminWithdrawalsList(collectedWithdrawals);
+      }
     } finally {
       setIsAdminRefreshing(false);
     }

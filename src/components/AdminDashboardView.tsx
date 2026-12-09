@@ -66,9 +66,23 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
     'all' | WithdrawalStatus
   >('all');
   const [userSearchQuery, setUserSearchQuery] = useState('');
+  const [userFilter, setUserFilter] = useState<
+    'all' | 'has_username' | 'has_referrals' | 'has_balance'
+  >('all');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   const isAuthorizedAdmin = isAdminTelegramUser(currentUser);
+
+  const isPublicTelegramUsername = (username: string, telegramId: string) => {
+    const clean = username.replace(/^@/, '').trim().toLowerCase();
+    return (
+      Boolean(clean) &&
+      clean !== 'build_wallet' &&
+      clean !== `user_${telegramId.toLowerCase()}` &&
+      clean !== `tg_${telegramId.toLowerCase()}` &&
+      !/^tg_user_\d+$/i.test(clean)
+    );
+  };
 
   const handleCopyText = async (text: string, key: string) => {
     try {
@@ -105,16 +119,37 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
   }, [withdrawalFilter, withdrawals]);
 
   const filteredUsers = useMemo(() => {
-    const q = userSearchQuery.trim().toLowerCase();
-    if (!q) return users;
-    return users.filter(
-      (u) =>
+    const q = userSearchQuery.trim().toLowerCase().replace(/^@/, '');
+    return users.filter((u) => {
+      if (
+        userFilter === 'has_username' &&
+        !isPublicTelegramUsername(u.username, u.telegramId)
+      ) {
+        return false;
+      }
+      if (userFilter === 'has_referrals' && (u.referralsCount || 0) <= 0) {
+        return false;
+      }
+      if (
+        userFilter === 'has_balance' &&
+        u.usdtBalance +
+          u.buildBalance +
+          u.gramBalance +
+          u.dogsBalance +
+          u.notBalance <=
+          0
+      ) {
+        return false;
+      }
+      if (!q) return true;
+      return (
         u.username.toLowerCase().includes(q) ||
         u.firstName.toLowerCase().includes(q) ||
         (u.lastName && u.lastName.toLowerCase().includes(q)) ||
         u.telegramId.toLowerCase().includes(q)
-    );
-  }, [userSearchQuery, users]);
+      );
+    });
+  }, [userFilter, userSearchQuery, users]);
 
   if (!isAuthorizedAdmin) {
     return (
@@ -524,16 +559,81 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
           ) : (
             /* SECTION 2: Telegram Users Directory (Usernames, Coins Owned & Referrals Count) */
             <div className="space-y-4">
-              {/* Search Bar */}
-              <div className="relative">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type="text"
-                  value={userSearchQuery}
-                  onChange={(e) => setUserSearchQuery(e.target.value)}
-                  placeholder="Search by @username, name, or Telegram ID..."
-                  className="w-full h-11 pl-10 pr-4 rounded-2xl bg-[#1C2230] border border-white/[0.08] focus:border-[#38BDF8] focus:outline-none text-xs sm:text-sm text-white placeholder:text-slate-500"
-                />
+              {/* Search Bar + Copy All @Usernames Button */}
+              <div className="flex flex-col sm:flex-row gap-2">
+                <div className="relative flex-1">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={userSearchQuery}
+                    onChange={(e) => setUserSearchQuery(e.target.value)}
+                    placeholder="Search by @username, name, or Telegram ID..."
+                    className="w-full h-11 pl-10 pr-4 rounded-2xl bg-[#1C2230] border border-white/[0.08] focus:border-[#38BDF8] focus:outline-none text-xs sm:text-sm text-white placeholder:text-slate-500"
+                  />
+                </div>
+
+                {filteredUsers.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const listText = filteredUsers
+                        .map(
+                          (u) =>
+                            `@${u.username.replace(/^@/, '')} (${u.firstName}${
+                              u.lastName ? ` ${u.lastName}` : ''
+                            } · ID: ${u.telegramId})`
+                        )
+                        .join('\n');
+                      void handleCopyText(listText, 'copy_all_usernames');
+                    }}
+                    className="h-11 px-3.5 rounded-2xl bg-[#1C2230] hover:bg-[#242C3D] border border-white/[0.08] text-xs font-semibold text-[#38BDF8] flex items-center justify-center gap-1.5 shrink-0 transition-all active:scale-95"
+                  >
+                    {copiedKey === 'copy_all_usernames' ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-emerald-400" />
+                        <span className="text-emerald-300">
+                          Copied {filteredUsers.length} Users
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5" />
+                        <span>Copy All @Usernames</span>
+                      </>
+                    )}
+                  </button>
+                )}
+              </div>
+
+              {/* Directory Filter Pills */}
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-1.5 p-1 rounded-xl bg-[#1C2230] border border-white/[0.07] flex-wrap">
+                  {(
+                    [
+                      { id: 'all', label: 'All Users' },
+                      { id: 'has_username', label: 'Has @Username' },
+                      { id: 'has_referrals', label: 'With Referrals' },
+                      { id: 'has_balance', label: 'With Balance' },
+                    ] as const
+                  ).map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setUserFilter(tab.id)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors ${
+                        userFilter === tab.id
+                          ? 'bg-[#0EA5E9] text-white'
+                          : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+
+                <span className="text-[11px] text-slate-400 font-mono-num">
+                  Showing {filteredUsers.length} of {users.length} users
+                </span>
               </div>
 
               {filteredUsers.length === 0 ? (
@@ -542,12 +642,18 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                     No Matching Telegram Users
                   </p>
                   <p className="text-xs text-slate-400">
-                    Try searching for a different Telegram username or ID.
+                    Try changing the filter or searching for a different Telegram
+                    @username or ID.
                   </p>
                 </div>
               ) : (
                 <div className="space-y-3">
                   {filteredUsers.map((u) => {
+                    const cleanUsername = u.username.replace(/^@/, '');
+                    const hasPublicHandle = isPublicTelegramUsername(
+                      cleanUsername,
+                      u.telegramId
+                    );
                     const userBalances = [
                       { symbol: 'USDT', amount: u.usdtBalance },
                       { symbol: 'BUILD', amount: u.buildBalance },
@@ -556,63 +662,97 @@ export const AdminDashboardView: React.FC<AdminDashboardViewProps> = ({
                       { symbol: 'NOT', amount: u.notBalance },
                     ];
                     const copyUserKey = `user_${u.telegramId}`;
+                    const copyIdKey = `id_${u.telegramId}`;
 
                     return (
                       <div
                         key={u.telegramId}
-                        className="rounded-2xl bg-[#1C2230] border border-white/[0.08] p-4 space-y-3.5"
+                        className="rounded-2xl bg-[#1C2230] border border-white/[0.08] p-4 space-y-3.5 shadow-[0_8px_20px_rgba(0,0,0,0.25)]"
                       >
                         {/* Top Row: Avatar + Display Name + @username + Referrals Count */}
-                        <div className="flex items-center justify-between gap-3">
+                        <div className="flex items-start justify-between gap-3">
                           <div className="flex items-center gap-3 min-w-0">
                             <TelegramUserAvatar
                               telegramId={u.telegramId}
-                              username={u.username}
+                              username={cleanUsername}
                               initials={u.initials}
                               gradientClass={getAvatarGradientForId(
                                 u.telegramId
                               )}
                               alt={u.firstName}
-                              sizeClassName="w-10 h-10"
+                              sizeClassName="w-11 h-11"
                               textClassName="text-xs"
                             />
-                            <div className="min-w-0">
-                              <div className="flex items-center gap-1.5">
+                            <div className="min-w-0 space-y-0.5">
+                              <div className="flex items-center gap-1.5 flex-wrap">
                                 <p className="text-xs sm:text-sm font-bold text-white truncate">
                                   {u.firstName}
                                   {u.lastName ? ` ${u.lastName}` : ''}
                                 </p>
+                                {hasPublicHandle && (
+                                  <a
+                                    href={`https://t.me/${encodeURIComponent(
+                                      cleanUsername
+                                    )}`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    title={`Open @${cleanUsername} on Telegram`}
+                                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[#2AABEE]/15 border border-[#38BDF8]/30 text-[10px] font-semibold text-[#38BDF8] hover:bg-[#2AABEE]/25 transition-colors"
+                                  >
+                                    <span>Telegram</span>
+                                    <ExternalLink className="w-2.5 h-2.5" />
+                                  </a>
+                                )}
                               </div>
-                              <div className="flex items-center gap-1.5 text-[11px] font-mono-num">
+
+                              <div className="flex items-center gap-1.5 text-[11px] font-mono-num flex-wrap">
                                 <button
                                   type="button"
                                   onClick={() =>
                                     void handleCopyText(
-                                      `@${u.username}`,
+                                      `@${cleanUsername}`,
                                       copyUserKey
                                     )
                                   }
-                                  className="text-[#38BDF8] hover:underline flex items-center gap-1 truncate"
+                                  title="Copy Telegram @username"
+                                  className="text-[#38BDF8] hover:underline inline-flex items-center gap-1 truncate font-semibold"
                                 >
-                                  <span>@{u.username}</span>
+                                  <span>@{cleanUsername}</span>
                                   {copiedKey === copyUserKey ? (
                                     <Check className="w-3 h-3 text-emerald-400 shrink-0" />
                                   ) : (
-                                    <Copy className="w-2.5 h-2.5 opacity-70 shrink-0" />
+                                    <Copy className="w-2.5 h-2.5 opacity-75 shrink-0" />
                                   )}
                                 </button>
                                 <span className="text-slate-600">·</span>
-                                <span className="text-slate-400">
-                                  ID: {u.telegramId}
-                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    void handleCopyText(u.telegramId, copyIdKey)
+                                  }
+                                  title="Copy Telegram ID"
+                                  className="text-slate-400 hover:text-white inline-flex items-center gap-1"
+                                >
+                                  <span>ID: {u.telegramId}</span>
+                                  {copiedKey === copyIdKey && (
+                                    <Check className="w-2.5 h-2.5 text-emerald-400 shrink-0" />
+                                  )}
+                                </button>
                               </div>
                             </div>
                           </div>
 
-                          {/* Referrals Count Badge */}
-                          <div className="px-2.5 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-mono-num text-xs font-bold flex items-center gap-1.5 shrink-0">
-                            <Users className="w-3.5 h-3.5 text-emerald-400" />
-                            <span>{u.referralsCount} Referrals</span>
+                          {/* Referrals Count Badge & Last Active */}
+                          <div className="flex flex-col items-end gap-1 shrink-0">
+                            <div className="px-2.5 py-1 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-mono-num text-xs font-bold flex items-center gap-1.5">
+                              <Users className="w-3.5 h-3.5 text-emerald-400" />
+                              <span>{u.referralsCount} Referrals</span>
+                            </div>
+                            {u.updatedAt && (
+                              <span className="font-mono-num text-[10px] text-slate-500">
+                                Active: {u.updatedAt}
+                              </span>
+                            )}
                           </div>
                         </div>
 

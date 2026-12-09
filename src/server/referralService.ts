@@ -92,11 +92,12 @@ function parseFirestoreRestDoc(
 async function saveReferralToFirestoreRest(
   record: ReferralRecord
 ): Promise<void> {
+  if (Date.now() < restQuotaCooldownUntilMs) return;
   try {
     const createUrl = `${FIRESTORE_DOCS_BASE}/referrals?documentId=${encodeURIComponent(
       record.id
     )}`;
-    await fetch(createUrl, {
+    const res = await fetch(createUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -113,6 +114,9 @@ async function saveReferralToFirestoreRest(
         },
       }),
     });
+    if (res.status === 429) {
+      restQuotaCooldownUntilMs = Date.now() + 5 * 60 * 1000;
+    }
   } catch {
     // Non-fatal fallback to memory cache
   }
@@ -121,10 +125,15 @@ async function saveReferralToFirestoreRest(
 async function fetchReferralPairFromFirestoreRest(
   pairId: string
 ): Promise<ReferralRecord | null> {
+  if (Date.now() < restQuotaCooldownUntilMs) return null;
   try {
     const res = await fetch(
       `${FIRESTORE_DOCS_BASE}/referrals/${encodeURIComponent(pairId)}`
     );
+    if (res.status === 429) {
+      restQuotaCooldownUntilMs = Date.now() + 5 * 60 * 1000;
+      return null;
+    }
     if (!res.ok) return null;
     const data = (await res.json()) as FirestoreDocumentPayload;
     return parseFirestoreRestDoc(data);
@@ -136,6 +145,7 @@ async function fetchReferralPairFromFirestoreRest(
 async function queryReferralsForReferrerFromFirestoreRest(
   referrerId: string
 ): Promise<ReferralRecord[]> {
+  if (Date.now() < restQuotaCooldownUntilMs) return [];
   try {
     const res = await fetch(`${FIRESTORE_DOCS_BASE}:runQuery`, {
       method: 'POST',
@@ -153,6 +163,10 @@ async function queryReferralsForReferrerFromFirestoreRest(
         },
       }),
     });
+    if (res.status === 429) {
+      restQuotaCooldownUntilMs = Date.now() + 5 * 60 * 1000;
+      return [];
+    }
     if (!res.ok) return [];
     const rows = (await res.json()) as Array<{
       document?: FirestoreDocumentPayload;
@@ -270,6 +284,21 @@ export async function processReferralClaim(
   };
 
   upsertMemoryCache(record);
+
+  // Immediately register the referred Telegram user in the Admin Directory
+  if (!telegramUsersById.has(referredId)) {
+    upsertAdminUserDirectoryRecord({
+      telegramId: referredId,
+      username,
+      firstName,
+      lastName: lastName || undefined,
+      initials,
+      buildBalance: REFERRED_WELCOME_BONUS_BUILD,
+    });
+  } else {
+    triggerLedgerPersistence();
+  }
+
   await saveReferralToFirestoreRest(record);
 
   return {
@@ -528,26 +557,295 @@ export async function resolveTelegramAvatarBinary(input: {
 const telegramUsersById = new Map<string, TelegramUserDirectoryRecord>();
 const withdrawalsById = new Map<string, WithdrawalRequestRecord>();
 
+let restQuotaCooldownUntilMs = 0;
+let lastRestUsersFetchMs = 0;
+let lastRestWithdrawalsFetchMs = 0;
+
+export interface AdminLedgerSnapshot {
+  users: TelegramUserDirectoryRecord[];
+  withdrawals: WithdrawalRequestRecord[];
+  referrals: ReferralRecord[];
+}
+
+let onPersistLedgerCallback: ((snapshot: AdminLedgerSnapshot) => void) | null =
+  null;
+
+function triggerLedgerPersistence() {
+  if (!onPersistLedgerCallback) return;
+  try {
+    onPersistLedgerCallback({
+      users: Array.from(telegramUsersById.values()),
+      withdrawals: Array.from(withdrawalsById.values()),
+      referrals: Array.from(referralByPairId.values()),
+    });
+  } catch {
+    // Ignore persistence hook errors
+  }
+}
+
+export function hydrateAdminLedgerFromDisk(
+  snapshot: Partial<AdminLedgerSnapshot>,
+  onPersist?: (next: AdminLedgerSnapshot) => void
+) {
+  if (onPersist) {
+    onPersistLedgerCallback = onPersist;
+  }
+  if (Array.isArray(snapshot.referrals)) {
+    for (const ref of snapshot.referrals) {
+      if (ref?.id && ref?.referrerTelegramId && ref?.referredTelegramId) {
+        upsertMemoryCache(ref);
+      }
+    }
+  }
+  if (Array.isArray(snapshot.users)) {
+    for (const u of snapshot.users) {
+      if (u?.telegramId) {
+        telegramUsersById.set(String(u.telegramId), u);
+      }
+    }
+  }
+  if (Array.isArray(snapshot.withdrawals)) {
+    for (const w of snapshot.withdrawals) {
+      if (w?.id) {
+        withdrawalsById.set(String(w.id), w);
+      }
+    }
+  }
+}
+
+function isPlaceholderBrowserIdentity(
+  telegramId: string,
+  username?: string
+): boolean {
+  return (
+    telegramId === '8429104' &&
+    (!username || username.toLowerCase() === 'build_wallet')
+  );
+}
+
+function isFallbackGeneratedUsername(username: string, telegramId: string): boolean {
+  const lower = username.toLowerCase();
+  return (
+    lower === 'build_wallet' ||
+    lower === `user_${telegramId.toLowerCase()}` ||
+    lower === `tg_${telegramId.toLowerCase()}` ||
+    /^tg_user_\d+$/i.test(lower)
+  );
+}
+
+async function saveTelegramUserToFirestoreRest(
+  record: TelegramUserDirectoryRecord
+): Promise<void> {
+  if (Date.now() < restQuotaCooldownUntilMs) return;
+  try {
+    const docUrl = `${FIRESTORE_DOCS_BASE}/telegram_users/${encodeURIComponent(
+      record.telegramId
+    )}`;
+    const res = await fetch(docUrl, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        fields: {
+          telegramId: { stringValue: record.telegramId },
+          username: { stringValue: record.username },
+          firstName: { stringValue: record.firstName },
+          lastName: { stringValue: record.lastName ?? '' },
+          initials: { stringValue: record.initials },
+          usdtBalance: { doubleValue: Number(record.usdtBalance) || 0 },
+          buildBalance: { doubleValue: Number(record.buildBalance) || 0 },
+          gramBalance: { doubleValue: Number(record.gramBalance) || 0 },
+          dogsBalance: { doubleValue: Number(record.dogsBalance) || 0 },
+          notBalance: { doubleValue: Number(record.notBalance) || 0 },
+          referralsCount: {
+            integerValue: String(Math.max(0, Math.floor(record.referralsCount || 0))),
+          },
+          updatedAt: { stringValue: record.updatedAt },
+        },
+      }),
+    });
+    if (res.status === 429) {
+      restQuotaCooldownUntilMs = Date.now() + 5 * 60 * 1000;
+    }
+  } catch {
+    // Non-fatal fallback to memory/disk cache
+  }
+}
+
+function parseFirestoreRestUserDoc(
+  docPayload?: FirestoreDocumentPayload
+): TelegramUserDirectoryRecord | null {
+  const fields = docPayload?.fields;
+  if (!fields) return null;
+  const telegramId = fields.telegramId?.stringValue?.trim() || '';
+  if (!telegramId) return null;
+
+  const numField = (f?: FirestoreFieldValue) => {
+    const raw = f?.doubleValue ?? f?.integerValue ?? 0;
+    const n = Number(raw);
+    return Number.isFinite(n) && n >= 0 ? n : 0;
+  };
+
+  return {
+    telegramId,
+    username: fields.username?.stringValue || `tg_${telegramId}`,
+    firstName: fields.firstName?.stringValue || 'Telegram User',
+    lastName: fields.lastName?.stringValue || undefined,
+    initials: fields.initials?.stringValue || 'TU',
+    usdtBalance: numField(fields.usdtBalance),
+    buildBalance: numField(fields.buildBalance),
+    gramBalance: numField(fields.gramBalance),
+    dogsBalance: numField(fields.dogsBalance),
+    notBalance: numField(fields.notBalance),
+    referralsCount: Math.floor(numField(fields.referralsCount)),
+    updatedAt: fields.updatedAt?.stringValue || new Date().toISOString(),
+  };
+}
+
+async function syncUsersFromFirestoreRestIfAvailable(): Promise<void> {
+  const now = Date.now();
+  if (now < restQuotaCooldownUntilMs || now - lastRestUsersFetchMs < 45_000) {
+    return;
+  }
+  lastRestUsersFetchMs = now;
+  try {
+    const res = await fetch(
+      `${FIRESTORE_DOCS_BASE}/telegram_users?pageSize=250`
+    );
+    if (res.status === 429) {
+      restQuotaCooldownUntilMs = Date.now() + 5 * 60 * 1000;
+      return;
+    }
+    if (!res.ok) return;
+    const data = (await res.json()) as {
+      documents?: FirestoreDocumentPayload[];
+    };
+    if (!Array.isArray(data.documents)) return;
+    for (const docItem of data.documents) {
+      const parsed = parseFirestoreRestUserDoc(docItem);
+      if (parsed && !isPlaceholderBrowserIdentity(parsed.telegramId, parsed.username)) {
+        const existing = telegramUsersById.get(parsed.telegramId);
+        if (!existing || parsed.updatedAt >= existing.updatedAt) {
+          telegramUsersById.set(parsed.telegramId, parsed);
+        }
+      }
+    }
+  } catch {
+    // Ignore network errors
+  }
+}
+
+function parseFirestoreRestWithdrawalDoc(
+  docPayload?: FirestoreDocumentPayload
+): WithdrawalRequestRecord | null {
+  const fields = docPayload?.fields;
+  if (!fields) return null;
+  const id = fields.id?.stringValue?.trim() || '';
+  const telegramId = fields.telegramId?.stringValue?.trim() || '';
+  const walletAddress = fields.walletAddress?.stringValue?.trim() || '';
+  if (!id || !telegramId || !walletAddress) return null;
+
+  const rawStatus = fields.status?.stringValue || 'pending';
+  const status: WithdrawalStatus =
+    rawStatus === 'approved' || rawStatus === 'rejected'
+      ? rawStatus
+      : 'pending';
+  const rawAmt = fields.amount?.doubleValue ?? fields.amount?.integerValue ?? 0;
+
+  return {
+    id,
+    telegramId,
+    telegramUsername: fields.telegramUsername?.stringValue || `tg_${telegramId}`,
+    firstName: fields.firstName?.stringValue || 'Telegram User',
+    lastName: fields.lastName?.stringValue || undefined,
+    assetId: fields.assetId?.stringValue || 'gram',
+    assetSymbol: fields.assetSymbol?.stringValue || 'GRAM',
+    amount: Number(rawAmt) || 0,
+    walletAddress,
+    status,
+    createdAt: fields.createdAt?.stringValue || new Date().toISOString(),
+    updatedAt: fields.updatedAt?.stringValue || new Date().toISOString(),
+  };
+}
+
+async function syncWithdrawalsFromFirestoreRestIfAvailable(): Promise<void> {
+  const now = Date.now();
+  if (
+    now < restQuotaCooldownUntilMs ||
+    now - lastRestWithdrawalsFetchMs < 45_000
+  ) {
+    return;
+  }
+  lastRestWithdrawalsFetchMs = now;
+  try {
+    const res = await fetch(`${FIRESTORE_DOCS_BASE}/withdrawals?pageSize=250`);
+    if (res.status === 429) {
+      restQuotaCooldownUntilMs = Date.now() + 5 * 60 * 1000;
+      return;
+    }
+    if (!res.ok) return;
+    const data = (await res.json()) as {
+      documents?: FirestoreDocumentPayload[];
+    };
+    if (!Array.isArray(data.documents)) return;
+    for (const docItem of data.documents) {
+      const parsed = parseFirestoreRestWithdrawalDoc(docItem);
+      if (parsed && !withdrawalsById.has(parsed.id)) {
+        withdrawalsById.set(parsed.id, parsed);
+      }
+    }
+  } catch {
+    // Ignore network errors
+  }
+}
+
 export function upsertAdminUserDirectoryRecord(
   input: Partial<TelegramUserDirectoryRecord>
 ): TelegramUserDirectoryRecord | null {
   const cleanId = sanitizeTelegramId(input.telegramId);
   if (!cleanId) return null;
 
-  const firstName = sanitizeDisplayField(input.firstName, 'Telegram User');
-  const lastName =
-    typeof input.lastName === 'string' ? input.lastName.trim().slice(0, 64) : '';
-  const username = sanitizeDisplayField(
+  const rawUsername = sanitizeDisplayField(
     input.username,
-    `user_${cleanId}`
+    `tg_${cleanId}`
   ).replace(/^@/, '');
+
+  if (isPlaceholderBrowserIdentity(cleanId, rawUsername)) {
+    return null;
+  }
+
+  const existing = telegramUsersById.get(cleanId);
+
+  const firstName = sanitizeDisplayField(
+    input.firstName,
+    existing?.firstName || 'Telegram User'
+  );
+  const lastName =
+    typeof input.lastName === 'string' && input.lastName.trim()
+      ? input.lastName.trim().slice(0, 64)
+      : existing?.lastName || '';
+
+  // Preserve real Telegram @username if a partial sync passes a generic fallback
+  const username =
+    existing &&
+    !isFallbackGeneratedUsername(existing.username, cleanId) &&
+    isFallbackGeneratedUsername(rawUsername, cleanId)
+      ? existing.username
+      : rawUsername;
+
   const initials = sanitizeDisplayField(
     input.initials,
-    firstName.slice(0, 2).toUpperCase()
+    existing?.initials || firstName.slice(0, 2).toUpperCase()
   ).slice(0, 4);
 
-  const safeNum = (v: unknown) =>
-    typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 0;
+  const safeNum = (v: unknown, fallback = 0) =>
+    typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : fallback;
+
+  const trackedReferralsCount =
+    referralsByReferrer.get(cleanId)?.length ?? 0;
+  const referralsCount = Math.max(
+    Math.floor(safeNum(input.referralsCount, existing?.referralsCount ?? 0)),
+    trackedReferralsCount
+  );
 
   const record: TelegramUserDirectoryRecord = {
     telegramId: cleanId,
@@ -555,16 +853,18 @@ export function upsertAdminUserDirectoryRecord(
     firstName,
     lastName: lastName || undefined,
     initials,
-    usdtBalance: safeNum(input.usdtBalance),
-    buildBalance: safeNum(input.buildBalance),
-    gramBalance: safeNum(input.gramBalance),
-    dogsBalance: safeNum(input.dogsBalance),
-    notBalance: safeNum(input.notBalance),
-    referralsCount: Math.floor(safeNum(input.referralsCount)),
-    updatedAt: new Date().toISOString(),
+    usdtBalance: safeNum(input.usdtBalance, existing?.usdtBalance ?? 0),
+    buildBalance: safeNum(input.buildBalance, existing?.buildBalance ?? 0),
+    gramBalance: safeNum(input.gramBalance, existing?.gramBalance ?? 0),
+    dogsBalance: safeNum(input.dogsBalance, existing?.dogsBalance ?? 0),
+    notBalance: safeNum(input.notBalance, existing?.notBalance ?? 0),
+    referralsCount,
+    updatedAt: new Date().toISOString().slice(0, 16).replace('T', ' '),
   };
 
   telegramUsersById.set(cleanId, record);
+  triggerLedgerPersistence();
+  void saveTelegramUserToFirestoreRest(record);
   return record;
 }
 
@@ -599,7 +899,7 @@ export function createAdminWithdrawalRecord(
     typeof input.lastName === 'string' ? input.lastName.trim().slice(0, 64) : '';
   const telegramUsername = sanitizeDisplayField(
     input.telegramUsername,
-    `user_${cleanTgId}`
+    `tg_${cleanTgId}`
   ).replace(/^@/, '');
 
   const nowIso = new Date().toISOString();
@@ -622,6 +922,17 @@ export function createAdminWithdrawalRecord(
   };
 
   withdrawalsById.set(record.id, record);
+  if (!telegramUsersById.has(cleanTgId)) {
+    upsertAdminUserDirectoryRecord({
+      telegramId: cleanTgId,
+      username: telegramUsername,
+      firstName,
+      lastName: lastName || undefined,
+      initials: firstName.slice(0, 2).toUpperCase(),
+    });
+  } else {
+    triggerLedgerPersistence();
+  }
   return record;
 }
 
@@ -638,17 +949,56 @@ export function updateAdminWithdrawalStatus(
     updatedAt: new Date().toISOString(),
   };
   withdrawalsById.set(withdrawalId, next);
+  triggerLedgerPersistence();
   return next;
 }
 
-export function getAdminOverviewSnapshot(): {
+export async function getAdminOverviewSnapshot(): Promise<{
   ok: true;
   users: TelegramUserDirectoryRecord[];
   withdrawals: WithdrawalRequestRecord[];
-} {
-  const users = Array.from(telegramUsersById.values()).sort((a, b) =>
-    b.updatedAt.localeCompare(a.updatedAt)
-  );
+}> {
+  await Promise.allSettled([
+    syncUsersFromFirestoreRestIfAvailable(),
+    syncWithdrawalsFromFirestoreRestIfAvailable(),
+  ]);
+
+  // Ensure every referred Telegram user from referral records is also represented in the directory
+  for (const ref of referralByPairId.values()) {
+    if (
+      ref.referredTelegramId &&
+      !telegramUsersById.has(ref.referredTelegramId) &&
+      !isPlaceholderBrowserIdentity(ref.referredTelegramId, ref.referredUsername)
+    ) {
+      telegramUsersById.set(ref.referredTelegramId, {
+        telegramId: ref.referredTelegramId,
+        username: ref.referredUsername || `tg_${ref.referredTelegramId}`,
+        firstName: ref.referredFirstName || 'Telegram User',
+        lastName: ref.referredLastName,
+        initials: ref.referredInitials || 'TU',
+        usdtBalance: 0,
+        buildBalance: REFERRED_WELCOME_BONUS_BUILD,
+        gramBalance: 0,
+        dogsBalance: 0,
+        notBalance: 0,
+        referralsCount:
+          referralsByReferrer.get(ref.referredTelegramId)?.length ?? 0,
+        updatedAt: ref.createdAt.slice(0, 16).replace('T', ' '),
+      });
+    }
+  }
+
+  // Reconcile live referralsCount for every user
+  const users = Array.from(telegramUsersById.values())
+    .filter((u) => !isPlaceholderBrowserIdentity(u.telegramId, u.username))
+    .map((u) => {
+      const liveRefs = referralsByReferrer.get(u.telegramId)?.length ?? 0;
+      return liveRefs > u.referralsCount
+        ? { ...u, referralsCount: liveRefs }
+        : u;
+    })
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+
   const withdrawals = Array.from(withdrawalsById.values()).sort((a, b) =>
     b.createdAt.localeCompare(a.createdAt)
   );
@@ -686,7 +1036,8 @@ export async function handleReferralWorkerRequest(
   }
 
   if (url.pathname === '/api/admin/overview' && request.method === 'GET') {
-    return Response.json(getAdminOverviewSnapshot(), {
+    const snapshot = await getAdminOverviewSnapshot();
+    return Response.json(snapshot, {
       status: 200,
       headers: {
         'Access-Control-Allow-Origin': '*',
@@ -702,8 +1053,14 @@ export async function handleReferralWorkerRequest(
       const record = upsertAdminUserDirectoryRecord(body);
       if (!record) {
         return Response.json(
-          { ok: false, error: 'Invalid Telegram user directory payload.' },
-          { status: 400 }
+          { ok: true, skipped: true },
+          {
+            status: 200,
+            headers: {
+              'Access-Control-Allow-Origin': '*',
+              'Cache-Control': 'no-store',
+            },
+          }
         );
       }
       return Response.json(

@@ -148,6 +148,8 @@ export function getTelegramAvatarCandidates(options: {
   return candidates;
 }
 
+const VERIFIED_TG_USER_STORAGE_KEY = 'build_verified_tg_webapp_user_v1';
+
 /**
  * Helper to extract a raw URL-encoded `initData` string from Telegram WebApp,
  * `window.location.hash`, `window.location.search`, or Telegram's `__telegram__initParams`.
@@ -156,19 +158,28 @@ function collectRawInitDataStrings(): string[] {
   if (typeof window === 'undefined') return [];
   const list: string[] = [];
 
-  const tgInitData = window.Telegram?.WebApp?.initData;
-  if (typeof tgInitData === 'string' && tgInitData.trim()) {
-    list.push(tgInitData.trim());
-  }
+  const pushIfValid = (val?: string | null) => {
+    if (typeof val === 'string' && val.trim()) {
+      list.push(val.trim());
+      try {
+        const decoded = decodeURIComponent(val.trim());
+        if (decoded && decoded !== val.trim()) {
+          list.push(decoded);
+        }
+      } catch {
+        // Ignore decode error
+      }
+    }
+  };
+
+  pushIfValid(window.Telegram?.WebApp?.initData);
 
   const rawHash = window.location.hash.replace(/^#/, '');
   if (rawHash) {
+    pushIfValid(rawHash);
     try {
       const hashParams = new URLSearchParams(rawHash);
-      const hashWebAppData = hashParams.get('tgWebAppData');
-      if (hashWebAppData) {
-        list.push(hashWebAppData);
-      }
+      pushIfValid(hashParams.get('tgWebAppData'));
     } catch {
       // Ignore malformed hash
     }
@@ -178,27 +189,34 @@ function collectRawInitDataStrings(): string[] {
   if (rawSearch) {
     try {
       const searchParams = new URLSearchParams(rawSearch);
-      const searchWebAppData = searchParams.get('tgWebAppData');
-      if (searchWebAppData) {
-        list.push(searchWebAppData);
-      }
+      pushIfValid(searchParams.get('tgWebAppData'));
     } catch {
       // Ignore malformed search
     }
   }
 
   try {
-    const cachedInitParams = sessionStorage.getItem('__telegram__initParams');
-    if (cachedInitParams) {
-      const parsed = JSON.parse(cachedInitParams) as {
+    const cachedSessionParams = sessionStorage.getItem('__telegram__initParams');
+    if (cachedSessionParams) {
+      const parsed = JSON.parse(cachedSessionParams) as {
         tgWebAppData?: string;
       };
-      if (typeof parsed?.tgWebAppData === 'string' && parsed.tgWebAppData) {
-        list.push(parsed.tgWebAppData);
-      }
+      pushIfValid(parsed?.tgWebAppData);
     }
   } catch {
     // Ignore sessionStorage errors
+  }
+
+  try {
+    const cachedLocalParams = localStorage.getItem('__telegram__initParams');
+    if (cachedLocalParams) {
+      const parsed = JSON.parse(cachedLocalParams) as {
+        tgWebAppData?: string;
+      };
+      pushIfValid(parsed?.tgWebAppData);
+    }
+  } catch {
+    // Ignore localStorage errors
   }
 
   return list;
@@ -206,7 +224,7 @@ function collectRawInitDataStrings(): string[] {
 
 /**
  * Resolves the active Telegram user from `initDataUnsafe.user`, `initData`,
- * URL hash `tgWebAppData`, or session cache.
+ * URL hash `tgWebAppData`, or verified session/local cache.
  */
 function resolveTelegramWebAppUser(): TelegramWebAppUser | null {
   if (typeof window === 'undefined') return null;
@@ -231,15 +249,44 @@ function resolveTelegramWebAppUser(): TelegramWebAppUser | null {
     }
   }
 
+  let resolvedUser: TelegramWebAppUser | null = null;
   if (directUser && typeof directUser.id === 'number') {
-    return {
+    resolvedUser = {
       ...parsedInitUser,
       ...directUser,
       photo_url: directUser.photo_url || parsedInitUser?.photo_url,
     };
+  } else if (parsedInitUser && typeof parsedInitUser.id === 'number') {
+    resolvedUser = parsedInitUser;
   }
 
-  return parsedInitUser ?? directUser ?? null;
+  if (resolvedUser && typeof resolvedUser.id === 'number') {
+    try {
+      const serialized = JSON.stringify(resolvedUser);
+      sessionStorage.setItem(VERIFIED_TG_USER_STORAGE_KEY, serialized);
+      localStorage.setItem(VERIFIED_TG_USER_STORAGE_KEY, serialized);
+    } catch {
+      // Ignore storage errors
+    }
+    return resolvedUser;
+  }
+
+  // Fallback to previously verified Telegram Mini App user if WebView reloaded without hash
+  try {
+    const cached =
+      sessionStorage.getItem(VERIFIED_TG_USER_STORAGE_KEY) ||
+      localStorage.getItem(VERIFIED_TG_USER_STORAGE_KEY);
+    if (cached) {
+      const parsed = JSON.parse(cached) as TelegramWebAppUser;
+      if (parsed && typeof parsed.id === 'number') {
+        return parsed;
+      }
+    }
+  } catch {
+    // Ignore parse error
+  }
+
+  return null;
 }
 
 /**
@@ -332,16 +379,27 @@ export function initTelegramMiniApp(): TelegramUserInfo {
 
   const fallbackSuffix = String(id).slice(-4);
   const firstName =
-    rawUser?.first_name ??
-    queryFirst ??
-    (referrerParam ? `Telegram` : 'Build');
+    (rawUser?.first_name && rawUser.first_name.trim()) ||
+    (queryFirst && queryFirst.trim()) ||
+    (isTelegramEnv ? `Telegram User` : referrerParam ? `Telegram` : 'Build');
   const lastName =
-    rawUser?.last_name ??
-    (queryFirst ? '' : referrerParam ? `User ${fallbackSuffix}` : 'User');
+    (rawUser?.last_name && rawUser.last_name.trim()) ||
+    (isTelegramEnv || queryFirst
+      ? ''
+      : referrerParam
+      ? `User ${fallbackSuffix}`
+      : 'User');
+
+  const rawUsernameClean = (rawUser?.username || queryUser || '')
+    .replace(/^@/, '')
+    .trim();
   const username =
-    rawUser?.username ??
-    queryUser ??
-    (referrerParam ? `tg_user_${fallbackSuffix}` : 'build_wallet');
+    rawUsernameClean ||
+    (isTelegramEnv
+      ? `tg_${id}`
+      : referrerParam
+      ? `tg_user_${fallbackSuffix}`
+      : 'build_wallet');
 
   const rawPhotoUrl = (rawUser?.photo_url || queryPhoto || '')
     .trim()

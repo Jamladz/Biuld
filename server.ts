@@ -1,4 +1,5 @@
 import express from 'express';
+import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { createServer as createViteServer } from 'vite';
@@ -11,10 +12,12 @@ import {
   getTokenMarketChart,
 } from './src/server/marketService';
 import {
+  AdminLedgerSnapshot,
   ClaimReferralInput,
   createAdminWithdrawalRecord,
   getAdminOverviewSnapshot,
   getReferralsForReferrer,
+  hydrateAdminLedgerFromDisk,
   processReferralClaim,
   resolveTelegramAvatarBinary,
   updateAdminWithdrawalStatus,
@@ -25,8 +28,38 @@ import {
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+const LEDGER_DATA_DIR = path.join(__dirname, '.data');
+const LEDGER_FILE_PATH = path.join(LEDGER_DATA_DIR, 'admin-ledger.json');
+
+function initPersistentAdminLedger() {
+  let initialSnapshot: Partial<AdminLedgerSnapshot> = {};
+  try {
+    if (fs.existsSync(LEDGER_FILE_PATH)) {
+      const raw = fs.readFileSync(LEDGER_FILE_PATH, 'utf-8');
+      initialSnapshot = JSON.parse(raw) as Partial<AdminLedgerSnapshot>;
+    }
+  } catch {
+    initialSnapshot = {};
+  }
+
+  hydrateAdminLedgerFromDisk(initialSnapshot, (nextSnapshot) => {
+    try {
+      if (!fs.existsSync(LEDGER_DATA_DIR)) {
+        fs.mkdirSync(LEDGER_DATA_DIR, { recursive: true });
+      }
+      fs.writeFileSync(
+        LEDGER_FILE_PATH,
+        JSON.stringify(nextSnapshot, null, 2),
+        'utf-8'
+      );
+    } catch {
+      // Non-fatal if read-only filesystem
+    }
+  });
+}
 
 async function startServer() {
+  initPersistentAdminLedger();
   const app = express();
   const PORT = 3000;
 
@@ -114,9 +147,10 @@ async function startServer() {
   });
 
   // GET /api/admin/overview — Fetch all registered Telegram users and TON withdrawal requests
-  app.get('/api/admin/overview', (_req, res) => {
+  app.get('/api/admin/overview', async (_req, res) => {
+    const snapshot = await getAdminOverviewSnapshot();
     res.setHeader('Cache-Control', 'no-store');
-    res.status(200).json(getAdminOverviewSnapshot());
+    res.status(200).json(snapshot);
   });
 
   // POST /api/admin/user-sync — Synchronize a Telegram user's directory profile, token balances & referral count
@@ -124,9 +158,7 @@ async function startServer() {
     const record = upsertAdminUserDirectoryRecord(req.body ?? {});
     res.setHeader('Cache-Control', 'no-store');
     if (!record) {
-      res
-        .status(400)
-        .json({ ok: false, error: 'Invalid Telegram user directory payload.' });
+      res.status(200).json({ ok: true, skipped: true });
       return;
     }
     res.status(200).json({ ok: true, user: record });
