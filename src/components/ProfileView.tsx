@@ -23,7 +23,7 @@ import { TelegramUserAvatar } from './TelegramUserAvatar';
 
 export const PROFILE_WITHDRAW_HISTORY_ICON_URL =
   '/images/profile-withdraw-history.webp';
-export const PROFILE_PLAN_ICON_URL = '/images/profile-plan.webp';
+export const PROFILE_PLAN_ICON_URL = '/images/plan.webp';
 export const PROFILE_KYC_LEVEL_ICON_URL = '/images/profile-kyc-level.webp';
 
 interface ProfileViewProps {
@@ -542,10 +542,10 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         </div>
       </div>
 
-      {/* Bottom Half: Rounded Edges in App Color (#131722) with Withdrawal History, Account Plan & Identity Verification Level */}
+      {/* Bottom Half: Rounded Edges in App Color (#131722) with Frameless Professional Rows */}
       <div className="relative z-20 flex-1 -mt-6 rounded-t-[34px] bg-[#131722] border-t border-white/[0.08] px-5 sm:px-6 pt-8 pb-12 shadow-[0_-16px_40px_rgba(0,0,0,0.65)]">
-        <div className="max-w-md w-full mx-auto space-y-3.5">
-          {/* Row 1: Withdrawal History (Opens Withdrawal Status Page on Click) */}
+        <div className="max-w-md w-full mx-auto space-y-6">
+          {/* Row 1: Withdrawal History (Frameless Row - Opens Withdrawal Status Page on Click) */}
           <div
             onClick={() => setIsHistoryPageOpen(true)}
             role="button"
@@ -556,7 +556,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 setIsHistoryPageOpen(true);
               }
             }}
-            className="rounded-2xl bg-[#1C2230] hover:bg-[#22293A] border border-white/[0.08] hover:border-[#2AABEE]/40 p-4 flex items-center justify-between gap-3.5 cursor-pointer group transition-all active:scale-[0.99]"
+            className="flex items-center justify-between gap-3.5 py-1 cursor-pointer group transition-opacity active:opacity-80"
           >
             <div className="flex items-center gap-3.5 min-w-0 flex-1">
               <img
@@ -570,22 +570,22 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     target.src = '/images/feature-zero-fees.webp';
                   }
                 }}
-                className="w-12 h-12 object-contain shrink-0 select-none"
+                className="w-11 h-11 sm:w-12 sm:h-12 object-contain shrink-0 select-none"
               />
 
               <div className="min-w-0 flex-1 space-y-0.5">
                 <div className="flex items-center gap-2">
-                  <p className="text-[15px] sm:text-base font-semibold text-white leading-snug tracking-tight truncate">
+                  <p className="text-[15px] sm:text-[17px] font-semibold text-white leading-snug tracking-tight truncate">
                     Withdrawal History
                   </p>
                   {counts.total > 0 && (
-                    <span className="font-mono-num px-2 py-0.5 rounded-full bg-[#2AABEE]/15 border border-[#2AABEE]/30 text-[11px] font-semibold text-[#38BDF8] shrink-0">
-                      {counts.total}
+                    <span className="font-mono-num text-xs font-semibold text-[#38BDF8] shrink-0">
+                      ({counts.total})
                     </span>
                   )}
                 </div>
 
-                <p className="text-xs text-slate-400 truncate">
+                <p className="text-xs sm:text-[13px] text-slate-400 truncate">
                   {counts.pending > 0
                     ? `${counts.pending} pending review • Tap to check status`
                     : counts.total > 0
@@ -596,19 +596,21 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
-              {counts.pending > 0 && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-amber-500/15 border border-amber-400/30 text-amber-300 text-[11px] font-semibold">
+              {counts.pending > 0 ? (
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-300">
                   <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
                   <span>Pending</span>
                 </span>
+              ) : (
+                <span className="text-xs font-semibold text-[#38BDF8]">
+                  View
+                </span>
               )}
-              <div className="w-8 h-8 rounded-xl bg-[#131722] border border-white/[0.08] group-hover:border-[#2AABEE]/40 flex items-center justify-center text-slate-300 group-hover:text-white transition-colors">
-                <ChevronRight className="w-4 h-4" />
-              </div>
+              <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-white transition-colors" />
             </div>
           </div>
 
-          {/* Row 2: Account Plan (الباقة) */}
+          {/* Row 2: Account Plan (الباقة - Frameless Row) */}
           <div
             onClick={() => setActiveProfileSheet('plan')}
             role="button"
@@ -619,7 +621,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 setActiveProfileSheet('plan');
               }
             }}
-            className="rounded-2xl bg-[#1C2230] hover:bg-[#22293A] border border-white/[0.08] hover:border-[#2AABEE]/40 p-4 flex items-center justify-between gap-3.5 cursor-pointer group transition-all active:scale-[0.99]"
+            className="flex items-center justify-between gap-3.5 py-1 cursor-pointer group transition-opacity active:opacity-80"
           >
             <div className="flex items-center gap-3.5 min-w-0 flex-1">
               <img
@@ -628,38 +630,37 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 referrerPolicy="no-referrer"
                 onError={(e) => {
                   const target = e.currentTarget;
-                  if (!target.dataset.fallbackApplied) {
-                    target.dataset.fallbackApplied = '1';
+                  if (!target.dataset.fallbackStep) {
+                    target.dataset.fallbackStep = '1';
+                    target.src = '/images/profile-plan.webp';
+                  } else if (target.dataset.fallbackStep === '1') {
+                    target.dataset.fallbackStep = '2';
                     target.src = '/images/feature-apy-token.webp';
                   }
                 }}
-                className="w-12 h-12 object-contain shrink-0 select-none"
+                className="w-11 h-11 sm:w-12 sm:h-12 object-contain shrink-0 select-none"
               />
 
               <div className="min-w-0 flex-1 space-y-0.5">
-                <div className="flex items-center gap-2">
-                  <p className="text-[15px] sm:text-base font-semibold text-white leading-snug tracking-tight truncate">
-                    Account Plan
-                  </p>
-                </div>
+                <p className="text-[15px] sm:text-[17px] font-semibold text-white leading-snug tracking-tight truncate">
+                  Account Plan
+                </p>
 
-                <p className="text-xs text-slate-400 truncate">
+                <p className="text-xs sm:text-[13px] text-slate-400 truncate">
                   Standard Plan • Zero-fee TON & Airdrop access
                 </p>
               </div>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[#2AABEE]/15 border border-[#2AABEE]/35 text-[#38BDF8] text-[11px] font-semibold">
-                <span>Standard</span>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <span className="text-xs font-semibold text-[#38BDF8]">
+                Standard
               </span>
-              <div className="w-8 h-8 rounded-xl bg-[#131722] border border-white/[0.08] group-hover:border-[#2AABEE]/40 flex items-center justify-center text-slate-300 group-hover:text-white transition-colors">
-                <ChevronRight className="w-4 h-4" />
-              </div>
+              <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-white transition-colors" />
             </div>
           </div>
 
-          {/* Row 3 (Directly under Account Plan): Identity Verification Level (مستوى تحديد الهوية) */}
+          {/* Row 3 (Directly under Account Plan): Identity Verification Level (مستوى تحديد الهوية - Frameless Row) */}
           <div
             onClick={() => setActiveProfileSheet('kyc')}
             role="button"
@@ -670,7 +671,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 setActiveProfileSheet('kyc');
               }
             }}
-            className="rounded-2xl bg-[#1C2230] hover:bg-[#22293A] border border-white/[0.08] hover:border-[#2AABEE]/40 p-4 flex items-center justify-between gap-3.5 cursor-pointer group transition-all active:scale-[0.99]"
+            className="flex items-center justify-between gap-3.5 py-1 cursor-pointer group transition-opacity active:opacity-80"
           >
             <div className="flex items-center gap-3.5 min-w-0 flex-1">
               <img
@@ -684,30 +685,26 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                     target.src = '/images/feature-unlocked-airdrop.webp';
                   }
                 }}
-                className="w-12 h-12 object-contain shrink-0 select-none"
+                className="w-11 h-11 sm:w-12 sm:h-12 object-contain shrink-0 select-none"
               />
 
               <div className="min-w-0 flex-1 space-y-0.5">
-                <div className="flex items-center gap-2">
-                  <p className="text-[15px] sm:text-base font-semibold text-white leading-snug tracking-tight truncate">
-                    Identity Verification
-                  </p>
-                </div>
+                <p className="text-[15px] sm:text-[17px] font-semibold text-white leading-snug tracking-tight truncate">
+                  Identity Verification
+                </p>
 
-                <p className="text-xs text-slate-400 truncate">
+                <p className="text-xs sm:text-[13px] text-slate-400 truncate">
                   Level 1 • Telegram Verified Identity
                 </p>
               </div>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-emerald-500/15 border border-emerald-400/35 text-emerald-300 text-[11px] font-semibold">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+            <div className="flex items-center gap-1.5 shrink-0">
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-400">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                 <span>Level 1</span>
               </span>
-              <div className="w-8 h-8 rounded-xl bg-[#131722] border border-white/[0.08] group-hover:border-[#2AABEE]/40 flex items-center justify-center text-slate-300 group-hover:text-white transition-colors">
-                <ChevronRight className="w-4 h-4" />
-              </div>
+              <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-white transition-colors" />
             </div>
           </div>
         </div>
