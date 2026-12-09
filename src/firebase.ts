@@ -758,3 +758,77 @@ export function subscribeToAdminWithdrawalsInFirestore(
     }
   );
 }
+
+export async function fetchUserWithdrawalsFromFirestore(
+  telegramId: string
+): Promise<WithdrawalRequestRecord[]> {
+  if (isFirestoreQuotaCooldownActive()) return [];
+  const safeTgId = sanitizeIdField(
+    String(telegramId),
+    '',
+    TELEGRAM_FIELD_MAX_LEN
+  );
+  if (!safeTgId) return [];
+
+  try {
+    const q = query(
+      collection(db, 'withdrawals'),
+      where('telegramId', '==', safeTgId),
+      limit(100)
+    );
+    const snap = await getDocs(q);
+    const list: WithdrawalRequestRecord[] = [];
+    snap.forEach((docSnap) => {
+      const parsed = parseWithdrawalDoc(
+        docSnap.data() as Record<string, unknown>
+      );
+      if (parsed) list.push(parsed);
+    });
+    list.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    return list;
+  } catch (error) {
+    checkAndMarkFirestoreQuotaError(error);
+    return [];
+  }
+}
+
+export function subscribeToUserWithdrawalsInFirestore(
+  telegramId: string,
+  onUpdate: (withdrawals: WithdrawalRequestRecord[]) => void
+): () => void {
+  if (isFirestoreQuotaCooldownActive()) {
+    return () => {};
+  }
+  const safeTgId = sanitizeIdField(
+    String(telegramId),
+    '',
+    TELEGRAM_FIELD_MAX_LEN
+  );
+  if (!safeTgId) {
+    return () => {};
+  }
+
+  const q = query(
+    collection(db, 'withdrawals'),
+    where('telegramId', '==', safeTgId),
+    limit(100)
+  );
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const list: WithdrawalRequestRecord[] = [];
+      snapshot.forEach((docSnap) => {
+        const parsed = parseWithdrawalDoc(
+          docSnap.data() as Record<string, unknown>
+        );
+        if (parsed) list.push(parsed);
+      });
+      list.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      onUpdate(list);
+    },
+    (error) => {
+      checkAndMarkFirestoreQuotaError(error);
+    }
+  );
+}
+

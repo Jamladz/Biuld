@@ -48,6 +48,7 @@ import {
   fetchAdminUsersFromFirestore,
   fetchAdminWithdrawalsFromFirestore,
   fetchReferralsFromFirestore,
+  fetchUserWithdrawalsFromFirestore,
   handleFirestoreError,
   initializeZeroWalletDocument,
   OperationType,
@@ -57,6 +58,7 @@ import {
   subscribeToAdminUsersInFirestore,
   subscribeToAdminWithdrawalsInFirestore,
   subscribeToReferralsInFirestore,
+  subscribeToUserWithdrawalsInFirestore,
   syncTelegramUserDirectoryInFirestore,
   updateWalletBalancesInFirestore,
   updateWithdrawalStatusInFirestore,
@@ -1532,6 +1534,65 @@ export default function App() {
     }
   }, [mergeAdminUsersList, mergeAdminWithdrawalsList, telegramUser]);
 
+  const refreshUserWithdrawals = useCallback(async () => {
+    const myTelegramId = String(telegramUser.id);
+    setIsAdminRefreshing(true);
+    try {
+      const [apiRes, fsRes] = await Promise.allSettled([
+        fetch('/api/admin/overview', { cache: 'no-store' }),
+        fetchUserWithdrawalsFromFirestore(myTelegramId),
+      ]);
+
+      const collected: WithdrawalRequestRecord[] = [];
+
+      if (apiRes.status === 'fulfilled' && apiRes.value.ok) {
+        try {
+          const data = (await apiRes.value.json()) as {
+            withdrawals?: WithdrawalRequestRecord[];
+          };
+          if (Array.isArray(data.withdrawals)) {
+            collected.push(
+              ...data.withdrawals.filter(
+                (w) => String(w.telegramId) === myTelegramId
+              )
+            );
+          }
+        } catch {
+          // Ignore JSON parse error
+        }
+      }
+
+      if (fsRes.status === 'fulfilled' && Array.isArray(fsRes.value)) {
+        collected.push(...fsRes.value);
+      }
+
+      if (collected.length > 0) {
+        mergeAdminWithdrawalsList(collected);
+      }
+    } finally {
+      setIsAdminRefreshing(false);
+    }
+  }, [mergeAdminWithdrawalsList, telegramUser.id]);
+
+  // Real-time Firestore & API subscription for the current user's own withdrawal requests
+  useEffect(() => {
+    const myTelegramId = String(telegramUser.id);
+    void refreshUserWithdrawals();
+
+    const unsubMyWithdrawals = subscribeToUserWithdrawalsInFirestore(
+      myTelegramId,
+      (myCloudWithdrawals) => {
+        if (myCloudWithdrawals.length > 0) {
+          mergeAdminWithdrawalsList(myCloudWithdrawals);
+        }
+      }
+    );
+
+    return () => {
+      unsubMyWithdrawals();
+    };
+  }, [mergeAdminWithdrawalsList, refreshUserWithdrawals, telegramUser.id]);
+
   // Real-time Firestore & API subscriptions for Admin (@sekanedr_is)
   useEffect(() => {
     if (!isAdminTelegramUser(telegramUser)) return;
@@ -1884,6 +1945,11 @@ export default function App() {
       ) : activeTab === 'profile' ? (
         <ProfileView
           user={telegramUser}
+          withdrawals={adminWithdrawals}
+          isRefreshingWithdrawals={isAdminRefreshing}
+          onRefreshWithdrawals={() =>
+            void (isAdminUser ? refreshAdminData() : refreshUserWithdrawals())
+          }
           onOpenAdmin={isAdminUser ? () => setActiveTab('admin') : undefined}
           onBack={() => setActiveTab('walt')}
         />

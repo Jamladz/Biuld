@@ -1,11 +1,32 @@
-import React from 'react';
-import { ArrowLeft, ShieldCheck } from 'lucide-react';
-import { TelegramUserInfo } from '../types/wallet';
+import React, { useMemo, useState } from 'react';
+import {
+  ArrowLeft,
+  Check,
+  CheckCircle2,
+  ChevronRight,
+  Clock,
+  Copy,
+  RefreshCw,
+  ShieldCheck,
+  XCircle,
+} from 'lucide-react';
+import {
+  TelegramUserInfo,
+  WithdrawalRequestRecord,
+  WithdrawalStatus,
+} from '../types/wallet';
 import { isAdminTelegramUser } from '../utils/telegram';
+import { CryptoIcon } from './CryptoIcons';
 import { TelegramUserAvatar } from './TelegramUserAvatar';
+
+export const PROFILE_WITHDRAW_HISTORY_ICON_URL =
+  '/images/profile-withdraw-history.webp';
 
 interface ProfileViewProps {
   user: TelegramUserInfo;
+  withdrawals?: WithdrawalRequestRecord[];
+  isRefreshingWithdrawals?: boolean;
+  onRefreshWithdrawals?: () => void;
   onOpenAdmin?: () => void;
   onBack: () => void;
 }
@@ -30,13 +51,396 @@ const PROFILE_STARS: readonly ProfileStarConfig[] = [
   { id: 'pf-8', leftPercent: 80, topPercent: 66, sizePx: 15, duration: 3.0, delay: 0.8 },
 ];
 
+const TOKEN_ICON_BY_ASSET_ID: Record<string, string> = {
+  usdt: '/images/token-usdt.webp',
+  build: '/images/token-build.webp',
+  gram: '/images/token-gram.webp',
+  dogs: '/images/token-dogs.webp',
+  not: '/images/token-not.webp',
+};
+
+function shortenTonAddress(addr: string): string {
+  const clean = addr.trim();
+  if (clean.length <= 16) return clean;
+  return `${clean.slice(0, 8)}...${clean.slice(-6)}`;
+}
+
 export const ProfileView: React.FC<ProfileViewProps> = ({
   user,
+  withdrawals = [],
+  isRefreshingWithdrawals = false,
+  onRefreshWithdrawals,
   onOpenAdmin,
   onBack,
 }) => {
+  const [isHistoryPageOpen, setIsHistoryPageOpen] = useState(false);
+  const [statusFilter, setStatusFilter] = useState<'all' | WithdrawalStatus>(
+    'all'
+  );
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
   const fullName = `${user.firstName}${user.lastName ? ` ${user.lastName}` : ''}`;
   const isAdmin = isAdminTelegramUser(user);
+
+  const myWithdrawals = useMemo(() => {
+    const myId = String(user.id);
+    return withdrawals
+      .filter((w) => String(w.telegramId) === myId)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }, [user.id, withdrawals]);
+
+  const counts = useMemo(() => {
+    let pending = 0;
+    let approved = 0;
+    let rejected = 0;
+    for (const item of myWithdrawals) {
+      if (item.status === 'approved') approved += 1;
+      else if (item.status === 'rejected') rejected += 1;
+      else pending += 1;
+    }
+    return {
+      total: myWithdrawals.length,
+      pending,
+      approved,
+      rejected,
+    };
+  }, [myWithdrawals]);
+
+  const filteredWithdrawals = useMemo(() => {
+    if (statusFilter === 'all') return myWithdrawals;
+    return myWithdrawals.filter((item) => item.status === statusFilter);
+  }, [myWithdrawals, statusFilter]);
+
+  const handleCopyAddress = async (id: string, address: string) => {
+    try {
+      await navigator.clipboard.writeText(address);
+      setCopiedId(id);
+      window.setTimeout(() => {
+        setCopiedId((prev) => (prev === id ? null : prev));
+      }, 1800);
+    } catch {
+      // Ignore clipboard permission errors
+    }
+  };
+
+  if (isHistoryPageOpen) {
+    return (
+      <section
+        aria-label="Withdrawal History"
+        className="min-h-screen w-full flex flex-col bg-gradient-to-b from-[#2AABEE] via-[#0284C7] to-[#131722]"
+      >
+        {/* Top Hero Header for Withdrawal History Page */}
+        <div className="relative px-5 pt-5 pb-12 flex flex-col justify-between overflow-hidden [contain:layout_paint]">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(255,255,255,0.24),transparent_68%)]"
+          />
+
+          {/* Twinkling Stars Layer */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 overflow-hidden z-10"
+          >
+            {PROFILE_STARS.map((star) => (
+              <div
+                key={star.id}
+                style={{
+                  left: `${star.leftPercent}%`,
+                  top: `${star.topPercent}%`,
+                  animationDuration: `${star.duration}s`,
+                  animationDelay: `${star.delay}s`,
+                }}
+                className="airdrop-star-twinkle absolute text-white"
+              >
+                <svg
+                  width={star.sizePx}
+                  height={star.sizePx}
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                >
+                  <path d="M12 1.5L14.6 9.4L22.5 12L14.6 14.6L12 22.5L9.4 14.6L1.5 12L9.4 9.4L12 1.5Z" />
+                </svg>
+              </div>
+            ))}
+          </div>
+
+          {/* Top Navigation Bar */}
+          <div className="relative z-30 flex items-center justify-between max-w-xl w-full mx-auto">
+            <button
+              type="button"
+              onClick={() => setIsHistoryPageOpen(false)}
+              className="h-9 px-3.5 rounded-xl bg-black/25 hover:bg-black/40 backdrop-blur-md border border-white/20 text-xs font-medium text-white flex items-center gap-2 transition-all active:scale-95"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>Back to Profile</span>
+            </button>
+
+            {onRefreshWithdrawals && (
+              <button
+                type="button"
+                onClick={onRefreshWithdrawals}
+                disabled={isRefreshingWithdrawals}
+                className="h-9 px-3.5 rounded-xl bg-black/25 hover:bg-black/40 backdrop-blur-md border border-white/20 text-xs font-medium text-white flex items-center gap-1.5 transition-all active:scale-95 disabled:opacity-60"
+              >
+                <RefreshCw
+                  className={`w-3.5 h-3.5 ${
+                    isRefreshingWithdrawals ? 'animate-spin' : ''
+                  }`}
+                />
+                <span>Refresh</span>
+              </button>
+            )}
+          </div>
+
+          {/* Hero Title & Icon */}
+          <div className="relative z-20 flex items-center justify-between gap-4 max-w-xl w-full mx-auto mt-5">
+            <div className="space-y-1">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-100/95">
+                <Clock className="w-3.5 h-3.5" />
+                <span>TON Network Payouts</span>
+              </span>
+
+              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.3)]">
+                Withdrawal History
+              </h1>
+
+              <p className="text-xs sm:text-sm font-medium text-sky-50/90">
+                Live status of all your token withdrawal requests
+              </p>
+            </div>
+
+            <img
+              src={PROFILE_WITHDRAW_HISTORY_ICON_URL}
+              alt="Withdrawal History"
+              referrerPolicy="no-referrer"
+              onError={(e) => {
+                const target = e.currentTarget;
+                if (!target.dataset.fallbackApplied) {
+                  target.dataset.fallbackApplied = '1';
+                  target.src = '/images/feature-zero-fees.webp';
+                }
+              }}
+              className="w-20 h-20 sm:w-24 sm:h-24 object-contain shrink-0 select-none drop-shadow-[0_12px_24px_rgba(0,0,0,0.38)]"
+            />
+          </div>
+        </div>
+
+        {/* Bottom Rounded Sheet in App Background (#131722) */}
+        <div className="relative z-20 flex-1 -mt-6 rounded-t-[34px] bg-[#131722] border-t border-white/[0.08] px-5 sm:px-6 pt-7 pb-14 shadow-[0_-16px_40px_rgba(0,0,0,0.65)]">
+          <div className="max-w-xl w-full mx-auto space-y-5">
+            {/* 3-Column Status Summary Cards */}
+            <div className="grid grid-cols-3 gap-2.5">
+              <div className="rounded-2xl bg-[#1C2230] border border-amber-400/20 p-3.5 space-y-1">
+                <div className="flex items-center justify-between text-[11px] font-medium text-amber-300/90">
+                  <span>Pending</span>
+                  <Clock className="w-3.5 h-3.5 text-amber-400" />
+                </div>
+                <p className="font-mono-num text-lg sm:text-xl font-bold text-white">
+                  {counts.pending}
+                </p>
+                <p className="text-[10px] text-slate-400 truncate">
+                  Under review
+                </p>
+              </div>
+
+              <div className="rounded-2xl bg-[#1C2230] border border-emerald-400/20 p-3.5 space-y-1">
+                <div className="flex items-center justify-between text-[11px] font-medium text-emerald-300/90">
+                  <span>Completed</span>
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                </div>
+                <p className="font-mono-num text-lg sm:text-xl font-bold text-white">
+                  {counts.approved}
+                </p>
+                <p className="text-[10px] text-slate-400 truncate">
+                  Sent on TON
+                </p>
+              </div>
+
+              <div className="rounded-2xl bg-[#1C2230] border border-rose-400/20 p-3.5 space-y-1">
+                <div className="flex items-center justify-between text-[11px] font-medium text-rose-300/90">
+                  <span>Rejected</span>
+                  <XCircle className="w-3.5 h-3.5 text-rose-400" />
+                </div>
+                <p className="font-mono-num text-lg sm:text-xl font-bold text-white">
+                  {counts.rejected}
+                </p>
+                <p className="text-[10px] text-slate-400 truncate">
+                  Balance refunded
+                </p>
+              </div>
+            </div>
+
+            {/* Status Filter Tabs */}
+            <div className="flex items-center gap-1.5 p-1 rounded-xl bg-[#1C2230] border border-white/[0.07] overflow-x-auto no-scrollbar">
+              {(
+                [
+                  { id: 'all', label: `All (${counts.total})` },
+                  { id: 'pending', label: `Pending (${counts.pending})` },
+                  { id: 'approved', label: `Completed (${counts.approved})` },
+                  { id: 'rejected', label: `Rejected (${counts.rejected})` },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setStatusFilter(tab.id)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
+                    statusFilter === tab.id
+                      ? 'bg-[#2AABEE] text-white shadow-sm'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Withdrawal Requests List */}
+            {filteredWithdrawals.length === 0 ? (
+              <div className="rounded-3xl bg-[#1C2230]/80 border border-white/[0.07] px-6 py-12 text-center space-y-3">
+                <div className="w-16 h-16 mx-auto rounded-2xl bg-[#2AABEE]/10 border border-[#2AABEE]/25 flex items-center justify-center">
+                  <img
+                    src={PROFILE_WITHDRAW_HISTORY_ICON_URL}
+                    alt="No Withdrawals"
+                    referrerPolicy="no-referrer"
+                    onError={(e) => {
+                      const target = e.currentTarget;
+                      if (!target.dataset.fallbackApplied) {
+                        target.dataset.fallbackApplied = '1';
+                        target.src = '/images/feature-zero-fees.webp';
+                      }
+                    }}
+                    className="w-11 h-11 object-contain select-none"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <p className="text-base font-bold text-white">
+                    {statusFilter === 'all'
+                      ? 'No withdrawal requests yet'
+                      : `No ${
+                          statusFilter === 'approved'
+                            ? 'completed'
+                            : statusFilter
+                        } withdrawals`}
+                  </p>
+                  <p className="text-xs text-slate-400 max-w-xs mx-auto leading-relaxed">
+                    When you submit a token withdrawal from your wallet, its live
+                    processing status and TON destination address will appear here.
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {filteredWithdrawals.map((item) => {
+                  const iconUrl =
+                    TOKEN_ICON_BY_ASSET_ID[item.assetId.toLowerCase()] ||
+                    '/images/token-gram.webp';
+                  const isPending = item.status === 'pending';
+                  const isApproved = item.status === 'approved';
+
+                  return (
+                    <div
+                      key={item.id}
+                      className="rounded-2xl bg-[#1C2230] border border-white/[0.08] p-4 space-y-3.5 transition-colors hover:border-white/[0.14]"
+                    >
+                      {/* Top Row: Token + Amount on Left, Status Pill on Right */}
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <CryptoIcon
+                            symbol={item.assetSymbol}
+                            iconUrl={iconUrl}
+                            className="w-10 h-10 shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              <p className="font-mono-num text-base font-bold text-white truncate">
+                                {item.amount.toLocaleString('en-US', {
+                                  maximumFractionDigits: 4,
+                                })}{' '}
+                                {item.assetSymbol}
+                              </p>
+                            </div>
+                            <p className="text-xs text-slate-400">
+                              TON Network Withdrawal
+                            </p>
+                          </div>
+                        </div>
+
+                        {/* Status Badge */}
+                        {isPending ? (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-amber-500/15 border border-amber-400/30 text-amber-300 text-xs font-semibold shrink-0">
+                            <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
+                            <span>Pending Review</span>
+                          </span>
+                        ) : isApproved ? (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-xs font-semibold shrink-0">
+                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                            <span>Completed</span>
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-rose-500/15 border border-rose-400/30 text-rose-300 text-xs font-semibold shrink-0">
+                            <XCircle className="w-3.5 h-3.5 text-rose-400" />
+                            <span>Rejected • Refunded</span>
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Destination Wallet Address Row */}
+                      <div className="rounded-xl bg-[#131722]/90 border border-white/[0.06] px-3.5 py-2.5 flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="text-[11px] font-medium text-slate-400">
+                            Destination TON Address
+                          </p>
+                          <p
+                            title={item.walletAddress}
+                            className="font-mono-num text-xs font-semibold text-slate-200 truncate mt-0.5"
+                          >
+                            {shortenTonAddress(item.walletAddress)}
+                          </p>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void handleCopyAddress(item.id, item.walletAddress)
+                          }
+                          className="h-8 px-2.5 rounded-lg bg-[#1C2230] hover:bg-white/[0.08] border border-white/[0.08] text-[11px] font-semibold text-sky-300 flex items-center gap-1 shrink-0 transition-all active:scale-95"
+                        >
+                          {copiedId === item.id ? (
+                            <>
+                              <Check className="w-3.5 h-3.5 text-emerald-400" />
+                              <span className="text-emerald-300">Copied</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="w-3.5 h-3.5" />
+                              <span>Copy</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+
+                      {/* Footer Metadata: Timestamp & Status Note */}
+                      <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400 pt-0.5">
+                        <span>Submitted: {item.createdAt}</span>
+                        <span className="font-mono-num text-slate-500">
+                          {isPending
+                            ? 'Awaiting payout confirmation'
+                            : isApproved
+                            ? `Approved ${item.updatedAt}`
+                            : `Refunded ${item.updatedAt}`}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section
@@ -131,10 +535,74 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         </div>
       </div>
 
-      {/* Bottom Half: Rounded Edges in App Color (#131722), Intentionally Empty for Future Additions */}
-      <div className="relative z-20 flex-1 -mt-6 rounded-t-[34px] bg-[#131722] border-t border-white/[0.08] px-6 pt-8 pb-12 shadow-[0_-16px_40px_rgba(0,0,0,0.65)]">
-        <div className="max-w-md w-full mx-auto" />
+      {/* Bottom Half: Rounded Edges in App Color (#131722) with Withdrawal History Row */}
+      <div className="relative z-20 flex-1 -mt-6 rounded-t-[34px] bg-[#131722] border-t border-white/[0.08] px-5 sm:px-6 pt-8 pb-12 shadow-[0_-16px_40px_rgba(0,0,0,0.65)]">
+        <div className="max-w-md w-full mx-auto space-y-4">
+          {/* Withdrawal History Row (Opens Withdrawal Status Page on Click) */}
+          <div
+            onClick={() => setIsHistoryPageOpen(true)}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                setIsHistoryPageOpen(true);
+              }
+            }}
+            className="rounded-2xl bg-[#1C2230] hover:bg-[#22293A] border border-white/[0.08] hover:border-[#2AABEE]/40 p-4 flex items-center justify-between gap-3.5 cursor-pointer group transition-all active:scale-[0.99]"
+          >
+            <div className="flex items-center gap-3.5 min-w-0 flex-1">
+              <img
+                src={PROFILE_WITHDRAW_HISTORY_ICON_URL}
+                alt="Withdrawal History"
+                referrerPolicy="no-referrer"
+                onError={(e) => {
+                  const target = e.currentTarget;
+                  if (!target.dataset.fallbackApplied) {
+                    target.dataset.fallbackApplied = '1';
+                    target.src = '/images/feature-zero-fees.webp';
+                  }
+                }}
+                className="w-12 h-12 object-contain shrink-0 select-none"
+              />
+
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <div className="flex items-center gap-2">
+                  <p className="text-[15px] sm:text-base font-semibold text-white leading-snug tracking-tight truncate">
+                    Withdrawal History
+                  </p>
+                  {counts.total > 0 && (
+                    <span className="font-mono-num px-2 py-0.5 rounded-full bg-[#2AABEE]/15 border border-[#2AABEE]/30 text-[11px] font-semibold text-[#38BDF8] shrink-0">
+                      {counts.total}
+                    </span>
+                  )}
+                </div>
+
+                <p className="text-xs text-slate-400 truncate">
+                  {counts.pending > 0
+                    ? `${counts.pending} pending review • Tap to check status`
+                    : counts.total > 0
+                    ? `${counts.approved} completed • Tap to view withdrawal status`
+                    : 'View your withdrawal requests & payout status'}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              {counts.pending > 0 && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-amber-500/15 border border-amber-400/30 text-amber-300 text-[11px] font-semibold">
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
+                  <span>Pending</span>
+                </span>
+              )}
+              <div className="w-8 h-8 rounded-xl bg-[#131722] border border-white/[0.08] group-hover:border-[#2AABEE]/40 flex items-center justify-center text-slate-300 group-hover:text-white transition-colors">
+                <ChevronRight className="w-4 h-4" />
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
   );
 };
+
