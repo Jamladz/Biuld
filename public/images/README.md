@@ -43,3 +43,13 @@
 - `task-telegram-channel.webp` : أيقونة مهام الاشتراك في قنوات تلجرام في صفحة Airdrop
 - `modal-coming-soon.webp` : صورة نافذة قريباً (Coming Soon)
 - `modal-play-store.webp` : صورة نافذة متجر تطبيقات جوجل (Google Play Store)
+
+## 6. صور وأيقونات لعبة الفضاء (Space Explorer Game Icons)
+- `slider-space-game.webp` : صورة بطاقة الدخول للعبة في الصفحة الرئيسية
+- `game-ticket.webp` : صورة التذكرة (Ticket - 3 تذاكر كل 24 ساعة)
+- `game-player.webp` : صورة سفينة الفضاء الخاصة باللاعب (Spaceship)
+- `game-meteor.webp` : صورة النيزك / الكويكب (Meteor)
+- `game-star.webp` : صورة النجمة التي تمنح نقاط وعملة BUILD داخل اللعبة (Star)
+- `game-life.webp` : صورة القلب / الحياة الإضافية (Extra Life)
+- `game-shield.webp` : صورة الدرع الواقي لمدة 5 ثوانٍ (Energy Shield)
+

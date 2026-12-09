@@ -255,6 +255,35 @@ function writeLocalBuildBonus(telegramId: string | number, amount: number) {
   }
 }
 
+function readSpaceGameTotalBuild(telegramId: string | number): number {
+  try {
+    const raw = localStorage.getItem(
+      `build_space_game_total_earned_${telegramId}`
+    );
+    const num = raw ? Number(raw) : 0;
+    return Number.isFinite(num) && num > 0 ? num : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function addSpaceGameEarnedBuild(
+  telegramId: string | number,
+  deltaBuild: number
+): number {
+  const current = readSpaceGameTotalBuild(telegramId);
+  const next = Number((current + deltaBuild).toFixed(4));
+  try {
+    localStorage.setItem(
+      `build_space_game_total_earned_${telegramId}`,
+      String(next)
+    );
+  } catch {
+    // Ignore storage errors
+  }
+  return next;
+}
+
 function readLocalWalletBalances(
   telegramId: string | number
 ): Record<string, number> {
@@ -983,6 +1012,7 @@ export default function App() {
         )
       );
       const dailyEarnedBuild = readDailyCheckinState(myTelegramId).totalEarnedBuild;
+      const spaceGameEarnedBuild = readSpaceGameTotalBuild(myTelegramId);
       const stakedBuild = readStakedBalances(myTelegramId).build;
       const minEarnedFromReferrals = Math.max(
         0,
@@ -991,7 +1021,8 @@ export default function App() {
           (hadChannelAirdropBonus ? 20 : 0) +
           (hadAirdropNewsBonus ? 20 : 0) +
           (hadFirstGramDepositBonus ? 1000 : 0) +
-          dailyEarnedBuild -
+          dailyEarnedBuild +
+          spaceGameEarnedBuild -
           stakedBuild
       );
 
@@ -1762,6 +1793,15 @@ export default function App() {
       ) : activeTab === 'space_game' ? (
         <SpaceExplorerGameView
           telegramId={telegramUser.id}
+          currentBuildBalance={
+            assets.find((a) => a.id === 'build')?.balance ?? 0
+          }
+          onEarnBuildReward={(earnedBuild) => {
+            if (earnedBuild <= 0) return;
+            const capped = Math.min(5, earnedBuild);
+            addSpaceGameEarnedBuild(telegramUser.id, capped);
+            creditBuildTokens(capped);
+          }}
           onBack={() => setActiveTab('walt')}
         />
       ) : activeTab === 'winter_season' ? (

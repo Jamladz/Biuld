@@ -1,43 +1,82 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  Clock,
   Heart,
   Play,
-  RotateCcw,
   Shield,
   Sparkles,
+  Square,
+  Ticket,
   Trophy,
 } from 'lucide-react';
 
+export const MAX_BUILD_PER_ROUND = 5;
+export const BUILD_PER_STAR = 0.5;
+export const MAX_DAILY_TICKETS = 3;
+export const TICKET_RESET_WINDOW_MS = 24 * 60 * 60 * 1000;
+
 interface SpaceExplorerGameViewProps {
   telegramId: string | number;
+  currentBuildBalance: number;
+  onEarnBuildReward: (amountBuild: number) => void;
   onBack: () => void;
 }
 
-const GAME_ASSETS = {
+interface TicketStorageState {
+  ticketsLeft: number;
+  cycleStartMs: number | null;
+}
+
+type AssetKey =
+  | 'player'
+  | 'meteor'
+  | 'star'
+  | 'life'
+  | 'shield'
+  | 'ticket'
+  | 'buildToken';
+
+// Primary local .webp paths in public/images/
+const LOCAL_WEBP_ASSETS: Record<AssetKey, string> = {
+  player: '/images/game-player.webp',
+  meteor: '/images/game-meteor.webp',
+  star: '/images/game-star.webp',
+  life: '/images/game-life.webp',
+  shield: '/images/game-shield.webp',
+  ticket: '/images/game-ticket.webp',
+  buildToken: '/images/token-build.webp',
+};
+
+// Secondary remote sprite fallbacks from user's script
+const REMOTE_FALLBACK_ASSETS: Partial<Record<AssetKey, string>> = {
   player: 'https://i.suar.me/rpaLz/l',
   meteor: 'https://i.suar.me/opyZ7/l',
   star: 'https://i.suar.me/3AJBm/l',
   life: 'https://i.suar.me/7aEB2/l',
-  energy: 'https://i.suar.me/xpreX/l',
-  explosion:
-    'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><radialGradient id="explosionGrad" cx="50%" cy="50%" r="50%" fx="50%" fy="50%"><stop offset="0%" style="stop-color:%2338BDF8;stop-opacity:1" /><stop offset="45%" style="stop-color:%23ff8800;stop-opacity:0.95" /><stop offset="100%" style="stop-color:%23ff0000;stop-opacity:0" /></radialGradient></defs><circle cx="50" cy="50" r="50" fill="url(%23explosionGrad)" /></svg>',
+  shield: 'https://i.suar.me/xpreX/l',
 };
 
-// Resilient SVG Data-URI fallbacks if any external image host is unreachable
-const FALLBACK_ASSETS: Record<keyof typeof GAME_ASSETS, string> = {
+// Final built-in SVG Data-URI fallbacks (guaranteed zero broken images)
+const SVG_FALLBACK_ASSETS: Record<AssetKey, string> = {
   player:
-    'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="hull" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="%2338BDF8"/><stop offset="100%" stop-color="%230284C7"/></linearGradient></defs><path d="M32 4 L44 28 L56 44 L42 44 L38 56 L26 56 L22 44 L8 44 L20 28 Z" fill="url(%23hull)" stroke="%23E0F2FE" stroke-width="2"/><circle cx="32" cy="26" r="6" fill="%23E0F2FE"/><path d="M26 56 L32 63 L38 56 Z" fill="%23F59E0B"/></svg>',
+    'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="hull" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="%2338BDF8"/><stop offset="100%" stop-color="%230284C7"/></linearGradient></defs><path d="M32 4 L44 26 L56 44 L42 44 L38 55 L26 55 L22 44 L8 44 L20 26 Z" fill="url(%23hull)" stroke="%23E0F2FE" stroke-width="2"/><circle cx="32" cy="26" r="6" fill="%230F172A" stroke="%23E0F2FE" stroke-width="2"/><path d="M26 55 L32 63 L38 55 Z" fill="%23F59E0B"/></svg>',
   meteor:
     'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><polygon points="32,6 50,14 58,32 48,52 28,58 10,46 8,24 20,10" fill="%2364748B" stroke="%2394A3B8" stroke-width="2"/><circle cx="24" cy="24" r="5" fill="%23475569"/><circle cx="40" cy="36" r="7" fill="%23475569"/><circle cx="26" cy="44" r="4" fill="%23475569"/></svg>',
   star:
     'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><polygon points="32,4 40,22 60,24 45,38 49,58 32,48 15,58 19,38 4,24 24,22" fill="%23FACC15" stroke="%23FEF08A" stroke-width="2"/></svg>',
   life:
     'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path d="M32 56 C32 56 8 40 8 22 C8 13 15 6 24 6 C28 6 32 9 32 13 C32 9 36 6 40 6 C49 6 56 13 56 22 C56 40 32 56 32 56 Z" fill="%23F43F5E" stroke="%23FFE4E6" stroke-width="2"/></svg>',
-  energy:
+  shield:
     'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path d="M32 6 L54 16 V32 C54 46 44 55 32 59 C20 55 10 46 10 32 V16 Z" fill="%232AABEE" stroke="%23E0F2FE" stroke-width="2"/><path d="M35 16 L21 34 H32 L29 48 L43 30 H32 Z" fill="%23FEF08A"/></svg>',
-  explosion: GAME_ASSETS.explosion,
+  ticket:
+    'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="tg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="%23FACC15"/><stop offset="100%" stop-color="%23F59E0B"/></linearGradient></defs><path d="M8 18 H56 V26 C52 26 49 29 49 32 C49 35 52 38 56 38 V46 H8 V38 C12 38 15 35 15 32 C15 29 12 26 8 26 Z" fill="url(%23tg)" stroke="%23FEF08A" stroke-width="2"/><polygon points="32,21 35,28 42,29 37,34 38,41 32,37 26,41 27,34 22,29 29,28" fill="%2378350F"/></svg>',
+  buildToken:
+    'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" fill="%232AABEE" stroke="%23E0F2FE" stroke-width="2"/><text x="32" y="40" text-anchor="middle" fill="%23FFFFFF" font-family="Arial" font-weight="bold" font-size="24">B</text></svg>',
 };
+
+const EXPLOSION_DATA_URI =
+  'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><radialGradient id="explosionGrad" cx="50%" cy="50%" r="50%" fx="50%" fy="50%"><stop offset="0%" style="stop-color:%2338BDF8;stop-opacity:1" /><stop offset="45%" style="stop-color:%23ff8800;stop-opacity:0.95" /><stop offset="100%" style="stop-color:%23ff0000;stop-opacity:0" /></radialGradient></defs><circle cx="50" cy="50" r="50" fill="url(%23explosionGrad)" /></svg>';
 
 interface MeteorEntity {
   id: number;
@@ -69,16 +108,29 @@ interface PowerUpEntity {
   speed: number;
   width: number;
   height: number;
-  type: 'life' | 'energy';
+  type: 'life' | 'shield';
+}
+
+function formatCountdownMs(ms: number): string {
+  const totalSec = Math.max(0, Math.ceil(ms / 1000));
+  const hours = Math.floor(totalSec / 3600);
+  const minutes = Math.floor((totalSec % 3600) / 60);
+  const seconds = totalSec % 60;
+  return [hours, minutes, seconds]
+    .map((v) => String(v).padStart(2, '0'))
+    .join(':');
 }
 
 export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
   telegramId,
+  currentBuildBalance,
+  onEarnBuildReward,
   onBack,
 }) => {
   const highScoreStorageKey = `build_space_explorer_best_${telegramId}`;
+  const ticketStorageKey = `build_space_game_tickets_v1_${telegramId}`;
 
-  const readBestScore = () => {
+  const readBestScore = (): number => {
     try {
       const raw = localStorage.getItem(highScoreStorageKey);
       const parsed = raw ? Number(raw) : 0;
@@ -88,13 +140,74 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
     }
   };
 
+  const readAndNormalizeTicketState = useCallback((): TicketStorageState => {
+    try {
+      const raw = localStorage.getItem(ticketStorageKey);
+      if (!raw) {
+        return { ticketsLeft: MAX_DAILY_TICKETS, cycleStartMs: null };
+      }
+      const parsed = JSON.parse(raw) as Partial<TicketStorageState>;
+      const cycleStartMs =
+        typeof parsed.cycleStartMs === 'number' &&
+        Number.isFinite(parsed.cycleStartMs)
+          ? parsed.cycleStartMs
+          : null;
+      let ticketsLeft =
+        typeof parsed.ticketsLeft === 'number' &&
+        Number.isFinite(parsed.ticketsLeft)
+          ? Math.max(0, Math.min(MAX_DAILY_TICKETS, Math.floor(parsed.ticketsLeft)))
+          : MAX_DAILY_TICKETS;
+
+      if (
+        cycleStartMs !== null &&
+        Date.now() - cycleStartMs >= TICKET_RESET_WINDOW_MS
+      ) {
+        const resetState: TicketStorageState = {
+          ticketsLeft: MAX_DAILY_TICKETS,
+          cycleStartMs: null,
+        };
+        localStorage.setItem(ticketStorageKey, JSON.stringify(resetState));
+        return resetState;
+      }
+
+      if (ticketsLeft >= MAX_DAILY_TICKETS) {
+        return { ticketsLeft: MAX_DAILY_TICKETS, cycleStartMs: null };
+      }
+
+      return {
+        ticketsLeft,
+        cycleStartMs: cycleStartMs ?? Date.now(),
+      };
+    } catch {
+      return { ticketsLeft: MAX_DAILY_TICKETS, cycleStartMs: null };
+    }
+  }, [ticketStorageKey]);
+
+  const writeTicketState = useCallback(
+    (next: TicketStorageState) => {
+      try {
+        localStorage.setItem(ticketStorageKey, JSON.stringify(next));
+      } catch {
+        // Ignore storage errors
+      }
+    },
+    [ticketStorageKey]
+  );
+
   const [isLoadingAssets, setIsLoadingAssets] = useState(true);
   const [loadingProgress, setLoadingProgress] = useState(0);
   const [resolvedSprites, setResolvedSprites] =
-    useState<Record<keyof typeof GAME_ASSETS, string>>(GAME_ASSETS);
+    useState<Record<AssetKey, string>>(LOCAL_WEBP_ASSETS);
+
+  const [ticketState, setTicketState] = useState<TicketStorageState>(() =>
+    readAndNormalizeTicketState()
+  );
+  const [nowMs, setNowMs] = useState(() => Date.now());
 
   const [score, setScore] = useState(0);
   const [bestScore, setBestScore] = useState<number>(readBestScore);
+  const [roundBuildEarned, setRoundBuildEarned] = useState(0);
+  const [lastCreditedBuild, setLastCreditedBuild] = useState(0);
   const [lives, setLives] = useState(3);
   const [gameRunning, setGameRunning] = useState(false);
   const [isGameOver, setIsGameOver] = useState(false);
@@ -109,14 +222,18 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
   const shieldRef = useRef<HTMLDivElement | null>(null);
   const starsLayerRef = useRef<HTMLDivElement | null>(null);
 
-  // Mutable game engine state refs for 60fps loop
+  // Mutable 60fps engine refs
   const gameRunningRef = useRef(false);
   const shieldActiveRef = useRef(false);
   const scoreRef = useRef(0);
+  const roundBuildRef = useRef(0);
+  const roundRewardCreditedRef = useRef(false);
   const livesRef = useRef(3);
   const playerPosRef = useRef({
     x: 0,
     y: 0,
+    targetX: 0,
+    targetY: 0,
     width: 56,
     height: 56,
     tilt: 0,
@@ -139,38 +256,71 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
     offsetY: 0,
   });
 
-  // Preload all sprites with fallback protection
+  // 1-second timer to refresh 24h ticket countdown & auto-refill 3 tickets
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setNowMs(Date.now());
+      setTicketState((prev) => {
+        if (
+          prev.cycleStartMs !== null &&
+          Date.now() - prev.cycleStartMs >= TICKET_RESET_WINDOW_MS
+        ) {
+          const reset: TicketStorageState = {
+            ticketsLeft: MAX_DAILY_TICKETS,
+            cycleStartMs: null,
+          };
+          writeTicketState(reset);
+          return reset;
+        }
+        return prev;
+      });
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [writeTicketState]);
+
+  const msUntilTicketReset =
+    ticketState.cycleStartMs !== null
+      ? Math.max(0, ticketState.cycleStartMs + TICKET_RESET_WINDOW_MS - nowMs)
+      : 0;
+
+  // Preload local .webp assets first -> fallback to remote sprite -> fallback to SVG Data-URI
   useEffect(() => {
     let isCancelled = false;
-    const keys = Object.keys(GAME_ASSETS) as Array<keyof typeof GAME_ASSETS>;
+    const keys = Object.keys(LOCAL_WEBP_ASSETS) as AssetKey[];
     const total = keys.length;
     let completed = 0;
-    const nextSprites: Record<keyof typeof GAME_ASSETS, string> = {
-      ...GAME_ASSETS,
+    const resolved: Record<AssetKey, string> = { ...LOCAL_WEBP_ASSETS };
+
+    const markLoaded = (key: AssetKey, finalSrc: string) => {
+      if (isCancelled) return;
+      resolved[key] = finalSrc;
+      completed += 1;
+      setLoadingProgress(Math.round((completed / total) * 100));
+      if (completed >= total) {
+        setResolvedSprites({ ...resolved });
+        window.setTimeout(() => {
+          if (!isCancelled) {
+            setIsLoadingAssets(false);
+          }
+        }, 180);
+      }
     };
 
     keys.forEach((key) => {
-      const img = new Image();
-      const handleDone = (useFallback: boolean) => {
-        if (isCancelled) return;
-        if (useFallback) {
-          nextSprites[key] = FALLBACK_ASSETS[key];
-        }
-        completed += 1;
-        setLoadingProgress(Math.round((completed / total) * 100));
-        if (completed >= total) {
-          setResolvedSprites({ ...nextSprites });
-          window.setTimeout(() => {
-            if (!isCancelled) {
-              setIsLoadingAssets(false);
-            }
-          }, 260);
+      const localImg = new Image();
+      localImg.onload = () => markLoaded(key, LOCAL_WEBP_ASSETS[key]);
+      localImg.onerror = () => {
+        const remoteUrl = REMOTE_FALLBACK_ASSETS[key];
+        if (remoteUrl) {
+          const remoteImg = new Image();
+          remoteImg.onload = () => markLoaded(key, remoteUrl);
+          remoteImg.onerror = () => markLoaded(key, SVG_FALLBACK_ASSETS[key]);
+          remoteImg.src = remoteUrl;
+        } else {
+          markLoaded(key, SVG_FALLBACK_ASSETS[key]);
         }
       };
-
-      img.onload = () => handleDone(false);
-      img.onerror = () => handleDone(true);
-      img.src = GAME_ASSETS[key];
+      localImg.src = LOCAL_WEBP_ASSETS[key];
     });
 
     return () => {
@@ -183,10 +333,10 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
     const layer = starsLayerRef.current;
     if (!layer) return;
     const gradients: string[] = [];
-    for (let i = 0; i < 95; i++) {
+    for (let i = 0; i < 110; i++) {
       const x = (Math.random() * 100).toFixed(1);
       const y = (Math.random() * 100).toFixed(1);
-      const size = (Math.random() * 1.8 + 1).toFixed(1);
+      const size = (Math.random() * 1.9 + 0.9).toFixed(1);
       const opacity = (Math.random() * 0.75 + 0.2).toFixed(2);
       gradients.push(
         `radial-gradient(${size}px ${size}px at ${x}% ${y}%, rgba(255,255,255,${opacity}), rgba(0,0,0,0))`
@@ -201,11 +351,11 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
     const { x, y, width, height, tilt } = playerPosRef.current;
     playerEl.style.left = `${x}px`;
     playerEl.style.top = `${y}px`;
-    playerEl.style.transform = `rotate(${tilt}deg)`;
+    playerEl.style.transform = `rotate(${tilt.toFixed(1)}deg)`;
 
     const shieldEl = shieldRef.current;
     if (shieldEl && shieldActiveRef.current) {
-      const shieldSize = Math.round(width * 1.38);
+      const shieldSize = Math.round(width * 1.42);
       shieldEl.style.width = `${shieldSize}px`;
       shieldEl.style.height = `${shieldSize}px`;
       shieldEl.style.left = `${x - (shieldSize - width) / 2}px`;
@@ -220,10 +370,10 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
       if (!container || !playerEl) return;
 
       const prevW = arenaSizeRef.current.width || container.clientWidth || 360;
-      const prevH = arenaSizeRef.current.height || container.clientHeight || 520;
+      const prevH = arenaSizeRef.current.height || container.clientHeight || 540;
 
       const width = container.clientWidth || 360;
-      const height = container.clientHeight || 520;
+      const height = container.clientHeight || 540;
       const pWidth = playerEl.offsetWidth || 56;
       const pHeight = playerEl.offsetHeight || 56;
 
@@ -241,14 +391,20 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
         playerPosRef.current = {
           x: nextX,
           y: nextY,
+          targetX: nextX,
+          targetY: nextY,
           width: pWidth,
           height: pHeight,
           tilt: 0,
         };
       } else {
+        const startX = width / 2 - pWidth / 2;
+        const startY = Math.max(20, height - pHeight - 36);
         playerPosRef.current = {
-          x: width / 2 - pWidth / 2,
-          y: Math.max(16, height - pHeight - 28),
+          x: startX,
+          y: startY,
+          targetX: startX,
+          targetY: startY,
           width: pWidth,
           height: pHeight,
           tilt: 0,
@@ -317,41 +473,54 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
     [highScoreStorageKey]
   );
 
-  const spawnExplosion = useCallback(
-    (x: number, y: number) => {
-      const container = containerRef.current;
-      if (!container) return;
-      const explosion = document.createElement('div');
-      const size = 64;
-      explosion.style.position = 'absolute';
-      explosion.style.width = `${size}px`;
-      explosion.style.height = `${size}px`;
-      explosion.style.left = `${x - size / 2}px`;
-      explosion.style.top = `${y - size / 2}px`;
-      explosion.style.backgroundImage = `url('${resolvedSprites.explosion}')`;
-      explosion.style.backgroundSize = 'contain';
-      explosion.style.backgroundRepeat = 'no-repeat';
-      explosion.style.pointerEvents = 'none';
-      explosion.style.zIndex = '18';
-      explosion.style.transition =
-        'transform 0.45s ease-out, opacity 0.45s ease-out';
-      explosion.style.transform = 'scale(0.2)';
-      explosion.style.opacity = '1';
-      container.appendChild(explosion);
+  const settleCurrentRoundBuildReward = useCallback((): number => {
+    if (roundRewardCreditedRef.current) {
+      return 0;
+    }
+    roundRewardCreditedRef.current = true;
+    const earned = Math.min(
+      MAX_BUILD_PER_ROUND,
+      Number(roundBuildRef.current.toFixed(2))
+    );
+    if (earned > 0) {
+      onEarnBuildReward(earned);
+    }
+    setLastCreditedBuild(earned);
+    return earned;
+  }, [onEarnBuildReward]);
 
-      requestAnimationFrame(() => {
-        explosion.style.transform = 'scale(1.55)';
-        explosion.style.opacity = '0';
-      });
+  const spawnExplosion = useCallback((x: number, y: number) => {
+    const container = containerRef.current;
+    if (!container) return;
+    const explosion = document.createElement('div');
+    const size = 68;
+    explosion.style.position = 'absolute';
+    explosion.style.width = `${size}px`;
+    explosion.style.height = `${size}px`;
+    explosion.style.left = `${x - size / 2}px`;
+    explosion.style.top = `${y - size / 2}px`;
+    explosion.style.backgroundImage = `url('${EXPLOSION_DATA_URI}')`;
+    explosion.style.backgroundSize = 'contain';
+    explosion.style.backgroundRepeat = 'no-repeat';
+    explosion.style.pointerEvents = 'none';
+    explosion.style.zIndex = '18';
+    explosion.style.transition =
+      'transform 0.42s ease-out, opacity 0.42s ease-out';
+    explosion.style.transform = 'scale(0.2)';
+    explosion.style.opacity = '1';
+    container.appendChild(explosion);
 
-      window.setTimeout(() => {
-        if (explosion.parentNode === container) {
-          container.removeChild(explosion);
-        }
-      }, 460);
-    },
-    [resolvedSprites.explosion]
-  );
+    requestAnimationFrame(() => {
+      explosion.style.transform = 'scale(1.6)';
+      explosion.style.opacity = '0';
+    });
+
+    window.setTimeout(() => {
+      if (explosion.parentNode === container) {
+        container.removeChild(explosion);
+      }
+    }, 440);
+  }, []);
 
   const spawnFloatingText = useCallback(
     (x: number, y: number, label: string, colorHex: string) => {
@@ -363,20 +532,20 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
       effect.style.left = `${x}px`;
       effect.style.top = `${y}px`;
       effect.style.color = colorHex;
-      effect.style.fontSize = '15px';
+      effect.style.fontSize = '14px';
       effect.style.fontWeight = '800';
       effect.style.fontFamily = "'JetBrains Mono', monospace";
       effect.style.transform = 'translate(-50%, -50%)';
       effect.style.zIndex = '22';
       effect.style.pointerEvents = 'none';
-      effect.style.textShadow = '0 2px 8px rgba(0,0,0,0.85)';
+      effect.style.textShadow = '0 2px 8px rgba(0,0,0,0.9)';
       effect.style.transition =
-        'transform 0.5s ease-out, opacity 0.5s ease-out';
+        'transform 0.48s ease-out, opacity 0.48s ease-out';
       effect.style.opacity = '1';
       container.appendChild(effect);
 
       requestAnimationFrame(() => {
-        effect.style.transform = 'translate(-50%, -170%)';
+        effect.style.transform = 'translate(-50%, -175%)';
         effect.style.opacity = '0';
       });
 
@@ -384,7 +553,7 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
         if (effect.parentNode === container) {
           container.removeChild(effect);
         }
-      }, 520);
+      }, 500);
     },
     []
   );
@@ -404,39 +573,49 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
     }, 5000);
   }, [syncPlayerDom]);
 
-  const endGame = useCallback(() => {
+  const finishRound = useCallback(() => {
     gameRunningRef.current = false;
     setGameRunning(false);
     setFinalScore(scoreRef.current);
     updateBestScoreIfNeeded(scoreRef.current);
+    settleCurrentRoundBuildReward();
     setIsGameOver(true);
-  }, [updateBestScoreIfNeeded]);
+  }, [settleCurrentRoundBuildReward, updateBestScoreIfNeeded]);
 
-  const resetGame = useCallback(() => {
-    gameRunningRef.current = false;
-    setGameRunning(false);
-    setIsGameOver(false);
+  const startNewRoundWithTicket = useCallback(() => {
+    const currentTickets = readAndNormalizeTicketState();
+    if (currentTickets.ticketsLeft <= 0) {
+      setTicketState(currentTickets);
+      return;
+    }
+
+    const nextTicketState: TicketStorageState = {
+      ticketsLeft: currentTickets.ticketsLeft - 1,
+      cycleStartMs: currentTickets.cycleStartMs ?? Date.now(),
+    };
+    writeTicketState(nextTicketState);
+    setTicketState(nextTicketState);
+
     clearDynamicEntities();
     scoreRef.current = 0;
+    roundBuildRef.current = 0;
+    roundRewardCreditedRef.current = false;
     livesRef.current = 3;
     setScore(0);
-    setLives(3);
-    setScreenShake('none');
-    measureArenaAndInitPlayer(false);
-  }, [clearDynamicEntities, measureArenaAndInitPlayer]);
-
-  const startGame = useCallback(() => {
-    clearDynamicEntities();
-    scoreRef.current = 0;
-    livesRef.current = 3;
-    setScore(0);
+    setRoundBuildEarned(0);
+    setLastCreditedBuild(0);
     setLives(3);
     setIsGameOver(false);
     setScreenShake('none');
     measureArenaAndInitPlayer(false);
     gameRunningRef.current = true;
     setGameRunning(true);
-  }, [clearDynamicEntities, measureArenaAndInitPlayer]);
+  }, [
+    clearDynamicEntities,
+    measureArenaAndInitPlayer,
+    readAndNormalizeTicketState,
+    writeTicketState,
+  ]);
 
   // Spawning and 60fps loop when gameRunning is true
   useEffect(() => {
@@ -451,7 +630,7 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
       if (!container) return;
 
       const { width: arenaW } = arenaSizeRef.current;
-      const sizePx = Math.round(34 + Math.random() * 26);
+      const sizePx = Math.round(34 + Math.random() * 24);
       const x = Math.random() * Math.max(12, arenaW - sizePx);
 
       const el = document.createElement('div');
@@ -469,14 +648,16 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
       el.style.willChange = 'transform, top';
       container.appendChild(el);
 
+      // Gentle progressive speed increase as score rises
+      const difficultyBoost = Math.min(2.2, scoreRef.current / 180);
       meteorsRef.current.push({
         id: entityCounter++,
         el,
         x,
         y: -(sizePx + 10),
-        speed: 3 + Math.random() * 3.8,
+        speed: 2.8 + Math.random() * 3.2 + difficultyBoost,
         rotation: 0,
-        rotationSpeed: (Math.random() - 0.5) * 9,
+        rotationSpeed: (Math.random() - 0.5) * 8.5,
         width: sizePx,
         height: sizePx,
       });
@@ -488,7 +669,7 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
       if (!container) return;
 
       const { width: arenaW } = arenaSizeRef.current;
-      const sizePx = 34;
+      const sizePx = 36;
       const x = Math.random() * Math.max(12, arenaW - sizePx);
 
       const el = document.createElement('div');
@@ -503,7 +684,7 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
       el.style.backgroundPosition = 'center';
       el.style.zIndex = '7';
       el.style.pointerEvents = 'none';
-      el.style.filter = 'drop-shadow(0 0 8px rgba(250, 204, 21, 0.55))';
+      el.style.filter = 'drop-shadow(0 0 10px rgba(250, 204, 21, 0.6))';
       container.appendChild(el);
 
       starsRef.current.push({
@@ -511,21 +692,21 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
         el,
         x,
         y: -44,
-        speed: 2.2 + Math.random() * 2.5,
+        speed: 2.3 + Math.random() * 2.2,
         width: sizePx,
         height: sizePx,
       });
     };
 
     const spawnPowerUp = () => {
-      if (!gameRunningRef.current || Math.random() > 0.45) return;
+      if (!gameRunningRef.current || Math.random() > 0.48) return;
       const container = containerRef.current;
       if (!container) return;
 
       const { width: arenaW } = arenaSizeRef.current;
       const sizePx = 36;
       const x = Math.random() * Math.max(12, arenaW - sizePx);
-      const type: 'life' | 'energy' = Math.random() > 0.5 ? 'life' : 'energy';
+      const type: 'life' | 'shield' = Math.random() > 0.5 ? 'life' : 'shield';
 
       const el = document.createElement('div');
       el.style.position = 'absolute';
@@ -534,7 +715,7 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
       el.style.left = `${x}px`;
       el.style.top = '-46px';
       el.style.backgroundImage = `url('${
-        type === 'life' ? resolvedSprites.life : resolvedSprites.energy
+        type === 'life' ? resolvedSprites.life : resolvedSprites.shield
       }')`;
       el.style.backgroundSize = 'contain';
       el.style.backgroundRepeat = 'no-repeat';
@@ -543,8 +724,8 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
       el.style.pointerEvents = 'none';
       el.style.filter =
         type === 'life'
-          ? 'drop-shadow(0 0 10px rgba(244, 63, 94, 0.6))'
-          : 'drop-shadow(0 0 10px rgba(56, 189, 248, 0.7))';
+          ? 'drop-shadow(0 0 10px rgba(244, 63, 94, 0.65))'
+          : 'drop-shadow(0 0 10px rgba(56, 189, 248, 0.75))';
       container.appendChild(el);
 
       powerUpsRef.current.push({
@@ -552,7 +733,7 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
         el,
         x,
         y: -46,
-        speed: 1.6 + Math.random() * 1.8,
+        speed: 1.7 + Math.random() * 1.6,
         width: sizePx,
         height: sizePx,
         type,
@@ -567,10 +748,9 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
       x2: number,
       y2: number,
       w2: number,
-      h2: number
+      h2: number,
+      pad = 6
     ) => {
-      // Slightly forgiving hitbox padding (6px) for fairer feel
-      const pad = 6;
       return (
         x1 + pad < x2 + w2 - pad &&
         x1 + w1 - pad > x2 + pad &&
@@ -583,26 +763,42 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
       if (!gameRunningRef.current) return;
       const container = containerRef.current;
       const { width: arenaW, height: arenaH } = arenaSizeRef.current;
+      const p = playerPosRef.current;
 
-      // Keyboard movement support
+      // Keyboard input updates targetX/targetY
       const keys = activeKeysRef.current;
-      const moveStep = 5.5;
-      let dx = 0;
-      let dy = 0;
-      if (keys.has('ArrowLeft') || keys.has('a') || keys.has('A')) dx -= moveStep;
-      if (keys.has('ArrowRight') || keys.has('d') || keys.has('D')) dx += moveStep;
-      if (keys.has('ArrowUp') || keys.has('w') || keys.has('W')) dy -= moveStep;
-      if (keys.has('ArrowDown') || keys.has('s') || keys.has('S')) dy += moveStep;
+      const moveStep = 6.2;
+      let keyDx = 0;
+      let keyDy = 0;
+      if (keys.has('ArrowLeft') || keys.has('a') || keys.has('A'))
+        keyDx -= moveStep;
+      if (keys.has('ArrowRight') || keys.has('d') || keys.has('D'))
+        keyDx += moveStep;
+      if (keys.has('ArrowUp') || keys.has('w') || keys.has('W'))
+        keyDy -= moveStep;
+      if (keys.has('ArrowDown') || keys.has('s') || keys.has('S'))
+        keyDy += moveStep;
 
-      if (dx !== 0 || dy !== 0) {
-        const p = playerPosRef.current;
-        p.x = Math.max(0, Math.min(arenaW - p.width, p.x + dx));
-        p.y = Math.max(0, Math.min(arenaH - p.height, p.y + dy));
-        p.tilt = dx * 2.5;
-        syncPlayerDom();
+      if (keyDx !== 0 || keyDy !== 0) {
+        p.targetX = Math.max(0, Math.min(arenaW - p.width, p.targetX + keyDx));
+        p.targetY = Math.max(
+          48,
+          Math.min(arenaH - p.height, p.targetY + keyDy)
+        );
       }
 
-      const p = playerPosRef.current;
+      // Silky-smooth interpolation towards target position for effortless control
+      const diffX = p.targetX - p.x;
+      const diffY = p.targetY - p.y;
+      if (Math.abs(diffX) > 0.1 || Math.abs(diffY) > 0.1) {
+        p.x += diffX * 0.34;
+        p.y += diffY * 0.34;
+        p.tilt = Math.max(-24, Math.min(24, diffX * 0.85));
+        syncPlayerDom();
+      } else if (Math.abs(p.tilt) > 0.2) {
+        p.tilt *= 0.82;
+        syncPlayerDom();
+      }
 
       // 1. Update meteors
       for (let i = meteorsRef.current.length - 1; i >= 0; i--) {
@@ -621,7 +817,8 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
             m.x,
             m.y,
             m.width,
-            m.height
+            m.height,
+            7
           )
         ) {
           spawnExplosion(m.x + m.width / 2, m.y + m.height / 2);
@@ -634,7 +831,7 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
             spawnFloatingText(
               m.x + m.width / 2,
               m.y + m.height / 2,
-              'Blocked!',
+              'SHIELD BLOCK',
               '#38BDF8'
             );
             continue;
@@ -644,11 +841,11 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
           setLives(livesRef.current);
 
           setScreenShake('right');
-          window.setTimeout(() => setScreenShake('left'), 50);
-          window.setTimeout(() => setScreenShake('none'), 110);
+          window.setTimeout(() => setScreenShake('left'), 45);
+          window.setTimeout(() => setScreenShake('none'), 100);
 
           if (livesRef.current <= 0) {
-            endGame();
+            finishRound();
             return;
           }
           continue;
@@ -662,7 +859,7 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
         }
       }
 
-      // 2. Update collectible stars
+      // 2. Update collectible stars (+10 Score & +0.5 BUILD up to 5 BUILD max per round)
       for (let i = starsRef.current.length - 1; i >= 0; i--) {
         const s = starsRef.current[i];
         s.y += s.speed;
@@ -677,23 +874,39 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
             s.x,
             s.y,
             s.width,
-            s.height
+            s.height,
+            2
           )
         ) {
           scoreRef.current += 10;
           setScore(scoreRef.current);
           updateBestScoreIfNeeded(scoreRef.current);
 
+          const prevBuild = roundBuildRef.current;
+          const nextBuild = Math.min(
+            MAX_BUILD_PER_ROUND,
+            Number((prevBuild + BUILD_PER_STAR).toFixed(2))
+          );
+          roundBuildRef.current = nextBuild;
+          setRoundBuildEarned(nextBuild);
+
           if (container && s.el.parentNode === container) {
             container.removeChild(s.el);
           }
           starsRef.current.splice(i, 1);
 
+          const floatingLabel =
+            prevBuild < MAX_BUILD_PER_ROUND
+              ? `+${BUILD_PER_STAR} BUILD`
+              : '+10 PTS';
+          const floatingColor =
+            prevBuild < MAX_BUILD_PER_ROUND ? '#38BDF8' : '#FACC15';
+
           spawnFloatingText(
             s.x + s.width / 2,
             s.y + s.height / 2,
-            '+10',
-            '#FACC15'
+            floatingLabel,
+            floatingColor
           );
           continue;
         }
@@ -721,16 +934,17 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
             pw.x,
             pw.y,
             pw.width,
-            pw.height
+            pw.height,
+            2
           )
         ) {
           if (pw.type === 'life') {
-            livesRef.current += 1;
+            livesRef.current = Math.min(5, livesRef.current + 1);
             setLives(livesRef.current);
             spawnFloatingText(
               pw.x + pw.width / 2,
               pw.y + pw.height / 2,
-              'Life +1',
+              'LIFE +1',
               '#FB7185'
             );
           } else {
@@ -738,7 +952,7 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
             spawnFloatingText(
               pw.x + pw.width / 2,
               pw.y + pw.height / 2,
-              'Shield!',
+              'SHIELD 5s!',
               '#38BDF8'
             );
           }
@@ -761,9 +975,9 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
       animFrameId = requestAnimationFrame(tick);
     };
 
-    const meteorTimer = window.setInterval(spawnMeteor, 780);
-    const starTimer = window.setInterval(spawnStar, 1350);
-    const powerUpTimer = window.setInterval(spawnPowerUp, 6500);
+    const meteorTimer = window.setInterval(spawnMeteor, 820);
+    const starTimer = window.setInterval(spawnStar, 1250);
+    const powerUpTimer = window.setInterval(spawnPowerUp, 6200);
     animFrameId = requestAnimationFrame(tick);
 
     return () => {
@@ -774,11 +988,11 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
     };
   }, [
     activateEnergyShield,
-    endGame,
+    finishRound,
     gameRunning,
-    resolvedSprites.energy,
     resolvedSprites.life,
     resolvedSprites.meteor,
+    resolvedSprites.shield,
     resolvedSprites.star,
     spawnExplosion,
     spawnFloatingText,
@@ -786,17 +1000,13 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
     updateBestScoreIfNeeded,
   ]);
 
-  // Keyboard listeners for desktop convenience
+  // Keyboard listeners
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       activeKeysRef.current.add(e.key);
     };
     const onKeyUp = (e: KeyboardEvent) => {
       activeKeysRef.current.delete(e.key);
-      if (playerPosRef.current.tilt !== 0) {
-        playerPosRef.current.tilt = 0;
-        syncPlayerDom();
-      }
     };
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
@@ -804,13 +1014,19 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
     };
-  }, [syncPlayerDom]);
+  }, []);
 
-  // Unified pointer (touch + mouse drag) handler inside game arena
+  // Effortless relative touch / pointer drag anywhere on the arena
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!gameRunningRef.current) return;
     const container = containerRef.current;
     if (!container) return;
+
+    try {
+      container.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore if pointer capture is unsupported
+    }
 
     const rect = container.getBoundingClientRect();
     const localX = e.clientX - rect.left;
@@ -820,8 +1036,8 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
     pointerDragRef.current = {
       active: true,
       pointerId: e.pointerId,
-      offsetX: localX - (p.x + p.width / 2),
-      offsetY: localY - (p.y + p.height / 2),
+      offsetX: localX - p.targetX,
+      offsetY: localY - p.targetY,
     };
   };
 
@@ -842,80 +1058,118 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
     const p = playerPosRef.current;
     const { width: arenaW, height: arenaH } = arenaSizeRef.current;
 
-    const targetCenterX = localX - pointerDragRef.current.offsetX;
-    const targetCenterY = localY - pointerDragRef.current.offsetY;
-
-    const nextX = Math.max(
+    const nextTargetX = Math.max(
       0,
-      Math.min(arenaW - p.width, targetCenterX - p.width / 2)
+      Math.min(arenaW - p.width, localX - pointerDragRef.current.offsetX)
     );
-    const nextY = Math.max(
-      0,
-      Math.min(arenaH - p.height, targetCenterY - p.height / 2)
+    const nextTargetY = Math.max(
+      48,
+      Math.min(arenaH - p.height - 6, localY - pointerDragRef.current.offsetY)
     );
 
-    const deltaX = nextX - p.x;
-    p.x = nextX;
-    p.y = nextY;
-    p.tilt = Math.max(-22, Math.min(22, deltaX * 1.4));
-    syncPlayerDom();
+    p.targetX = nextTargetX;
+    p.targetY = nextTargetY;
   };
 
   const handlePointerUpOrCancel = (e: React.PointerEvent<HTMLDivElement>) => {
     if (pointerDragRef.current.pointerId === e.pointerId) {
       pointerDragRef.current.active = false;
       pointerDragRef.current.pointerId = null;
-      playerPosRef.current.tilt = 0;
-      syncPlayerDom();
     }
+  };
+
+  const handleExitToWallet = () => {
+    if (gameRunningRef.current && roundBuildRef.current > 0) {
+      settleCurrentRoundBuildReward();
+    }
+    clearDynamicEntities();
+    onBack();
   };
 
   return (
     <section
       aria-label="Space Explorer Galactic Adventure"
-      className="min-h-screen w-full flex flex-col bg-[#131722] text-[#F8FAFC] select-none overflow-hidden"
+      className="h-[100dvh] w-full flex flex-col bg-[#131722] text-[#F8FAFC] select-none overflow-hidden"
     >
-      {/* Top App Bar matching BUILD Wallet aesthetic */}
-      <header className="relative z-30 px-4 pt-3.5 pb-3 bg-[#131722]/95 border-b border-white/[0.08] backdrop-blur-md">
-        <div className="max-w-2xl mx-auto flex items-center justify-between gap-3">
+      {/* Compact Top App Header — all action buttons stay up here so the gameplay arena has ZERO intrusive controls */}
+      <header className="relative z-30 px-3.5 py-2.5 bg-[#131722]/95 border-b border-white/[0.08] backdrop-blur-md shrink-0">
+        <div className="max-w-2xl mx-auto flex items-center justify-between gap-2">
           <button
             type="button"
-            onClick={() => {
-              clearDynamicEntities();
-              onBack();
-            }}
-            className="h-9 px-3.5 rounded-xl bg-[#1C2230] hover:bg-[#242C3D] border border-white/10 text-xs font-semibold text-white flex items-center gap-2 transition-all active:scale-95 shrink-0"
+            onClick={handleExitToWallet}
+            className="h-9 px-3 rounded-xl bg-[#1C2230] hover:bg-[#242C3D] border border-white/10 text-xs font-semibold text-white flex items-center gap-1.5 transition-all active:scale-95 shrink-0"
           >
             <ArrowLeft className="w-4 h-4 text-[#38BDF8]" />
-            <span>Back to Wallet</span>
+            <span>Wallet</span>
           </button>
 
-          <div className="flex items-center gap-2 min-w-0">
-            <Sparkles className="w-4 h-4 text-[#38BDF8] shrink-0" />
-            <h1 className="font-display text-sm sm:text-base font-bold text-white truncate">
-              Space Explorer
-            </h1>
-          </div>
+          {/* Daily Tickets Pill (3 Tickets / 24h) + Wallet BUILD Balance */}
+          <div className="flex items-center gap-2">
+            <div
+              title="3 Tickets every 24 hours"
+              className="h-9 px-2.5 rounded-xl bg-[#1C2230] border border-amber-400/25 flex items-center gap-1.5 text-xs font-semibold"
+            >
+              <img
+                src={resolvedSprites.ticket}
+                alt="Ticket"
+                referrerPolicy="no-referrer"
+                className="w-4 h-4 object-contain"
+              />
+              <span className="font-mono-num text-amber-300 font-bold">
+                {ticketState.ticketsLeft}/{MAX_DAILY_TICKETS}
+              </span>
+              {ticketState.ticketsLeft < MAX_DAILY_TICKETS &&
+                msUntilTicketReset > 0 && (
+                  <span className="font-mono-num text-[10px] text-slate-400 hidden sm:inline">
+                    ({formatCountdownMs(msUntilTicketReset)})
+                  </span>
+                )}
+            </div>
 
-          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#1C2230] border border-white/10 text-xs font-semibold shrink-0">
-            <Trophy className="w-3.5 h-3.5 text-amber-400" />
-            <span className="text-slate-400 text-[11px]">Best</span>
-            <span className="font-mono-num text-white font-bold">
-              {bestScore}
-            </span>
+            <div className="h-9 px-2.5 rounded-xl bg-[#1C2230] border border-[#38BDF8]/25 flex items-center gap-1.5 text-xs font-semibold">
+              <img
+                src={resolvedSprites.buildToken}
+                alt="BUILD"
+                referrerPolicy="no-referrer"
+                className="w-4 h-4 rounded-full object-cover"
+              />
+              <span className="font-mono-num text-white font-bold">
+                {currentBuildBalance.toLocaleString('en-US', {
+                  maximumFractionDigits: 1,
+                })}
+              </span>
+              <span className="text-[10px] text-[#38BDF8] font-bold">
+                BUILD
+              </span>
+            </div>
+
+            {/* Tiny End-Round Button ONLY in top bar while playing so bottom screen stays 100% clear */}
+            {gameRunning && (
+              <button
+                type="button"
+                onClick={finishRound}
+                title="Finish Round & Claim BUILD"
+                className="h-9 px-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 text-xs font-semibold flex items-center gap-1 transition-all active:scale-95"
+              >
+                <Square className="w-3 h-3 fill-current" />
+                <span className="hidden sm:inline">Finish</span>
+              </button>
+            )}
           </div>
         </div>
       </header>
 
-      {/* Main Galactic Game Arena */}
-      <div className="relative flex-1 flex flex-col max-w-2xl w-full mx-auto px-3 sm:px-4 py-3">
+      {/* Full-Height Obstacle-Free Galactic Arena */}
+      <div className="relative flex-1 flex flex-col max-w-2xl w-full mx-auto p-2.5 sm:p-3.5 min-h-0">
         <div
           ref={containerRef}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUpOrCancel}
           onPointerCancel={handlePointerUpOrCancel}
-          className={`relative flex-1 w-full min-h-[470px] rounded-3xl overflow-hidden border border-white/[0.1] shadow-[0_20px_50px_rgba(0,0,0,0.65)] touch-none bg-[radial-gradient(ellipse_at_center,#0F1C3F_0%,#070B19_65%,#03050C_100%)] transition-transform duration-75 ${
+          className={`relative flex-1 w-full rounded-3xl overflow-hidden border border-white/[0.1] shadow-[0_20px_50px_rgba(0,0,0,0.65)] touch-none bg-[radial-gradient(ellipse_at_center,#0F1C3F_0%,#070B19_65%,#03050C_100%)] transition-transform duration-75 ${
+            gameRunning ? 'cursor-grab active:cursor-grabbing' : ''
+          } ${
             screenShake === 'right'
               ? 'translate-x-2'
               : screenShake === 'left'
@@ -927,52 +1181,78 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
           <div
             ref={starsLayerRef}
             aria-hidden="true"
-            className="absolute inset-0 pointer-events-none opacity-85 animate-pulse"
+            className="absolute inset-0 pointer-events-none opacity-85"
           />
 
-          {/* Subtle Nebula Glow */}
+          {/* Subtle Cosmic Nebula Glow */}
           <div
             aria-hidden="true"
             className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-96 h-56 rounded-full bg-[#2AABEE]/15 blur-3xl"
           />
 
-          {/* Top In-Game HUD (Score, Shield Indicator & Lives) */}
-          <div className="absolute top-3.5 inset-x-3.5 z-20 flex items-center justify-between pointer-events-none">
-            {/* Score Panel */}
-            <div className="px-3.5 py-2 rounded-2xl bg-[#131722]/85 backdrop-blur-md border border-white/15 flex items-center gap-2.5 shadow-lg">
+          {/* Top Non-Intrusive In-Game HUD (pointer-events-none so it never blocks dragging) */}
+          <div className="absolute top-3 inset-x-3 z-20 flex items-center justify-between gap-2 pointer-events-none">
+            {/* Score Pill */}
+            <div className="px-3 py-1.5 rounded-2xl bg-[#131722]/80 backdrop-blur-md border border-white/12 flex items-center gap-2 shadow-lg">
               <img
                 src={resolvedSprites.star}
-                alt="Star Score"
+                alt="Score"
                 referrerPolicy="no-referrer"
-                className="w-5 h-5 object-contain"
+                className="w-4 h-4 object-contain"
               />
-              <div className="flex items-baseline gap-1.5">
-                <span className="text-[11px] font-medium text-slate-400">
-                  Score
-                </span>
-                <span className="font-mono-num text-base sm:text-lg font-extrabold text-white">
-                  {score}
-                </span>
+              <span className="font-mono-num text-sm sm:text-base font-extrabold text-white">
+                {score}
+              </span>
+            </div>
+
+            {/* Live Round BUILD Earnings Meter (Max 5 BUILD / Round) */}
+            <div className="px-3 py-1.5 rounded-2xl bg-[#131722]/85 backdrop-blur-md border border-[#38BDF8]/30 flex items-center gap-2 shadow-lg">
+              <img
+                src={resolvedSprites.buildToken}
+                alt="BUILD Reward"
+                referrerPolicy="no-referrer"
+                className="w-4 h-4 rounded-full object-cover"
+              />
+              <div className="flex flex-col">
+                <div className="flex items-center gap-1 leading-none">
+                  <span className="font-mono-num text-xs sm:text-sm font-extrabold text-[#38BDF8]">
+                    +{roundBuildEarned.toFixed(1)}
+                  </span>
+                  <span className="text-[10px] font-semibold text-slate-400">
+                    / {MAX_BUILD_PER_ROUND} BUILD
+                  </span>
+                </div>
+                <div className="w-20 h-1 rounded-full bg-white/10 overflow-hidden mt-1">
+                  <div
+                    style={{
+                      width: `${Math.min(
+                        100,
+                        (roundBuildEarned / MAX_BUILD_PER_ROUND) * 100
+                      )}%`,
+                    }}
+                    className="h-full bg-gradient-to-r from-[#2AABEE] to-emerald-400 transition-all duration-150"
+                  />
+                </div>
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            {/* Shield + Lives Pill */}
+            <div className="flex items-center gap-1.5">
               {shieldActive && (
-                <div className="px-3 py-2 rounded-2xl bg-[#0EA5E9]/25 backdrop-blur-md border border-[#38BDF8]/50 flex items-center gap-1.5 text-xs font-bold text-[#38BDF8] animate-pulse">
-                  <Shield className="w-4 h-4" />
-                  <span>Shield Active</span>
+                <div className="px-2.5 py-1.5 rounded-2xl bg-[#0EA5E9]/25 backdrop-blur-md border border-[#38BDF8]/50 flex items-center gap-1 text-[11px] font-bold text-[#38BDF8] animate-pulse">
+                  <Shield className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">5s</span>
                 </div>
               )}
 
-              {/* Lives Panel */}
-              <div className="px-3.5 py-2 rounded-2xl bg-[#131722]/85 backdrop-blur-md border border-white/15 flex items-center gap-2 shadow-lg">
+              <div className="px-3 py-1.5 rounded-2xl bg-[#131722]/80 backdrop-blur-md border border-white/12 flex items-center gap-1.5 shadow-lg">
                 <img
                   src={resolvedSprites.life}
                   alt="Lives"
                   referrerPolicy="no-referrer"
-                  className="w-5 h-5 object-contain"
+                  className="w-4 h-4 object-contain"
                 />
-                <span className="font-mono-num text-base sm:text-lg font-extrabold text-white">
+                <span className="font-mono-num text-sm sm:text-base font-extrabold text-white">
                   {lives}
                 </span>
               </div>
@@ -985,7 +1265,7 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
             style={{
               backgroundImage: `url('${resolvedSprites.player}')`,
             }}
-            className="absolute w-14 h-14 bg-contain bg-no-repeat bg-center z-10 pointer-events-none transition-transform duration-75 drop-shadow-[0_0_12px_rgba(56,189,248,0.85)]"
+            className="absolute w-14 h-14 bg-contain bg-no-repeat bg-center z-10 pointer-events-none drop-shadow-[0_0_12px_rgba(56,189,248,0.85)]"
           />
 
           {/* Energy Shield Ring around Player */}
@@ -996,40 +1276,134 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
             />
           )}
 
-          {/* Touch Drag Guidance Pill at bottom when playing */}
-          {gameRunning && (
-            <div className="absolute bottom-20 inset-x-0 z-15 flex justify-center pointer-events-none">
-              <div className="px-5 py-2 rounded-full bg-white/[0.06] border border-white/[0.1] backdrop-blur-sm text-[11px] font-medium text-slate-300/85">
-                Drag anywhere to pilot your spaceship
+          {/* Pre-Game Launch Overlay (ONLY visible before starting so zero buttons clutter the screen during play) */}
+          {!gameRunning && !isGameOver && !isLoadingAssets && (
+            <div className="absolute inset-0 z-25 bg-[#080C16]/75 backdrop-blur-sm flex flex-col items-center justify-center p-5 text-center">
+              <div className="w-full max-w-xs rounded-3xl bg-[#1C2230]/95 border border-white/12 p-5 space-y-4 shadow-[0_20px_50px_rgba(0,0,0,0.75)]">
+                <div className="flex items-center justify-center gap-3">
+                  <div className="w-14 h-14 rounded-2xl bg-[#2AABEE]/15 border border-[#38BDF8]/35 flex items-center justify-center">
+                    <img
+                      src={resolvedSprites.player}
+                      alt="Spaceship"
+                      referrerPolicy="no-referrer"
+                      className="w-10 h-10 object-contain drop-shadow-[0_4px_10px_rgba(56,189,248,0.6)]"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <h2 className="font-display text-xl font-extrabold text-white tracking-tight">
+                    Space Explorer
+                  </h2>
+                  <p className="text-xs text-slate-300 leading-relaxed">
+                    Slide your finger anywhere to pilot your ship, dodge meteors,
+                    and collect stars to earn up to{' '}
+                    <span className="font-mono-num font-bold text-[#38BDF8]">
+                      5 BUILD
+                    </span>{' '}
+                    per round.
+                  </p>
+                </div>
+
+                {/* Tickets & Round Cap Summary */}
+                <div className="grid grid-cols-2 gap-2 text-left">
+                  <div className="rounded-2xl bg-[#131722] border border-white/[0.07] p-2.5 flex items-center gap-2">
+                    <img
+                      src={resolvedSprites.ticket}
+                      alt="Ticket"
+                      referrerPolicy="no-referrer"
+                      className="w-6 h-6 object-contain shrink-0"
+                    />
+                    <div className="min-w-0">
+                      <span className="text-[10px] text-slate-400 block">
+                        Daily Tickets
+                      </span>
+                      <span className="font-mono-num text-xs font-extrabold text-amber-300">
+                        {ticketState.ticketsLeft} / {MAX_DAILY_TICKETS} Left
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="rounded-2xl bg-[#131722] border border-white/[0.07] p-2.5 flex items-center gap-2">
+                    <img
+                      src={resolvedSprites.buildToken}
+                      alt="BUILD"
+                      referrerPolicy="no-referrer"
+                      className="w-6 h-6 rounded-full object-cover shrink-0"
+                    />
+                    <div className="min-w-0">
+                      <span className="text-[10px] text-slate-400 block">
+                        Max Reward
+                      </span>
+                      <span className="font-mono-num text-xs font-extrabold text-[#38BDF8]">
+                        {MAX_BUILD_PER_ROUND} BUILD / Round
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 24h Ticket Refill Countdown if < 3 tickets */}
+                {ticketState.ticketsLeft < MAX_DAILY_TICKETS &&
+                  msUntilTicketReset > 0 && (
+                    <div className="rounded-xl bg-amber-500/10 border border-amber-400/25 px-3 py-2 flex items-center justify-between text-xs">
+                      <span className="text-amber-200/90 flex items-center gap-1.5">
+                        <Clock className="w-3.5 h-3.5 text-amber-400" />
+                        <span>Next 3 Tickets Refill</span>
+                      </span>
+                      <span className="font-mono-num font-bold text-amber-300">
+                        {formatCountdownMs(msUntilTicketReset)}
+                      </span>
+                    </div>
+                  )}
+
+                {/* Launch Button */}
+                <button
+                  type="button"
+                  onClick={startNewRoundWithTicket}
+                  disabled={ticketState.ticketsLeft <= 0}
+                  className={`w-full h-12 rounded-2xl font-display text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all active:scale-95 ${
+                    ticketState.ticketsLeft > 0
+                      ? 'bg-gradient-to-r from-[#2AABEE] to-[#0284C7] text-white shadow-[0_10px_24px_rgba(42,171,238,0.38)] hover:brightness-110'
+                      : 'bg-[#131722] text-slate-500 border border-white/10 cursor-not-allowed'
+                  }`}
+                >
+                  {ticketState.ticketsLeft > 0 ? (
+                    <>
+                      <Play className="w-4 h-4 fill-current" />
+                      <span>Start Mission (1 Ticket)</span>
+                    </>
+                  ) : (
+                    <>
+                      <Ticket className="w-4 h-4" />
+                      <span>
+                        Refills in {formatCountdownMs(msUntilTicketReset)}
+                      </span>
+                    </>
+                  )}
+                </button>
+
+                {/* Quick Item Guide */}
+                <div className="pt-1 flex items-center justify-center gap-4 text-[11px] text-slate-400">
+                  <span className="inline-flex items-center gap-1">
+                    <img
+                      src={resolvedSprites.star}
+                      alt="Star"
+                      className="w-3.5 h-3.5 object-contain"
+                    />
+                    <span>+0.5 BUILD</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <Heart className="w-3.5 h-3.5 text-rose-400" />
+                    <span>+1 Life</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <Shield className="w-3.5 h-3.5 text-[#38BDF8]" />
+                    <span>5s Shield</span>
+                  </span>
+                </div>
               </div>
             </div>
           )}
-
-          {/* Bottom Control Buttons (Start Game / Reset) */}
-          <div className="absolute bottom-4 inset-x-4 z-20 flex items-center justify-center gap-3">
-            <button
-              type="button"
-              onClick={startGame}
-              disabled={gameRunning}
-              className={`h-11 px-6 rounded-2xl font-display text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all active:scale-95 ${
-                gameRunning
-                  ? 'bg-[#1C2230]/75 text-slate-500 border border-white/5 cursor-not-allowed'
-                  : 'bg-gradient-to-r from-[#2AABEE] to-[#0284C7] text-white shadow-[0_8px_20px_rgba(42,171,238,0.35)] hover:brightness-110'
-              }`}
-            >
-              <Play className="w-4 h-4 fill-current" />
-              <span>{gameRunning ? 'Mission Active' : 'Start Game'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={resetGame}
-              className="h-11 px-5 rounded-2xl bg-[#1C2230]/90 hover:bg-[#252D3F] border border-white/15 font-display text-xs sm:text-sm font-semibold text-slate-200 flex items-center justify-center gap-2 transition-all active:scale-95"
-            >
-              <RotateCcw className="w-4 h-4 text-[#38BDF8]" />
-              <span>Reset</span>
-            </button>
-          </div>
 
           {/* Asset Loading Screen Overlay */}
           {isLoadingAssets && (
@@ -1056,56 +1430,117 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
 
           {/* Game Over Overlay Modal */}
           {isGameOver && (
-            <div className="absolute inset-0 z-30 bg-[#090D16]/90 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center">
-              <div className="w-full max-w-xs rounded-3xl bg-[#1C2230] border border-white/12 p-6 space-y-5 shadow-[0_20px_50px_rgba(0,0,0,0.75)]">
-                <div className="w-14 h-14 rounded-2xl bg-[#2AABEE]/15 border border-[#38BDF8]/35 flex items-center justify-center mx-auto text-[#38BDF8]">
-                  <Trophy className="w-7 h-7" />
+            <div className="absolute inset-0 z-30 bg-[#090D16]/90 backdrop-blur-md flex flex-col items-center justify-center p-5 text-center">
+              <div className="w-full max-w-xs rounded-3xl bg-[#1C2230] border border-white/12 p-5 space-y-4 shadow-[0_20px_50px_rgba(0,0,0,0.75)]">
+                <div className="w-13 h-13 rounded-2xl bg-[#2AABEE]/15 border border-[#38BDF8]/35 flex items-center justify-center mx-auto text-[#38BDF8]">
+                  <Trophy className="w-6 h-6" />
                 </div>
 
-                <div className="space-y-1">
-                  <h2 className="font-display text-2xl font-extrabold text-white tracking-tight">
-                    Game Over!
+                <div className="space-y-0.5">
+                  <h2 className="font-display text-xl font-extrabold text-white tracking-tight">
+                    Mission Complete!
                   </h2>
                   <p className="text-xs text-slate-400">
-                    Galactic mission completed
+                    Your BUILD rewards were added to your wallet
                   </p>
                 </div>
 
+                {/* Highlighted BUILD Reward Box */}
+                <div className="rounded-2xl bg-gradient-to-r from-[#0F2442] to-[#112A4A] border border-[#38BDF8]/40 p-3.5 flex items-center justify-between">
+                  <div className="flex items-center gap-2.5">
+                    <img
+                      src={resolvedSprites.buildToken}
+                      alt="BUILD"
+                      referrerPolicy="no-referrer"
+                      className="w-8 h-8 rounded-full object-cover"
+                    />
+                    <div className="text-left">
+                      <span className="text-[10px] text-sky-200/80 block">
+                        Round Reward (Max {MAX_BUILD_PER_ROUND} BUILD)
+                      </span>
+                      <span className="font-mono-num text-base font-extrabold text-emerald-300">
+                        +{lastCreditedBuild.toFixed(1)} BUILD
+                      </span>
+                    </div>
+                  </div>
+                  <span className="text-[10px] font-bold text-[#38BDF8]">
+                    CREDITED
+                  </span>
+                </div>
+
                 <div className="grid grid-cols-2 gap-2.5">
-                  <div className="rounded-2xl bg-[#131722] border border-white/[0.07] p-3">
-                    <span className="text-[11px] text-slate-400 block">
+                  <div className="rounded-2xl bg-[#131722] border border-white/[0.07] p-2.5">
+                    <span className="text-[10px] text-slate-400 block">
                       Final Score
                     </span>
-                    <span className="font-mono-num text-xl font-extrabold text-[#38BDF8]">
+                    <span className="font-mono-num text-lg font-extrabold text-white">
                       {finalScore}
                     </span>
                   </div>
-                  <div className="rounded-2xl bg-[#131722] border border-white/[0.07] p-3">
-                    <span className="text-[11px] text-slate-400 block">
+                  <div className="rounded-2xl bg-[#131722] border border-white/[0.07] p-2.5">
+                    <span className="text-[10px] text-slate-400 block">
                       Best Score
                     </span>
-                    <span className="font-mono-num text-xl font-extrabold text-amber-400">
+                    <span className="font-mono-num text-lg font-extrabold text-amber-400">
                       {bestScore}
                     </span>
                   </div>
                 </div>
 
-                <div className="space-y-2.5 pt-1">
+                {/* Tickets Remaining Info */}
+                <div className="rounded-xl bg-[#131722] border border-white/[0.07] px-3 py-2 flex items-center justify-between text-xs">
+                  <span className="text-slate-300 flex items-center gap-1.5">
+                    <img
+                      src={resolvedSprites.ticket}
+                      alt="Ticket"
+                      className="w-4 h-4 object-contain"
+                    />
+                    <span>Tickets Left</span>
+                  </span>
+                  <span className="font-mono-num font-bold text-amber-300">
+                    {ticketState.ticketsLeft} / {MAX_DAILY_TICKETS}
+                  </span>
+                </div>
+
+                {ticketState.ticketsLeft < MAX_DAILY_TICKETS &&
+                  msUntilTicketReset > 0 && (
+                    <p className="text-[11px] text-slate-400 font-mono-num">
+                      Next 3 tickets refill in{' '}
+                      <span className="text-amber-300 font-semibold">
+                        {formatCountdownMs(msUntilTicketReset)}
+                      </span>
+                    </p>
+                  )}
+
+                <div className="space-y-2 pt-1">
                   <button
                     type="button"
-                    onClick={startGame}
-                    className="w-full h-11 rounded-2xl bg-gradient-to-r from-[#2AABEE] to-[#0284C7] hover:brightness-110 text-white font-display text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-[0_8px_20px_rgba(42,171,238,0.35)] transition-all active:scale-95"
+                    onClick={startNewRoundWithTicket}
+                    disabled={ticketState.ticketsLeft <= 0}
+                    className={`w-full h-11 rounded-2xl font-display text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all active:scale-95 ${
+                      ticketState.ticketsLeft > 0
+                        ? 'bg-gradient-to-r from-[#2AABEE] to-[#0284C7] hover:brightness-110 text-white shadow-[0_8px_20px_rgba(42,171,238,0.35)]'
+                        : 'bg-[#131722] text-slate-500 border border-white/10 cursor-not-allowed'
+                    }`}
                   >
-                    <Play className="w-4 h-4 fill-current" />
-                    <span>Play Again</span>
+                    {ticketState.ticketsLeft > 0 ? (
+                      <>
+                        <Play className="w-4 h-4 fill-current" />
+                        <span>Play Again (1 Ticket)</span>
+                      </>
+                    ) : (
+                      <>
+                        <Clock className="w-4 h-4" />
+                        <span>
+                          Refills in {formatCountdownMs(msUntilTicketReset)}
+                        </span>
+                      </>
+                    )}
                   </button>
 
                   <button
                     type="button"
-                    onClick={() => {
-                      clearDynamicEntities();
-                      onBack();
-                    }}
+                    onClick={handleExitToWallet}
                     className="w-full h-10 rounded-2xl bg-[#131722] hover:bg-[#192030] border border-white/10 text-xs font-semibold text-slate-300 transition-all active:scale-95"
                   >
                     Return to Wallet
@@ -1114,27 +1549,6 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
               </div>
             </div>
           )}
-        </div>
-
-        {/* Compact Legend Strip under the Arena */}
-        <div className="mt-2.5 grid grid-cols-3 gap-2 text-[11px] text-slate-300">
-          <div className="rounded-2xl bg-[#1C2230] border border-white/[0.07] px-3 py-2 flex items-center gap-2">
-            <img
-              src={resolvedSprites.star}
-              alt="Star"
-              referrerPolicy="no-referrer"
-              className="w-4 h-4 object-contain shrink-0"
-            />
-            <span className="truncate">Star: +10 pts</span>
-          </div>
-          <div className="rounded-2xl bg-[#1C2230] border border-white/[0.07] px-3 py-2 flex items-center gap-2">
-            <Heart className="w-4 h-4 text-rose-400 shrink-0" />
-            <span className="truncate">Heart: +1 Life</span>
-          </div>
-          <div className="rounded-2xl bg-[#1C2230] border border-white/[0.07] px-3 py-2 flex items-center gap-2">
-            <Shield className="w-4 h-4 text-[#38BDF8] shrink-0" />
-            <span className="truncate">Shield: 5s Armor</span>
-          </div>
         </div>
       </div>
     </section>
