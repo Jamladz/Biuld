@@ -18,6 +18,10 @@ const COMING_SOON_LOGO_URL = '/images/modal-coming-soon.webp';
 
 const PLAY_STORE_LOGO_URL = '/images/modal-play-store.webp';
 
+const UNLOCK_WITHDRAW_LOGO_URL = '/images/modal-unlock-withdraw.webp';
+
+export const REQUIRED_REFERRALS_FOR_BUILD_WITHDRAW = 3;
+
 export type SheetState =
   | { kind: 'closed' }
   | { kind: 'action'; action: WalletAction; preselectedAssetId?: string }
@@ -28,12 +32,14 @@ export type SheetState =
 interface ActionSheetProps {
   sheet: SheetState;
   assets?: CryptoAsset[];
+  referralsCount?: number;
   isCloudSynced?: boolean;
   isTonWalletConnected?: boolean;
   tonRawAddress?: string;
   tonShortAddress?: string;
   onConnectTonWallet?: () => Promise<void> | void;
   onConnectCloud?: () => void;
+  onOpenReferrals?: () => void;
   onClose: () => void;
   onExecuteSwap?: (fromId: string, toId: string, amount: number) => void;
   onExecuteDeposit?: (assetId: string, amount: number) => void;
@@ -54,10 +60,12 @@ const WITHDRAW_PERCENT_PRESETS = [25, 50, 75, 100] as const;
 export const ActionSheet: React.FC<ActionSheetProps> = ({
   sheet,
   assets = [],
+  referralsCount = 0,
   isTonWalletConnected = false,
   tonRawAddress = '',
   tonShortAddress = '',
   onConnectTonWallet,
+  onOpenReferrals,
   onClose,
   onExecuteDeposit,
   onExecuteWithdraw,
@@ -88,6 +96,8 @@ export const ActionSheet: React.FC<ActionSheetProps> = ({
     symbol: string;
     address: string;
   } | null>(null);
+  const [showUnlockBuildWithdrawSheet, setShowUnlockBuildWithdrawSheet] =
+    useState<boolean>(false);
 
   useEffect(() => {
     if (sheet.kind === 'asset') {
@@ -99,6 +109,7 @@ export const ActionSheet: React.FC<ActionSheetProps> = ({
       setErrorMessage(null);
       setDepositSuccess(null);
       setWithdrawSuccess(null);
+      setShowUnlockBuildWithdrawSheet(false);
     } else if (sheet.kind === 'action' && sheet.action === 'deposit') {
       setFlowMode('deposit');
       setSelectedAssetId(sheet.preselectedAssetId || 'gram');
@@ -108,6 +119,7 @@ export const ActionSheet: React.FC<ActionSheetProps> = ({
       setErrorMessage(null);
       setDepositSuccess(null);
       setWithdrawSuccess(null);
+      setShowUnlockBuildWithdrawSheet(false);
     } else if (sheet.kind === 'action' && sheet.action === 'withdraw') {
       setFlowMode('withdraw');
       const firstWithBalance =
@@ -121,6 +133,9 @@ export const ActionSheet: React.FC<ActionSheetProps> = ({
       setErrorMessage(null);
       setDepositSuccess(null);
       setWithdrawSuccess(null);
+      setShowUnlockBuildWithdrawSheet(false);
+    } else if (sheet.kind === 'closed') {
+      setShowUnlockBuildWithdrawSheet(false);
     }
   }, [sheet]);
 
@@ -138,6 +153,7 @@ export const ActionSheet: React.FC<ActionSheetProps> = ({
     setErrorMessage(null);
     setDepositSuccess(null);
     setWithdrawSuccess(null);
+    setShowUnlockBuildWithdrawSheet(false);
     if (nextMode === 'deposit' && !amountInput) {
       setAmountInput('10');
     } else if (nextMode === 'withdraw') {
@@ -204,7 +220,7 @@ export const ActionSheet: React.FC<ActionSheetProps> = ({
     if (!selectedAsset) return;
 
     const cleanAddress = withdrawAddressInput.trim();
-    if (!cleanAddress || cleanAddress.length < 16) {
+    if (!cleanAddress || cleanAddress.length < 10) {
       setErrorMessage(
         'Please enter a valid destination TON wallet address (e.g. UQ... or EQ...).'
       );
@@ -214,6 +230,16 @@ export const ActionSheet: React.FC<ActionSheetProps> = ({
     const numericAmount = Number(amountInput);
     if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
       setErrorMessage('Please enter a withdrawal amount greater than 0.');
+      return;
+    }
+
+    // For BUILD (Airdrop token), require 3 friend referrals before unlocking withdrawal
+    if (
+      selectedAsset.id === 'build' &&
+      referralsCount < REQUIRED_REFERRALS_FOR_BUILD_WITHDRAW
+    ) {
+      setErrorMessage(null);
+      setShowUnlockBuildWithdrawSheet(true);
       return;
     }
 
@@ -852,6 +878,172 @@ export const ActionSheet: React.FC<ActionSheetProps> = ({
               </button>
             </motion.div>
           )}
+
+          {/* Bottom-to-Top Sheet: Invite 3 Friends to Unlock BUILD Airdrop Withdrawal */}
+          <AnimatePresence>
+            {showUnlockBuildWithdrawSheet && (
+              <div className="fixed inset-0 z-50 flex items-end justify-center">
+                <motion.div
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.2 }}
+                  onClick={() => setShowUnlockBuildWithdrawSheet(false)}
+                  className="fixed inset-0 bg-black/75 backdrop-blur-sm"
+                />
+
+                <motion.div
+                  initial={{ y: '100%' }}
+                  animate={{ y: 0 }}
+                  exit={{ y: '100%' }}
+                  transition={{ type: 'spring', damping: 28, stiffness: 300 }}
+                  onClick={(e) => e.stopPropagation()}
+                  className="relative z-10 w-full max-w-lg overflow-hidden bg-[#171C28] border-t border-[#7DD3FC]/35 rounded-t-[32px] px-6 pt-3.5 pb-7 shadow-[0_-20px_52px_rgba(0,0,0,0.85)] flex flex-col justify-between"
+                >
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-0 top-0 h-[58%] bg-gradient-to-b from-[#2AABEE] via-[#1C96D9]/75 via-45% to-transparent"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-0 top-0 h-[40%] bg-[radial-gradient(ellipse_at_top,rgba(255,255,255,0.24),transparent_70%)]"
+                  />
+
+                  {/* Top Drag Handle & Close Button */}
+                  <div className="relative z-10 flex items-center justify-center mb-2">
+                    <div className="w-11 h-1.5 bg-white/45 rounded-full" />
+                    <button
+                      type="button"
+                      onClick={() => setShowUnlockBuildWithdrawSheet(false)}
+                      aria-label="Close"
+                      className="absolute right-0 top-0 w-8 h-8 rounded-xl bg-black/25 hover:bg-black/40 backdrop-blur-md border border-white/20 flex items-center justify-center text-white/90 hover:text-white transition-colors"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  {/* Center Unlock Airdrop Withdrawal Content */}
+                  <div className="relative z-10 flex flex-col items-center justify-center text-center py-3 px-1">
+                    <div className="relative flex items-center justify-center mb-3">
+                      <div className="absolute w-32 h-32 rounded-full bg-white/15 blur-2xl pointer-events-none" />
+                      <img
+                        src={UNLOCK_WITHDRAW_LOGO_URL}
+                        alt="Unlock BUILD Airdrop Withdrawal"
+                        referrerPolicy="no-referrer"
+                        onError={(e) => {
+                          const target = e.currentTarget;
+                          if (
+                            !target.src.endsWith(
+                              '/images/task-invite-friends.webp'
+                            )
+                          ) {
+                            target.src = '/images/task-invite-friends.webp';
+                          }
+                        }}
+                        className="relative w-28 h-28 sm:w-32 sm:h-32 object-contain select-none drop-shadow-[0_12px_26px_rgba(0,0,0,0.45)]"
+                      />
+                    </div>
+
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-sky-100/95 mb-1.5">
+                      <span>Airdrop Withdrawal Locked</span>
+                      <span aria-hidden="true">·</span>
+                      <span className="font-mono-num text-emerald-300">
+                        {Math.min(
+                          referralsCount,
+                          REQUIRED_REFERRALS_FOR_BUILD_WITHDRAW
+                        )}
+                        /{REQUIRED_REFERRALS_FOR_BUILD_WITHDRAW} Friends
+                      </span>
+                    </div>
+
+                    <h3 className="text-xl sm:text-2xl font-bold tracking-tight text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.35)]">
+                      Invite 3 Friends to Unlock Withdrawal
+                    </h3>
+
+                    <p className="text-xs sm:text-sm text-slate-200/90 mt-1.5 max-w-sm leading-relaxed">
+                      To unlock{' '}
+                      <span className="font-semibold text-white">
+                        BUILD Airdrop
+                      </span>{' '}
+                      token withdrawals to your external TON wallet, you need to
+                      refer at least{' '}
+                      <span className="font-mono-num font-bold text-[#38BDF8]">
+                        3 friends
+                      </span>{' '}
+                      to BUILD Wallet.
+                    </p>
+
+                    {/* Referral Progress Card */}
+                    <div className="w-full max-w-sm mt-4 rounded-2xl bg-[#111520]/90 border border-white/12 p-3.5 space-y-2 text-left">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-medium text-slate-300">
+                          Your Referral Progress
+                        </span>
+                        <span className="font-mono-num font-bold text-[#38BDF8]">
+                          {Math.min(
+                            referralsCount,
+                            REQUIRED_REFERRALS_FOR_BUILD_WITHDRAW
+                          )}{' '}
+                          / {REQUIRED_REFERRALS_FOR_BUILD_WITHDRAW} Invited
+                        </span>
+                      </div>
+
+                      <div className="w-full h-2 rounded-full bg-white/10 overflow-hidden">
+                        <div
+                          style={{
+                            width: `${Math.min(
+                              100,
+                              (referralsCount /
+                                REQUIRED_REFERRALS_FOR_BUILD_WITHDRAW) *
+                                100
+                            )}%`,
+                          }}
+                          className="h-full bg-gradient-to-r from-[#2AABEE] to-emerald-400 transition-all duration-300"
+                        />
+                      </div>
+
+                      <p className="text-[11px] text-slate-400">
+                        {Math.max(
+                          0,
+                          REQUIRED_REFERRALS_FOR_BUILD_WITHDRAW - referralsCount
+                        )}{' '}
+                        more{' '}
+                        {REQUIRED_REFERRALS_FOR_BUILD_WITHDRAW -
+                          referralsCount ===
+                        1
+                          ? 'friend'
+                          : 'friends'}{' '}
+                        needed to unlock instant BUILD withdrawals.
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Bottom CTA Buttons */}
+                  <div className="relative z-10 space-y-2 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowUnlockBuildWithdrawSheet(false);
+                        onClose();
+                        onOpenReferrals?.();
+                      }}
+                      className="w-full h-12 rounded-2xl bg-gradient-to-r from-[#2AABEE] to-[#0284C7] text-white text-sm font-semibold shadow-[0_8px_22px_rgba(42,171,238,0.35)] hover:brightness-110 transition-all active:scale-[0.98]"
+                    >
+                      Invite Friends to Unlock
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setShowUnlockBuildWithdrawSheet(false)}
+                      className="w-full h-10 rounded-2xl bg-[#111520] hover:bg-[#1C2230] border border-white/10 text-xs font-semibold text-slate-300 transition-all active:scale-[0.98]"
+                    >
+                      Back
+                    </button>
+                  </div>
+                </motion.div>
+              </div>
+            )}
+          </AnimatePresence>
         </div>
       )}
     </AnimatePresence>

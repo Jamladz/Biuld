@@ -2002,12 +2002,14 @@ export default function App() {
       <ActionSheet
         sheet={sheet}
         assets={assets}
+        referralsCount={referrals.length}
         isCloudSynced={Boolean(firebaseUser)}
         isTonWalletConnected={isTonWalletConnected}
         tonRawAddress={tonRawAddress}
         tonShortAddress={tonShortAddress}
         onConnectTonWallet={handleConnectTonWallet}
         onConnectCloud={handleConnectCloud}
+        onOpenReferrals={() => setActiveTab('referrals')}
         onClose={() => setSheet({ kind: 'closed' })}
         onExecuteSwap={handleExecuteSwap}
         onExecuteDeposit={handleExecuteDeposit}

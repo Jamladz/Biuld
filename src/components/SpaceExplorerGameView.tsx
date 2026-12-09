@@ -38,7 +38,7 @@ type AssetKey =
   | 'buildToken';
 
 // Primary local .webp paths in public/images/
-// Note: buildCoin uses /images/game-build.webp if uploaded, or /images/token-build.webp which is already in public/images/
+// Note: buildCoin checks /images/game-build.webp, /images/game-star.webp, /images/game-star.webp.webp, and /images/token-build.webp
 const LOCAL_WEBP_ASSETS: Record<AssetKey, string> = {
   player: '/images/game-player.webp',
   meteor: '/images/game-meteor.webp',
@@ -53,7 +53,7 @@ const LOCAL_WEBP_ASSETS: Record<AssetKey, string> = {
 const SECONDARY_FALLBACK_ASSETS: Partial<Record<AssetKey, string>> = {
   player: 'https://i.suar.me/rpaLz/l',
   meteor: 'https://i.suar.me/opyZ7/l',
-  buildCoin: '/images/token-build.webp',
+  buildCoin: '/images/game-star.webp.webp',
   life: 'https://i.suar.me/7aEB2/l',
   shield: 'https://i.suar.me/xpreX/l',
 };
