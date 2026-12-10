@@ -499,6 +499,7 @@ export default function App() {
   });
   const [hideBalance, setHideBalance] = useState(false);
   const [activeTab, setActiveTab] = useState<WalletTab>('walt');
+  const [isSpaceGameOpen, setIsSpaceGameOpen] = useState(false);
   const [sheet, setSheet] = useState<SheetState>({ kind: 'closed' });
   const [referrals, setReferrals] = useState<ReferralRecord[]>(() =>
     readLocalReferrals(String(initTelegramMiniApp().id))
@@ -1764,7 +1765,6 @@ export default function App() {
   const isAdminUser = isAdminTelegramUser(telegramUser);
 
   const isFullPageStandalone =
-    activeTab === 'space_game' ||
     activeTab === 'winter_season' ||
     activeTab === 'usd_apy' ||
     activeTab === 'gram_staking' ||
@@ -1851,20 +1851,6 @@ export default function App() {
           isRefreshing={isAdminRefreshing}
           onRefresh={() => void refreshAdminData()}
           onUpdateWithdrawalStatus={handleUpdateWithdrawalStatus}
-          onBack={() => setActiveTab('walt')}
-        />
-      ) : activeTab === 'space_game' ? (
-        <SpaceExplorerGameView
-          telegramId={telegramUser.id}
-          currentBuildBalance={
-            assets.find((a) => a.id === 'build')?.balance ?? 0
-          }
-          onEarnBuildReward={(earnedBuild) => {
-            if (earnedBuild <= 0) return;
-            const capped = Math.min(5, earnedBuild);
-            addSpaceGameEarnedBuild(telegramUser.id, capped);
-            creditBuildTokens(capped);
-          }}
           onBack={() => setActiveTab('walt')}
         />
       ) : activeTab === 'winter_season' ? (
@@ -1997,7 +1983,7 @@ export default function App() {
             ) >= 10
           }
           claimedReferralMilestones={claimedReferralMilestones}
-          onOpenSpaceGame={() => setActiveTab('space_game')}
+          onOpenSpaceGame={() => setIsSpaceGameOpen(true)}
           onOpenReferrals={() => setActiveTab('referrals')}
           onOpenDepositGram={() =>
             setSheet({
@@ -2026,7 +2012,7 @@ export default function App() {
 
                 <PromoSlider
                   frames={INITIAL_SLIDER_FRAMES}
-                  onOpenSpaceGame={() => setActiveTab('space_game')}
+                  onOpenSpaceGame={() => setIsSpaceGameOpen(true)}
                   onClickFirstSlide={() => setActiveTab('winter_season')}
                   onClickSecondSlide={() => setActiveTab('referrals')}
                   onClickThirdSlide={() => setSheet({ kind: 'play_store' })}
@@ -2066,6 +2052,30 @@ export default function App() {
       {!isFullPageStandalone && (
         <BottomNav activeTab={activeTab} onSelectTab={setActiveTab} />
       )}
+
+      <AnimatePresence>
+        {(isSpaceGameOpen || activeTab === 'space_game') && (
+          <SpaceExplorerGameView
+            key="build-coin-drop-sheet"
+            telegramId={telegramUser.id}
+            currentBuildBalance={
+              assets.find((a) => a.id === 'build')?.balance ?? 0
+            }
+            onEarnBuildReward={(earnedBuild) => {
+              if (earnedBuild <= 0) return;
+              const capped = Math.min(5, earnedBuild);
+              addSpaceGameEarnedBuild(telegramUser.id, capped);
+              creditBuildTokens(capped);
+            }}
+            onBack={() => {
+              setIsSpaceGameOpen(false);
+              if (activeTab === 'space_game') {
+                setActiveTab('walt');
+              }
+            }}
+          />
+        )}
+      </AnimatePresence>
 
       <ActionSheet
         sheet={sheet}

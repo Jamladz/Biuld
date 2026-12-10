@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ArrowLeft,
   Clock,
   Flame,
   Heart,
@@ -9,8 +8,10 @@ import {
   Square,
   Ticket,
   Trophy,
+  X,
   Zap,
 } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 
 export const MAX_BUILD_PER_ROUND = 5;
 export const BUILD_PER_COIN = 0.001;
@@ -676,7 +677,8 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
       wrapper.style.height = `${sizePx}px`;
       wrapper.style.left = `${x}px`;
       wrapper.style.top = `${topPx}px`;
-      wrapper.style.zIndex = kind === 'coin' ? '14' : kind === 'bomb' ? '12' : '15';
+      wrapper.style.zIndex =
+        kind === 'coin' ? '14' : kind === 'bomb' ? '12' : '15';
       wrapper.style.cursor = 'pointer';
       wrapper.style.touchAction = 'none';
       wrapper.style.userSelect = 'none';
@@ -775,9 +777,9 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
         x: baseX,
         y: startY,
         baseX,
-        swayAmp: kind === 'coin' ? 8 + Math.random() * 12 : 4 + Math.random() * 8,
-        swayFreq: 0.015 + Math.random() * 0.015,
-        swayPhase: Math.random() * Math.PI * 2,
+        swayAmp: 0,
+        swayFreq: 0,
+        swayPhase: 0,
         speed:
           kind === 'coin'
             ? 2.1 + Math.random() * 1.8 + speedBoost
@@ -806,7 +808,7 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
     const tick = () => {
       if (!gameRunningRef.current) return;
       const container = containerRef.current;
-      const { width: arenaW, height: arenaH } = arenaSizeRef.current;
+      const { height: arenaH } = arenaSizeRef.current;
 
       for (let i = entitiesRef.current.length - 1; i >= 0; i--) {
         const ent = entitiesRef.current[i];
@@ -817,15 +819,9 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
 
         ent.y += ent.speed;
         ent.rotation += ent.rotationSpeed;
-        const swayOffset =
-          Math.sin(ent.y * ent.swayFreq + ent.swayPhase) * ent.swayAmp;
-        ent.x = Math.max(
-          6,
-          Math.min(arenaW - ent.size - 6, ent.baseX + swayOffset)
-        );
+        ent.x = ent.baseX;
 
         ent.el.style.top = `${ent.y}px`;
-        ent.el.style.left = `${ent.x}px`;
         if (ent.kind === 'bomb') {
           ent.el.style.transform = `rotate(${ent.rotation.toFixed(1)}deg)`;
         }
@@ -841,12 +837,10 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
       animFrameId = requestAnimationFrame(tick);
     };
 
-    // Immediate burst of coins so the user can start tapping right away
     const t1 = window.setTimeout(() => spawnEntity('coin'), 120);
     const t2 = window.setTimeout(() => spawnEntity('coin'), 340);
     const t3 = window.setTimeout(() => spawnEntity('coin'), 580);
 
-    // Continuous coin shower + periodic bombs + bonus power-ups
     const coinInterval = window.setInterval(() => {
       spawnEntity('coin');
       if (Math.random() > 0.42) {
@@ -884,7 +878,6 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
     triggerEntityTap,
   ]);
 
-  // Generous arena tap & swipe hit-testing so fast thumb taps or swipes never miss coins
   const checkPointerHitAt = (
     clientX: number,
     clientY: number,
@@ -937,513 +930,603 @@ export const SpaceExplorerGameView: React.FC<SpaceExplorerGameViewProps> = ({
   };
 
   return (
-    <section
+    <div
+      role="dialog"
+      aria-modal="true"
       aria-label="BUILD Coin Drop Game"
-      className="h-[100dvh] w-full flex flex-col bg-[#131722] text-[#F8FAFC] select-none overflow-hidden"
+      className="fixed inset-0 z-50 flex items-end justify-center select-none"
     >
-      {/* Top App Header Bar — Harmonized with BUILD Wallet */}
-      <header className="relative z-30 px-3.5 py-2.5 bg-[#131722]/95 border-b border-white/[0.08] backdrop-blur-md shrink-0">
-        <div className="max-w-2xl mx-auto flex items-center justify-between gap-2">
-          <button
-            type="button"
-            onClick={handleExitToWallet}
-            className="h-9 px-3 rounded-xl bg-[#1C2230] hover:bg-[#242C3D] border border-white/10 text-xs font-semibold text-white flex items-center gap-1.5 transition-all active:scale-95 shrink-0"
-          >
-            <ArrowLeft className="w-4 h-4 text-[#38BDF8]" />
-            <span>Wallet</span>
-          </button>
+      {/* Blurred Dark Backdrop */}
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        onClick={() => {
+          if (!gameRunning) {
+            handleExitToWallet();
+          }
+        }}
+        className="absolute inset-0 bg-black/75 backdrop-blur-sm"
+      />
 
-          {/* Daily Tickets Pill (3 Tickets / 24h) + Live Wallet BUILD Balance (3 decimals for +0.001 BUILD taps) */}
-          <div className="flex items-center gap-2">
-            <div
-              title="3 Tickets every 24 hours"
-              className="h-9 px-2.5 rounded-xl bg-[#1C2230] border border-amber-400/25 flex items-center gap-1.5 text-xs font-semibold"
-            >
-              <img
-                src={resolvedSprites.ticket}
-                alt="Ticket"
-                referrerPolicy="no-referrer"
-                onError={(e) => {
-                  e.currentTarget.src = SVG_FALLBACK_ASSETS.ticket;
-                }}
-                className="w-4 h-4 object-contain"
-              />
-              <span className="font-mono-num text-amber-300 font-bold">
-                {ticketState.ticketsLeft}/{MAX_DAILY_TICKETS}
-              </span>
-              {ticketState.ticketsLeft < MAX_DAILY_TICKETS &&
-                msUntilTicketReset > 0 && (
-                  <span className="font-mono-num text-[10px] text-slate-400 hidden sm:inline">
-                    ({formatCountdownMs(msUntilTicketReset)})
-                  </span>
-                )}
-            </div>
-
-            <div
-              className={`h-9 px-3 rounded-xl bg-[#1C2230] border flex items-center gap-1.5 text-xs font-semibold transition-transform duration-150 ${
-                balancePulse
-                  ? 'scale-105 border-emerald-400/65 shadow-[0_0_14px_rgba(16,185,129,0.35)]'
-                  : 'border-[#38BDF8]/35'
-              }`}
-            >
-              <img
-                src={resolvedSprites.buildToken}
-                alt="BUILD"
-                referrerPolicy="no-referrer"
-                onError={(e) => {
-                  e.currentTarget.src = SVG_FALLBACK_ASSETS.buildToken;
-                }}
-                className="w-4 h-4 rounded-full object-cover"
-              />
-              <span className="font-mono-num text-white font-bold">
-                {currentBuildBalance.toLocaleString('en-US', {
-                  minimumFractionDigits: 3,
-                  maximumFractionDigits: 3,
-                })}
-              </span>
-              <span className="text-[10px] text-[#38BDF8] font-bold">
-                BUILD
-              </span>
-            </div>
-
-            {gameRunning && (
-              <button
-                type="button"
-                onClick={finishRound}
-                title="Finish Round"
-                className="h-9 px-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 text-xs font-semibold flex items-center gap-1 transition-all active:scale-95"
-              >
-                <Square className="w-3 h-3 fill-current" />
-                <span className="hidden sm:inline">Finish</span>
-              </button>
-            )}
-          </div>
-        </div>
-      </header>
-
-      {/* Main Tap-to-Collect Arena Harmonized with BUILD Wallet Aesthetic */}
-      <div className="relative flex-1 flex flex-col max-w-2xl w-full mx-auto p-2.5 sm:p-3.5 min-h-0">
+      {/* Bottom-to-Top Sheet Container */}
+      <motion.section
+        initial={{ y: '100%' }}
+        animate={{ y: 0 }}
+        exit={{ y: '100%' }}
+        transition={{ type: 'spring', damping: 28, stiffness: 300 }}
+        className="relative z-10 w-full max-w-2xl h-[93dvh] rounded-t-[34px] bg-[#131722] border-t border-white/[0.14] text-[#F8FAFC] flex flex-col overflow-hidden shadow-[0_-24px_64px_rgba(0,0,0,0.85)]"
+      >
+        {/* Top Ambient Telegram-Blue Glow */}
         <div
-          ref={containerRef}
-          onPointerDown={handleArenaPointerDown}
-          onPointerMove={handleArenaPointerMove}
-          onPointerUp={handleArenaPointerUp}
-          onPointerCancel={handleArenaPointerUp}
-          className={`relative flex-1 w-full rounded-[32px] overflow-hidden border touch-none bg-[radial-gradient(125%_75%_at_50%_0%,rgba(42,171,238,0.30)_0%,rgba(2,132,199,0.14)_44%,#131722_100%)] transition-all duration-100 ${
-            shieldActive
-              ? 'border-[#38BDF8]/70 shadow-[0_20px_50px_rgba(0,0,0,0.65),inset_0_0_28px_rgba(56,189,248,0.28)]'
-              : 'border-white/[0.1] shadow-[0_20px_50px_rgba(0,0,0,0.65)]'
-          } ${
-            screenShake === 'right'
-              ? 'translate-x-2'
-              : screenShake === 'left'
-              ? '-translate-x-2'
-              : 'translate-x-0'
-          }`}
-        >
-          {/* Ambient Top Azure Glow & Subtle Wallet Grid */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-96 h-56 rounded-full bg-[#2AABEE]/20 blur-3xl"
-          />
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-44 bg-gradient-to-b from-[#2AABEE]/25 via-[#1C96D9]/10 to-transparent"
+        />
 
-          {/* Signature BUILD Wallet Twinkling 4-Point Stars */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 overflow-hidden z-0"
-          >
-            {ARENA_TWINKLE_STARS.map((star) => (
+        {/* Sheet Top Grab Handle & Header Bar */}
+        <header className="relative z-30 px-4 pt-3 pb-2.5 border-b border-white/[0.08] shrink-0">
+          <div className="w-11 h-1 rounded-full bg-white/25 mx-auto mb-2.5" />
+
+          <div className="flex items-center justify-between gap-2">
+            {/* Left: Title + Daily Tickets Pill */}
+            <div className="flex items-center gap-2 min-w-0">
               <div
-                key={star.id}
-                style={{
-                  left: `${star.leftPercent}%`,
-                  top: `${star.topPercent}%`,
-                  animationDuration: `${star.duration}s`,
-                  animationDelay: `${star.delay}s`,
-                }}
-                className="airdrop-star-twinkle absolute text-white/75"
+                title="3 Tickets every 24 hours"
+                className="h-9 px-2.5 rounded-xl bg-[#1C2230] border border-amber-400/25 flex items-center gap-1.5 text-xs font-semibold shrink-0"
               >
-                <svg
-                  width={star.sizePx}
-                  height={star.sizePx}
-                  viewBox="0 0 24 24"
-                  fill="currentColor"
-                >
-                  <path d="M12 1.5L14.6 9.4L22.5 12L14.6 14.6L12 22.5L9.4 14.6L1.5 12L9.4 9.4L12 1.5Z" />
-                </svg>
-              </div>
-            ))}
-          </div>
-
-          {/* Top Non-Intrusive Glass HUD */}
-          <div className="absolute top-3 inset-x-3 z-20 flex items-center justify-between gap-2 pointer-events-none">
-            {/* Coins Tapped & Combo Streak Pill */}
-            <div className="px-3 py-1.5 rounded-2xl bg-[#1C2230]/90 backdrop-blur-md border border-white/12 flex items-center gap-2 shadow-lg">
-              <Zap className="w-4 h-4 text-[#38BDF8] shrink-0" />
-              <span className="font-mono-num text-sm sm:text-base font-extrabold text-white">
-                {coinsTapped}
-              </span>
-              {comboStreak >= 3 && (
-                <span className="px-1.5 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-400/35 font-mono-num text-[10px] font-bold text-emerald-300">
-                  x{comboStreak}
-                </span>
-              )}
-            </div>
-
-            {/* Live Round BUILD Earnings Meter (+0.001 BUILD per coin, Max 5 BUILD / Round) */}
-            <div className="px-3.5 py-1.5 rounded-2xl bg-[#1C2230]/90 backdrop-blur-md border border-[#38BDF8]/40 flex items-center gap-2.5 shadow-lg">
-              <img
-                src={resolvedSprites.buildCoin}
-                alt="BUILD Coin"
-                referrerPolicy="no-referrer"
-                onError={(e) => {
-                  e.currentTarget.src = SVG_FALLBACK_ASSETS.buildCoin;
-                }}
-                className="w-5 h-5 rounded-full object-cover border border-[#38BDF8]/70 shrink-0"
-              />
-              <div className="flex flex-col">
-                <div className="flex items-center gap-1 leading-none">
-                  <span className="font-mono-num text-xs sm:text-sm font-extrabold text-emerald-300">
-                    +{roundBuildEarned.toFixed(3)}
-                  </span>
-                  <span className="text-[10px] font-semibold text-slate-300">
-                    / {MAX_BUILD_PER_ROUND} BUILD
-                  </span>
-                </div>
-                <div className="w-24 h-1 rounded-full bg-white/10 overflow-hidden mt-1">
-                  <div
-                    style={{
-                      width: `${Math.min(
-                        100,
-                        (roundBuildEarned / MAX_BUILD_PER_ROUND) * 100
-                      )}%`,
-                    }}
-                    className="h-full bg-gradient-to-r from-[#2AABEE] to-emerald-400 transition-all duration-150"
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Shield + Lives Pill */}
-            <div className="flex items-center gap-1.5">
-              {shieldActive && (
-                <div className="px-2.5 py-1.5 rounded-2xl bg-[#0EA5E9]/25 backdrop-blur-md border border-[#38BDF8]/50 flex items-center gap-1 text-[11px] font-bold text-[#38BDF8] animate-pulse">
-                  <Shield className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">5s</span>
-                </div>
-              )}
-
-              <div className="px-3 py-1.5 rounded-2xl bg-[#1C2230]/90 backdrop-blur-md border border-white/12 flex items-center gap-1.5 shadow-lg">
                 <img
-                  src={resolvedSprites.life}
-                  alt="Lives"
+                  src={resolvedSprites.ticket}
+                  alt="Ticket"
                   referrerPolicy="no-referrer"
                   onError={(e) => {
-                    e.currentTarget.src = SVG_FALLBACK_ASSETS.life;
+                    e.currentTarget.src = SVG_FALLBACK_ASSETS.ticket;
                   }}
                   className="w-4 h-4 object-contain"
                 />
-                <span className="font-mono-num text-sm sm:text-base font-extrabold text-white">
-                  {lives}
+                <span className="font-mono-num text-amber-300 font-bold">
+                  {ticketState.ticketsLeft}/{MAX_DAILY_TICKETS}
+                </span>
+                {ticketState.ticketsLeft < MAX_DAILY_TICKETS &&
+                  msUntilTicketReset > 0 && (
+                    <span className="font-mono-num text-[10px] text-slate-400 hidden sm:inline">
+                      ({formatCountdownMs(msUntilTicketReset)})
+                    </span>
+                  )}
+              </div>
+
+              <div
+                className={`h-9 px-3 rounded-xl bg-[#1C2230] border flex items-center gap-1.5 text-xs font-semibold transition-transform duration-150 ${
+                  balancePulse
+                    ? 'scale-105 border-emerald-400/65 shadow-[0_0_14px_rgba(16,185,129,0.35)]'
+                    : 'border-[#38BDF8]/35'
+                }`}
+              >
+                <img
+                  src={resolvedSprites.buildToken}
+                  alt="BUILD"
+                  referrerPolicy="no-referrer"
+                  onError={(e) => {
+                    e.currentTarget.src = SVG_FALLBACK_ASSETS.buildToken;
+                  }}
+                  className="w-4 h-4 rounded-full object-cover"
+                />
+                <span className="font-mono-num text-white font-bold">
+                  {currentBuildBalance.toLocaleString('en-US', {
+                    minimumFractionDigits: 3,
+                    maximumFractionDigits: 3,
+                  })}
+                </span>
+                <span className="text-[10px] text-[#38BDF8] font-bold">
+                  BUILD
                 </span>
               </div>
             </div>
-          </div>
 
-          {/* Pre-Game Launch Card Overlay */}
-          {!gameRunning && !isGameOver && (
-            <div className="absolute inset-0 z-25 bg-[#131722]/80 backdrop-blur-sm flex flex-col items-center justify-center p-5 text-center">
-              <div className="w-full max-w-xs rounded-3xl bg-[#1C2230] border border-white/[0.1] p-5 space-y-4 shadow-[0_24px_60px_rgba(0,0,0,0.75)]">
-                {/* Dual Icon Header: BUILD Coin + Bomb */}
-                <div className="flex items-center justify-center gap-3">
-                  <div className="relative w-14 h-14 rounded-2xl bg-gradient-to-b from-[#2AABEE]/25 to-[#0284C7]/10 border border-[#38BDF8]/40 flex items-center justify-center shadow-[0_8px_20px_rgba(42,171,238,0.25)]">
-                    <img
-                      src={resolvedSprites.buildCoin}
-                      alt="BUILD Coin"
-                      referrerPolicy="no-referrer"
-                      onError={(e) => {
-                        e.currentTarget.src = SVG_FALLBACK_ASSETS.buildCoin;
-                      }}
-                      className="w-10 h-10 rounded-full object-cover border-2 border-[#38BDF8]"
-                    />
-                  </div>
-
-                  <div className="relative w-14 h-14 rounded-2xl bg-rose-500/15 border border-rose-400/35 flex items-center justify-center shadow-[0_8px_20px_rgba(244,63,94,0.2)]">
-                    <img
-                      src={resolvedSprites.bomb}
-                      alt="Bomb"
-                      referrerPolicy="no-referrer"
-                      onError={(e) => {
-                        e.currentTarget.src = SVG_FALLBACK_ASSETS.bomb;
-                      }}
-                      className="w-10 h-10 object-contain"
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-1">
-                  <h2 className="font-display text-xl font-extrabold text-white tracking-tight">
-                    BUILD Coin Drop
-                  </h2>
-                  <p className="text-xs text-slate-300 leading-relaxed">
-                    Tap falling{' '}
-                    <span className="font-semibold text-[#38BDF8]">BUILD</span>{' '}
-                    coins to earn{' '}
-                    <span className="font-mono-num font-bold text-emerald-300">
-                      +0.001 BUILD
-                    </span>{' '}
-                    per tap (up to{' '}
-                    <span className="font-mono-num font-bold text-white">
-                      5 BUILD
-                    </span>{' '}
-                    per round) and avoid tapping bombs!
-                  </p>
-                </div>
-
-                {/* Tickets & Round Cap Summary */}
-                <div className="grid grid-cols-2 gap-2 text-left">
-                  <div className="rounded-2xl bg-[#131722] border border-white/[0.07] p-2.5 flex items-center gap-2">
-                    <img
-                      src={resolvedSprites.ticket}
-                      alt="Ticket"
-                      referrerPolicy="no-referrer"
-                      onError={(e) => {
-                        e.currentTarget.src = SVG_FALLBACK_ASSETS.ticket;
-                      }}
-                      className="w-6 h-6 object-contain shrink-0"
-                    />
-                    <div className="min-w-0">
-                      <span className="text-[10px] text-slate-400 block">
-                        Daily Tickets
-                      </span>
-                      <span className="font-mono-num text-xs font-extrabold text-amber-300">
-                        {ticketState.ticketsLeft} / {MAX_DAILY_TICKETS} Left
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="rounded-2xl bg-[#131722] border border-white/[0.07] p-2.5 flex items-center gap-2">
-                    <img
-                      src={resolvedSprites.buildCoin}
-                      alt="BUILD Coin"
-                      referrerPolicy="no-referrer"
-                      onError={(e) => {
-                        e.currentTarget.src = SVG_FALLBACK_ASSETS.buildCoin;
-                      }}
-                      className="w-6 h-6 rounded-full object-cover shrink-0"
-                    />
-                    <div className="min-w-0">
-                      <span className="text-[10px] text-slate-400 block">
-                        Max / Round
-                      </span>
-                      <span className="font-mono-num text-xs font-extrabold text-[#38BDF8]">
-                        {MAX_BUILD_PER_ROUND} BUILD
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* 24h Ticket Refill Countdown if < 3 tickets */}
-                {ticketState.ticketsLeft < MAX_DAILY_TICKETS &&
-                  msUntilTicketReset > 0 && (
-                    <div className="rounded-xl bg-amber-500/10 border border-amber-400/25 px-3 py-2 flex items-center justify-between text-xs">
-                      <span className="text-amber-200/90 flex items-center gap-1.5">
-                        <Clock className="w-3.5 h-3.5 text-amber-400" />
-                        <span>Next 3 Tickets Refill</span>
-                      </span>
-                      <span className="font-mono-num font-bold text-amber-300">
-                        {formatCountdownMs(msUntilTicketReset)}
-                      </span>
-                    </div>
-                  )}
-
-                {/* Launch Button */}
+            {/* Right: Finish Round Button (while playing) + Close Sheet Button */}
+            <div className="flex items-center gap-2 shrink-0">
+              {gameRunning && (
                 <button
                   type="button"
-                  onClick={startNewRoundWithTicket}
-                  disabled={ticketState.ticketsLeft <= 0}
-                  className={`w-full h-12 rounded-2xl font-display text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all active:scale-95 ${
-                    ticketState.ticketsLeft > 0
-                      ? 'bg-gradient-to-r from-[#2AABEE] to-[#0284C7] text-white shadow-[0_10px_24px_rgba(42,171,238,0.38)] hover:brightness-110'
-                      : 'bg-[#131722] text-slate-500 border border-white/10 cursor-not-allowed'
-                  }`}
+                  onClick={finishRound}
+                  title="Finish Round"
+                  className="h-9 px-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 text-xs font-semibold flex items-center gap-1 transition-all active:scale-95"
                 >
-                  {ticketState.ticketsLeft > 0 ? (
-                    <>
-                      <Play className="w-4 h-4 fill-current" />
-                      <span>Start Round (1 Ticket)</span>
-                    </>
-                  ) : (
-                    <>
-                      <Ticket className="w-4 h-4" />
-                      <span>
-                        Refills in {formatCountdownMs(msUntilTicketReset)}
-                      </span>
-                    </>
-                  )}
+                  <Square className="w-3 h-3 fill-current" />
+                  <span>Finish</span>
                 </button>
+              )}
 
-                {/* Quick Item Guide */}
-                <div className="pt-1 flex items-center justify-center gap-3.5 text-[11px] text-slate-400">
-                  <span className="inline-flex items-center gap-1">
-                    <img
-                      src={resolvedSprites.buildCoin}
-                      alt="BUILD Coin"
-                      onError={(e) => {
-                        e.currentTarget.src = SVG_FALLBACK_ASSETS.buildCoin;
-                      }}
-                      className="w-4 h-4 rounded-full object-cover"
-                    />
-                    <span className="font-mono-num text-emerald-300 font-semibold">
-                      +0.001
+              <button
+                type="button"
+                onClick={handleExitToWallet}
+                aria-label="Close BUILD Coin Drop"
+                className="w-9 h-9 rounded-full bg-[#1C2230] hover:bg-[#242C3D] border border-white/15 flex items-center justify-center text-white transition-all active:scale-95"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        </header>
+
+        {/* Main Tap-to-Collect Arena Harmonized with BUILD Wallet Aesthetic */}
+        <div className="relative flex-1 flex flex-col w-full p-2.5 sm:p-3.5 min-h-0">
+          <div
+            ref={containerRef}
+            onPointerDown={handleArenaPointerDown}
+            onPointerMove={handleArenaPointerMove}
+            onPointerUp={handleArenaPointerUp}
+            onPointerCancel={handleArenaPointerUp}
+            className={`relative flex-1 w-full rounded-[30px] overflow-hidden border touch-none bg-[radial-gradient(125%_75%_at_50%_0%,rgba(42,171,238,0.30)_0%,rgba(2,132,199,0.14)_44%,#131722_100%)] transition-all duration-100 ${
+              shieldActive
+                ? 'border-[#38BDF8]/70 shadow-[0_20px_50px_rgba(0,0,0,0.65),inset_0_0_28px_rgba(56,189,248,0.28)]'
+                : 'border-white/[0.1] shadow-[0_20px_50px_rgba(0,0,0,0.65)]'
+            } ${
+              screenShake === 'right'
+                ? 'translate-x-2'
+                : screenShake === 'left'
+                ? '-translate-x-2'
+                : 'translate-x-0'
+            }`}
+          >
+            {/* Ambient Top Azure Glow */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-96 h-56 rounded-full bg-[#2AABEE]/20 blur-3xl"
+            />
+
+            {/* Signature BUILD Wallet Twinkling 4-Point Stars */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 overflow-hidden z-0"
+            >
+              {ARENA_TWINKLE_STARS.map((star) => (
+                <div
+                  key={star.id}
+                  style={{
+                    left: `${star.leftPercent}%`,
+                    top: `${star.topPercent}%`,
+                    animationDuration: `${star.duration}s`,
+                    animationDelay: `${star.delay}s`,
+                  }}
+                  className="airdrop-star-twinkle absolute text-white/75"
+                >
+                  <svg
+                    width={star.sizePx}
+                    height={star.sizePx}
+                    viewBox="0 0 24 24"
+                    fill="currentColor"
+                  >
+                    <path d="M12 1.5L14.6 9.4L22.5 12L14.6 14.6L12 22.5L9.4 14.6L1.5 12L9.4 9.4L12 1.5Z" />
+                  </svg>
+                </div>
+              ))}
+            </div>
+
+            {/* Top Non-Intrusive Glass HUD */}
+            <div className="absolute top-3 inset-x-3 z-20 flex items-center justify-between gap-2 pointer-events-none">
+              {/* Coins Tapped & Combo Streak Pill */}
+              <div className="px-3 py-1.5 rounded-2xl bg-[#1C2230]/90 backdrop-blur-md border border-white/12 flex items-center gap-2 shadow-lg">
+                <Zap className="w-4 h-4 text-[#38BDF8] shrink-0" />
+                <span className="font-mono-num text-sm sm:text-base font-extrabold text-white">
+                  {coinsTapped}
+                </span>
+                {comboStreak >= 3 && (
+                  <span className="px-1.5 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-400/35 font-mono-num text-[10px] font-bold text-emerald-300">
+                    x{comboStreak}
+                  </span>
+                )}
+              </div>
+
+              {/* Live Round BUILD Earnings Meter (+0.001 BUILD per coin, Max 5 BUILD / Round) */}
+              <div className="px-3.5 py-1.5 rounded-2xl bg-[#1C2230]/90 backdrop-blur-md border border-[#38BDF8]/40 flex items-center gap-2.5 shadow-lg">
+                <img
+                  src={resolvedSprites.buildCoin}
+                  alt="BUILD Coin"
+                  referrerPolicy="no-referrer"
+                  onError={(e) => {
+                    e.currentTarget.src = SVG_FALLBACK_ASSETS.buildCoin;
+                  }}
+                  className="w-5 h-5 rounded-full object-cover border border-[#38BDF8]/70 shrink-0"
+                />
+                <div className="flex flex-col">
+                  <div className="flex items-center gap-1 leading-none">
+                    <span className="font-mono-num text-xs sm:text-sm font-extrabold text-emerald-300">
+                      +{roundBuildEarned.toFixed(3)}
                     </span>
-                  </span>
-                  <span className="inline-flex items-center gap-1">
-                    <Flame className="w-3.5 h-3.5 text-rose-400" />
-                    <span>Bomb -1</span>
-                  </span>
-                  <span className="inline-flex items-center gap-1">
-                    <Heart className="w-3.5 h-3.5 text-rose-400" />
-                    <span>+1 Life</span>
-                  </span>
-                  <span className="inline-flex items-center gap-1">
-                    <Shield className="w-3.5 h-3.5 text-[#38BDF8]" />
-                    <span>Shield</span>
+                    <span className="text-[10px] font-semibold text-slate-300">
+                      / {MAX_BUILD_PER_ROUND} BUILD
+                    </span>
+                  </div>
+                  <div className="w-24 h-1 rounded-full bg-white/10 overflow-hidden mt-1">
+                    <div
+                      style={{
+                        width: `${Math.min(
+                          100,
+                          (roundBuildEarned / MAX_BUILD_PER_ROUND) * 100
+                        )}%`,
+                      }}
+                      className="h-full bg-gradient-to-r from-[#2AABEE] to-emerald-400 transition-all duration-150"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Shield + Lives Pill */}
+              <div className="flex items-center gap-1.5">
+                {shieldActive && (
+                  <div className="px-2.5 py-1.5 rounded-2xl bg-[#0EA5E9]/25 backdrop-blur-md border border-[#38BDF8]/50 flex items-center gap-1 text-[11px] font-bold text-[#38BDF8] animate-pulse">
+                    <Shield className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">5s</span>
+                  </div>
+                )}
+
+                <div className="px-3 py-1.5 rounded-2xl bg-[#1C2230]/90 backdrop-blur-md border border-white/12 flex items-center gap-1.5 shadow-lg">
+                  <img
+                    src={resolvedSprites.life}
+                    alt="Lives"
+                    referrerPolicy="no-referrer"
+                    onError={(e) => {
+                      e.currentTarget.src = SVG_FALLBACK_ASSETS.life;
+                    }}
+                    className="w-4 h-4 object-contain"
+                  />
+                  <span className="font-mono-num text-sm sm:text-base font-extrabold text-white">
+                    {lives}
                   </span>
                 </div>
               </div>
             </div>
-          )}
 
-          {/* Round Complete Overlay Modal */}
-          {isGameOver && (
-            <div className="absolute inset-0 z-30 bg-[#131722]/90 backdrop-blur-md flex flex-col items-center justify-center p-5 text-center">
-              <div className="w-full max-w-xs rounded-3xl bg-[#1C2230] border border-white/12 p-5 space-y-4 shadow-[0_24px_60px_rgba(0,0,0,0.75)]">
-                <div className="w-13 h-13 rounded-2xl bg-[#2AABEE]/15 border border-[#38BDF8]/35 flex items-center justify-center mx-auto text-[#38BDF8]">
-                  <Trophy className="w-6 h-6" />
-                </div>
-
-                <div className="space-y-0.5">
-                  <h2 className="font-display text-xl font-extrabold text-white tracking-tight">
-                    Round Complete!
-                  </h2>
-                  <p className="text-xs text-slate-400">
-                    Your BUILD rewards were credited directly to your wallet
-                  </p>
-                </div>
-
-                {/* Highlighted BUILD Reward Box */}
-                <div className="rounded-2xl bg-gradient-to-r from-[#0F2442] to-[#112A4A] border border-[#38BDF8]/40 p-3.5 flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <img
-                      src={resolvedSprites.buildCoin}
-                      alt="BUILD"
-                      referrerPolicy="no-referrer"
-                      onError={(e) => {
-                        e.currentTarget.src = SVG_FALLBACK_ASSETS.buildCoin;
-                      }}
-                      className="w-8 h-8 rounded-full object-cover border border-[#38BDF8]/60"
-                    />
-                    <div className="text-left">
-                      <span className="text-[10px] text-sky-200/80 block">
-                        Round Reward (Max {MAX_BUILD_PER_ROUND} BUILD)
-                      </span>
-                      <span className="font-mono-num text-base font-extrabold text-emerald-300">
-                        +{roundBuildEarned.toFixed(3)} BUILD
-                      </span>
-                    </div>
-                  </div>
-                  <span className="text-[10px] font-bold text-[#38BDF8]">
-                    CREDITED
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2.5">
-                  <div className="rounded-2xl bg-[#131722] border border-white/[0.07] p-2.5">
-                    <span className="text-[10px] text-slate-400 block">
-                      Coins Collected
-                    </span>
-                    <span className="font-mono-num text-lg font-extrabold text-white">
-                      {finalCoinsCount}
-                    </span>
-                  </div>
-                  <div className="rounded-2xl bg-[#131722] border border-white/[0.07] p-2.5">
-                    <span className="text-[10px] text-slate-400 block">
-                      Best Round
-                    </span>
-                    <span className="font-mono-num text-lg font-extrabold text-amber-400">
-                      {bestCoinsTapped}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Tickets Remaining Info */}
-                <div className="rounded-xl bg-[#131722] border border-white/[0.07] px-3 py-2 flex items-center justify-between text-xs">
-                  <span className="text-slate-300 flex items-center gap-1.5">
-                    <img
-                      src={resolvedSprites.ticket}
-                      alt="Ticket"
-                      onError={(e) => {
-                        e.currentTarget.src = SVG_FALLBACK_ASSETS.ticket;
-                      }}
-                      className="w-4 h-4 object-contain"
-                    />
-                    <span>Tickets Left</span>
-                  </span>
-                  <span className="font-mono-num font-bold text-amber-300">
-                    {ticketState.ticketsLeft} / {MAX_DAILY_TICKETS}
-                  </span>
-                </div>
-
-                {ticketState.ticketsLeft < MAX_DAILY_TICKETS &&
-                  msUntilTicketReset > 0 && (
-                    <p className="text-[11px] text-slate-400 font-mono-num">
-                      Next 3 tickets refill in{' '}
-                      <span className="text-amber-300 font-semibold">
-                        {formatCountdownMs(msUntilTicketReset)}
-                      </span>
-                    </p>
-                  )}
-
-                <div className="space-y-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={startNewRoundWithTicket}
-                    disabled={ticketState.ticketsLeft <= 0}
-                    className={`w-full h-11 rounded-2xl font-display text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all active:scale-95 ${
-                      ticketState.ticketsLeft > 0
-                        ? 'bg-gradient-to-r from-[#2AABEE] to-[#0284C7] hover:brightness-110 text-white shadow-[0_8px_20px_rgba(42,171,238,0.35)]'
-                        : 'bg-[#131722] text-slate-500 border border-white/10 cursor-not-allowed'
-                    }`}
+            {/* Pre-Game Launch Bottom-to-Top Sheet Overlay */}
+            <AnimatePresence>
+              {!gameRunning && !isGameOver && (
+                <motion.div
+                  key="pre-game-bottom-sheet"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  className="absolute inset-0 z-25 bg-black/55 backdrop-blur-[2px] flex items-end justify-center"
+                >
+                  <motion.div
+                    initial={{ y: '100%' }}
+                    animate={{ y: 0 }}
+                    exit={{ y: '100%' }}
+                    transition={{ type: 'spring', damping: 28, stiffness: 300 }}
+                    className="relative w-full rounded-t-[32px] bg-[#161E2E] border-t border-white/[0.14] px-5 pt-4 pb-6 text-center space-y-4 overflow-hidden shadow-[0_-20px_50px_rgba(0,0,0,0.75)]"
                   >
-                    {ticketState.ticketsLeft > 0 ? (
-                      <>
-                        <Play className="w-4 h-4 fill-current" />
-                        <span>Play Again (1 Ticket)</span>
-                      </>
-                    ) : (
-                      <>
-                        <Clock className="w-4 h-4" />
-                        <span>
-                          Refills in {formatCountdownMs(msUntilTicketReset)}
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-x-0 top-0 h-44 bg-gradient-to-b from-[#2AABEE]/25 via-[#1C96D9]/10 to-transparent"
+                    />
+
+                    <div className="relative z-10 space-y-4 max-w-sm mx-auto">
+                      <div className="w-10 h-1 rounded-full bg-white/25 mx-auto" />
+
+                      {/* Dual Icon Header: BUILD Coin + Bomb */}
+                      <div className="flex items-center justify-center gap-3">
+                        <div className="relative w-14 h-14 rounded-2xl bg-gradient-to-b from-[#2AABEE]/25 to-[#0284C7]/10 border border-[#38BDF8]/40 flex items-center justify-center shadow-[0_8px_20px_rgba(42,171,238,0.25)]">
+                          <img
+                            src={resolvedSprites.buildCoin}
+                            alt="BUILD Coin"
+                            referrerPolicy="no-referrer"
+                            onError={(e) => {
+                              e.currentTarget.src =
+                                SVG_FALLBACK_ASSETS.buildCoin;
+                            }}
+                            className="w-10 h-10 rounded-full object-cover border-2 border-[#38BDF8]"
+                          />
+                        </div>
+
+                        <div className="relative w-14 h-14 rounded-2xl bg-rose-500/15 border border-rose-400/35 flex items-center justify-center shadow-[0_8px_20px_rgba(244,63,94,0.2)]">
+                          <img
+                            src={resolvedSprites.bomb}
+                            alt="Bomb"
+                            referrerPolicy="no-referrer"
+                            onError={(e) => {
+                              e.currentTarget.src = SVG_FALLBACK_ASSETS.bomb;
+                            }}
+                            className="w-10 h-10 object-contain"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="space-y-1">
+                        <h2 className="font-display text-xl font-extrabold text-white tracking-tight">
+                          BUILD Coin Drop
+                        </h2>
+                        <p className="text-xs text-slate-300 leading-relaxed">
+                          Tap falling{' '}
+                          <span className="font-semibold text-[#38BDF8]">
+                            BUILD
+                          </span>{' '}
+                          coins to earn{' '}
+                          <span className="font-mono-num font-bold text-emerald-300">
+                            +0.001 BUILD
+                          </span>{' '}
+                          per tap (up to{' '}
+                          <span className="font-mono-num font-bold text-white">
+                            5 BUILD
+                          </span>{' '}
+                          per round) and avoid tapping bombs!
+                        </p>
+                      </div>
+
+                      {/* Tickets & Round Cap Summary */}
+                      <div className="grid grid-cols-2 gap-2.5 text-left">
+                        <div className="rounded-2xl bg-[#131722]/90 border border-white/[0.08] p-3 flex items-center gap-2.5">
+                          <img
+                            src={resolvedSprites.ticket}
+                            alt="Ticket"
+                            referrerPolicy="no-referrer"
+                            onError={(e) => {
+                              e.currentTarget.src = SVG_FALLBACK_ASSETS.ticket;
+                            }}
+                            className="w-6 h-6 object-contain shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <span className="text-[10px] text-slate-400 block">
+                              Daily Tickets
+                            </span>
+                            <span className="font-mono-num text-xs font-extrabold text-amber-300">
+                              {ticketState.ticketsLeft} / {MAX_DAILY_TICKETS}{' '}
+                              Left
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="rounded-2xl bg-[#131722]/90 border border-white/[0.08] p-3 flex items-center gap-2.5">
+                          <img
+                            src={resolvedSprites.buildCoin}
+                            alt="BUILD Coin"
+                            referrerPolicy="no-referrer"
+                            onError={(e) => {
+                              e.currentTarget.src =
+                                SVG_FALLBACK_ASSETS.buildCoin;
+                            }}
+                            className="w-6 h-6 rounded-full object-cover shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <span className="text-[10px] text-slate-400 block">
+                              Max / Round
+                            </span>
+                            <span className="font-mono-num text-xs font-extrabold text-[#38BDF8]">
+                              {MAX_BUILD_PER_ROUND} BUILD
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* 24h Ticket Refill Countdown if < 3 tickets */}
+                      {ticketState.ticketsLeft < MAX_DAILY_TICKETS &&
+                        msUntilTicketReset > 0 && (
+                          <div className="rounded-xl bg-amber-500/10 border border-amber-400/25 px-3 py-2 flex items-center justify-between text-xs">
+                            <span className="text-amber-200/90 flex items-center gap-1.5">
+                              <Clock className="w-3.5 h-3.5 text-amber-400" />
+                              <span>Next 3 Tickets Refill</span>
+                            </span>
+                            <span className="font-mono-num font-bold text-amber-300">
+                              {formatCountdownMs(msUntilTicketReset)}
+                            </span>
+                          </div>
+                        )}
+
+                      {/* Launch Button */}
+                      <button
+                        type="button"
+                        onClick={startNewRoundWithTicket}
+                        disabled={ticketState.ticketsLeft <= 0}
+                        className={`w-full h-12 rounded-2xl font-display text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all active:scale-95 ${
+                          ticketState.ticketsLeft > 0
+                            ? 'bg-gradient-to-r from-[#2AABEE] to-[#0284C7] text-white shadow-[0_10px_24px_rgba(42,171,238,0.38)] hover:brightness-110'
+                            : 'bg-[#131722] text-slate-500 border border-white/10 cursor-not-allowed'
+                        }`}
+                      >
+                        {ticketState.ticketsLeft > 0 ? (
+                          <>
+                            <Play className="w-4 h-4 fill-current" />
+                            <span>Start Round (1 Ticket)</span>
+                          </>
+                        ) : (
+                          <>
+                            <Ticket className="w-4 h-4" />
+                            <span>
+                              Refills in {formatCountdownMs(msUntilTicketReset)}
+                            </span>
+                          </>
+                        )}
+                      </button>
+
+                      {/* Quick Item Guide */}
+                      <div className="pt-0.5 flex items-center justify-center gap-3.5 text-[11px] text-slate-400">
+                        <span className="inline-flex items-center gap-1">
+                          <img
+                            src={resolvedSprites.buildCoin}
+                            alt="BUILD Coin"
+                            onError={(e) => {
+                              e.currentTarget.src =
+                                SVG_FALLBACK_ASSETS.buildCoin;
+                            }}
+                            className="w-4 h-4 rounded-full object-cover"
+                          />
+                          <span className="font-mono-num text-emerald-300 font-semibold">
+                            +0.001
+                          </span>
                         </span>
-                      </>
-                    )}
-                  </button>
+                        <span className="inline-flex items-center gap-1">
+                          <Flame className="w-3.5 h-3.5 text-rose-400" />
+                          <span>Bomb -1</span>
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <Heart className="w-3.5 h-3.5 text-rose-400" />
+                          <span>+1 Life</span>
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <Shield className="w-3.5 h-3.5 text-[#38BDF8]" />
+                          <span>Shield</span>
+                        </span>
+                      </div>
+                    </div>
+                  </motion.div>
+                </motion.div>
+              )}
+            </AnimatePresence>
 
-                  <button
-                    type="button"
-                    onClick={handleExitToWallet}
-                    className="w-full h-10 rounded-2xl bg-[#131722] hover:bg-[#192030] border border-white/10 text-xs font-semibold text-slate-300 transition-all active:scale-95"
+            {/* Round Complete Bottom-to-Top Sheet Overlay */}
+            <AnimatePresence>
+              {isGameOver && (
+                <motion.div
+                  key="round-complete-bottom-sheet"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  className="absolute inset-0 z-30 bg-black/65 backdrop-blur-sm flex items-end justify-center"
+                >
+                  <motion.div
+                    initial={{ y: '100%' }}
+                    animate={{ y: 0 }}
+                    exit={{ y: '100%' }}
+                    transition={{ type: 'spring', damping: 28, stiffness: 300 }}
+                    className="relative w-full rounded-t-[32px] bg-[#161E2E] border-t border-white/[0.14] px-5 pt-4 pb-6 text-center space-y-4 overflow-hidden shadow-[0_-20px_50px_rgba(0,0,0,0.85)]"
                   >
-                    Return to Wallet
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-x-0 top-0 h-44 bg-gradient-to-b from-[#2AABEE]/25 via-[#1C96D9]/10 to-transparent"
+                    />
+
+                    <div className="relative z-10 space-y-4 max-w-sm mx-auto">
+                      <div className="w-10 h-1 rounded-full bg-white/25 mx-auto" />
+
+                      <div className="w-13 h-13 rounded-2xl bg-[#2AABEE]/15 border border-[#38BDF8]/35 flex items-center justify-center mx-auto text-[#38BDF8]">
+                        <Trophy className="w-6 h-6" />
+                      </div>
+
+                      <div className="space-y-0.5">
+                        <h2 className="font-display text-xl font-extrabold text-white tracking-tight">
+                          Round Complete!
+                        </h2>
+                        <p className="text-xs text-slate-400">
+                          Your BUILD rewards were credited directly to your
+                          wallet
+                        </p>
+                      </div>
+
+                      {/* Highlighted BUILD Reward Box */}
+                      <div className="rounded-2xl bg-gradient-to-r from-[#0F2442] to-[#112A4A] border border-[#38BDF8]/40 p-3.5 flex items-center justify-between">
+                        <div className="flex items-center gap-2.5">
+                          <img
+                            src={resolvedSprites.buildCoin}
+                            alt="BUILD"
+                            referrerPolicy="no-referrer"
+                            onError={(e) => {
+                              e.currentTarget.src =
+                                SVG_FALLBACK_ASSETS.buildCoin;
+                            }}
+                            className="w-8 h-8 rounded-full object-cover border border-[#38BDF8]/60"
+                          />
+                          <div className="text-left">
+                            <span className="text-[10px] text-sky-200/80 block">
+                              Round Reward (Max {MAX_BUILD_PER_ROUND} BUILD)
+                            </span>
+                            <span className="font-mono-num text-base font-extrabold text-emerald-300">
+                              +{roundBuildEarned.toFixed(3)} BUILD
+                            </span>
+                          </div>
+                        </div>
+                        <span className="text-[10px] font-bold text-[#38BDF8]">
+                          CREDITED
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <div className="rounded-2xl bg-[#131722]/90 border border-white/[0.08] p-2.5">
+                          <span className="text-[10px] text-slate-400 block">
+                            Coins Collected
+                          </span>
+                          <span className="font-mono-num text-lg font-extrabold text-white">
+                            {finalCoinsCount}
+                          </span>
+                        </div>
+                        <div className="rounded-2xl bg-[#131722]/90 border border-white/[0.08] p-2.5">
+                          <span className="text-[10px] text-slate-400 block">
+                            Best Round
+                          </span>
+                          <span className="font-mono-num text-lg font-extrabold text-amber-400">
+                            {bestCoinsTapped}
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Tickets Remaining Info */}
+                      <div className="rounded-xl bg-[#131722]/90 border border-white/[0.08] px-3 py-2 flex items-center justify-between text-xs">
+                        <span className="text-slate-300 flex items-center gap-1.5">
+                          <img
+                            src={resolvedSprites.ticket}
+                            alt="Ticket"
+                            onError={(e) => {
+                              e.currentTarget.src = SVG_FALLBACK_ASSETS.ticket;
+                            }}
+                            className="w-4 h-4 object-contain"
+                          />
+                          <span>Tickets Left</span>
+                        </span>
+                        <span className="font-mono-num font-bold text-amber-300">
+                          {ticketState.ticketsLeft} / {MAX_DAILY_TICKETS}
+                        </span>
+                      </div>
+
+                      {ticketState.ticketsLeft < MAX_DAILY_TICKETS &&
+                        msUntilTicketReset > 0 && (
+                          <p className="text-[11px] text-slate-400 font-mono-num">
+                            Next 3 tickets refill in{' '}
+                            <span className="text-amber-300 font-semibold">
+                              {formatCountdownMs(msUntilTicketReset)}
+                            </span>
+                          </p>
+                        )}
+
+                      <div className="space-y-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={startNewRoundWithTicket}
+                          disabled={ticketState.ticketsLeft <= 0}
+                          className={`w-full h-11 rounded-2xl font-display text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all active:scale-95 ${
+                            ticketState.ticketsLeft > 0
+                              ? 'bg-gradient-to-r from-[#2AABEE] to-[#0284C7] hover:brightness-110 text-white shadow-[0_8px_20px_rgba(42,171,238,0.35)]'
+                              : 'bg-[#131722] text-slate-500 border border-white/10 cursor-not-allowed'
+                          }`}
+                        >
+                          {ticketState.ticketsLeft > 0 ? (
+                            <>
+                              <Play className="w-4 h-4 fill-current" />
+                              <span>Play Again (1 Ticket)</span>
+                            </>
+                          ) : (
+                            <>
+                              <Clock className="w-4 h-4" />
+                              <span>
+                                Refills in{' '}
+                                {formatCountdownMs(msUntilTicketReset)}
+                              </span>
+                            </>
+                          )}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={handleExitToWallet}
+                          className="w-full h-10 rounded-2xl bg-[#131722] hover:bg-[#192030] border border-white/10 text-xs font-semibold text-slate-300 transition-all active:scale-95"
+                        >
+                          Return to Wallet
+                        </button>
+                      </div>
+                    </div>
+                  </motion.div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
         </div>
-      </div>
-    </section>
+      </motion.section>
+    </div>
   );
 };
